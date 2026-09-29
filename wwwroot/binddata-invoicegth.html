@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniTVAN — Bảng tổng hợp dữ liệu hoá đơn</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb}
+  *{box-sizing:border-box} body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1400px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 2px} .muted{opacity:.65;font-size:13px}
+  input,button,select{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .bar{display:flex;gap:8px;align-items:center;margin:12px 0;flex-wrap:wrap}
+  table{width:100%;border-collapse:collapse;font-size:12px} th,td{text-align:left;padding:6px 7px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{opacity:.7;font-size:10px;text-transform:uppercase} td.num,th.num{text-align:right} td.ctr,th.ctr{text-align:center}
+  .err{color:#dc2626} .ok{color:#16a34a} #msg{min-height:18px;font-size:13px} .tblwrap{overflow-x:auto}
+  .tag{padding:1px 6px;border-radius:99px;border:1px solid var(--line);font-size:11px}
+  tfoot td{font-weight:600;border-top:2px solid var(--line)}
+</style></head>
+<body>
+<h1>Bảng tổng hợp dữ liệu hoá đơn <span class="muted">(port 1:1 BindData_InvoiceGTH.cshtml — InvoiceGTH)</span></h1>
+<div class="muted">
+  Bảng tổng hợp gửi cơ quan thuế (TD400). Công thức 26 cột lấy nguyên từ <code>idN.TVAN.Biz/Invoice.cs:20271-20316</code>;
+  nhãn trạng thái từ <code>BindData_InvoiceGTH.cshtml:18-41</code>. Cột hàng hoá (<code>iidtl_*</code>) chỉ lấy
+  <b>dòng chi tiết đầu tiên</b> vì nguồn join <code>iidtl.Idx = '1'</code> (Invoice.cs:20311-20313).
+  <code>LHDCLQuan</code> là hằng <code>'1'</code>; <code>LKDLieuDC/KDLieuDC/SoThongBao/NgayThongBao/Remark</code> nguồn để <b>null</b>.
+</div>
+
+<div class="bar">
+  <label class="muted">Từ ngày</label><input id="from" type="date">
+  <label class="muted">Đến ngày</label><input id="to" type="date">
+  <button class="primary" onclick="load()">Tổng hợp</button>
+  <span id="msg"></span>
+</div>
+
+<div class="tblwrap"><table>
+<thead><tr>
+  <th class="num">#</th><th>Ký hiệu</th><th>Mẫu số</th><th>Số HĐ</th><th class="ctr">Ngày HĐ</th>
+  <th>Tên khách hàng</th><th>MST KH</th><th>Mã KH</th>
+  <th>Mã hàng</th><th>Tên hàng</th><th>ĐVT</th><th class="num">SL</th>
+  <th class="num">Tiền hàng</th><th>Thuế suất</th><th class="num">Tiền thuế</th><th class="num">Thanh toán</th>
+  <th class="ctr">Trạng thái</th><th class="ctr">LHĐ liên quan</th>
+  <th>KH HĐ gốc</th><th>Mẫu HĐ gốc</th><th>Số HĐ gốc</th>
+  <th>LKDLieuDC</th><th>KDLieuDC</th><th>Số thông báo</th><th class="ctr">Ngày TB</th><th>Ghi chú</th>
+</tr></thead>
+<tbody id="rows"><tr><td colspan="26" class="muted">Đang tải…</td></tr></tbody>
+<tfoot id="foot"></tfoot>
+</table></div>
+
+<script>
+const KEY="demo-tvan";
+function H(){ return {"X-Api-Key":KEY,"Content-Type":"application/json"}; }
+const F=id=>document.getElementById(id);
+function msg(t,ok){ const m=F("msg"); m.textContent=t||""; m.className=ok?"ok":"err"; }
+const N=v=>(v==null?"":Number(v).toLocaleString("vi-VN"));
+const D=v=>(v?String(v).slice(0,10):"");
+const E=v=>(v==null||v===""?'<span class="muted">—</span>':String(v));
+
+async function load(){
+  const p=new URLSearchParams();
+  if(F("from").value) p.set("fromDate",F("from").value);
+  if(F("to").value)   p.set("toDate",F("to").value);
+  const r=await fetch("/api/gth/invoices?"+p.toString(),{headers:H()});
+  if(!r.ok){ msg("Không tổng hợp được.",false); return; }
+  const d=await r.json(); msg("Đã tổng hợp "+d.length+" dòng.",true);
+  F("rows").innerHTML=d.map((x,i)=>`<tr>
+    <td class="num">${i+1}</td><td>${E(x.sign)}</td><td>${E(x.formNo)}</td><td>${E(x.invoiceNo)}</td>
+    <td class="ctr">${D(x.invoiceDateUtc)}</td>
+    <td>${E(x.customerNntBuyerName)}</td><td>${E(x.customerMst)}</td><td>${E(x.customerNntCode)}</td>
+    <td>${E(x.iidtlSpecCode)}</td><td>${E(x.iidtlSpecName)}</td><td>${E(x.iidtlUnitName)}</td>
+    <td class="num">${N(x.iidtlQty)}</td>
+    <td class="num">${N(x.totalValInvoice)}</td><td>${E(x.vatDesc)}</td>
+    <td class="num">${N(x.totalValVat)}</td><td class="num">${N(x.totalValPmt)}</td>
+    <td class="ctr"><span class="tag">${x.tThai==null?"—":x.tThai+" · "+(x.tThaiText||"")}</span></td>
+    <td class="ctr">${E(x.lhdcLQuan)}</td>
+    <td>${E(x.iiRefSign)}</td><td>${E(x.iiRefFormNo)}</td><td>${E(x.iiRefInvoiceNo)}</td>
+    <td>${E(x.lkDLieuDc)}</td><td>${E(x.kDLieuDc)}</td><td>${E(x.soThongBao)}</td>
+    <td class="ctr">${D(x.ngayThongBao)||'<span class="muted">—</span>'}</td><td>${E(x.remark)}</td></tr>`).join("")
+    || '<tr><td colspan="26" class="muted">Không có hoá đơn trong kỳ.</td></tr>';
+  const th=d.reduce((s,x)=>s+Number(x.totalValInvoice||0),0);
+  const tv=d.reduce((s,x)=>s+Number(x.totalValVat||0),0);
+  const tp=d.reduce((s,x)=>s+Number(x.totalValPmt||0),0);
+  F("foot").innerHTML=d.length?`<tr><td colspan="12">Tổng cộng ${d.length} hoá đơn</td>
+    <td class="num">${N(th)}</td><td></td><td class="num">${N(tv)}</td><td class="num">${N(tp)}</td>
+    <td colspan="10"></td></tr>`:"";
+}
+load();
+</script>
+</body></html>

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniTVAN — Ký số và phát hành hoá đơn</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb}
+  *{box-sizing:border-box} body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1240px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 2px} h2{font-size:15px;margin:22px 0 6px} .muted{opacity:.65;font-size:13px}
+  input,button,select{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .bar{display:flex;gap:8px;align-items:center;margin:10px 0;flex-wrap:wrap}
+  table{width:100%;border-collapse:collapse;font-size:13px} th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+  th{opacity:.7;font-size:11px;text-transform:uppercase} td.num,th.num{text-align:right}
+  .err{color:#dc2626} .ok{color:#16a34a} #msg{min-height:18px;font-size:13px} .tblwrap{overflow-x:auto}
+  code{font-size:12px;opacity:.8} .warn{border-left:3px solid #f59e0b;padding-left:10px;margin:12px 0;font-size:13px}
+</style></head>
+<body>
+<h1>Ký số và phát hành hoá đơn <span class="muted">(port 1:1 Invoice_InvoiceController.cs — Invoice_Invoice)</span></h1>
+<div class="muted">
+  <b>Ký số</b> — chuỗi LIVE: action <code>Approved</code> (dòng 3631) → <code>WAS_Invoice_Invoice_Approved_New20191227</code>
+  (<code>Invoice.cs:10622</code>) → <code>zTemp.cs:2128</code> → worker <code>..._ApprovedX_New20191227</code>
+  (<code>zTemp.cs:2311</code>). Bản CHẾT: <code>WAS_Invoice_Invoice_Approved</code> (<code>Invoice.cs:10530</code>),
+  <code>Invoice_Invoice_Approved</code> (<code>Invoice.cs:10714</code>).
+  <br><b>Phát hành</b> — chuỗi LIVE: action <code>Issued</code> (dòng 3875) → <code>WAS_Invoice_Invoice_Issued_New20200323</code>
+  (<code>Invoice.cs:11509</code>) → <code>Invoice.cs:11637</code> → worker <code>..._IssuedX_New20200321</code>
+  (<code>zTemp.cs:3245</code>). Bản CHẾT: <code>Invoice.cs:11114</code>, <code>:11386</code>, <code>:11237</code>, <code>:14027</code>.
+</div>
+<div class="warn">
+  🔴 <b>Lệch tài liệu, port theo DÒNG ĐANG CHẠY:</b> tài liệu <code>_docs/02_LUONG_HOA_DON_DIEN_TU.md §6</code> ghi
+  “phát hành yêu cầu InvoiceStatus == APPROVED”, nhưng ở <code>zTemp.cs:3305</code> tham số danh sách trạng thái là
+  <code>""</code> (rỗng = <b>không kiểm</b>) còn <code>APPROVED, SENTTCT</code> thì nằm trong comment. Guard
+  “phải có ≥ 1 dòng chi tiết” cũng <b>bị comment</b> (<code>zTemp.cs:3372-3393</code>). Đích KHÔNG chặn hai điều đó,
+  đúng như nguồn đang chạy.
+</div>
+
+<div class="bar">
+  <select id="fSt"><option value="">— mọi SrcStatus —</option>
+    <option value="PENDING">PENDING (chờ ký)</option><option value="APPROVED">APPROVED (đã ký)</option>
+    <option value="ISSUED">ISSUED (đã phát hành)</option><option value="CANCELED">CANCELED</option>
+    <option value="DELETED">DELETED</option><option value="SENTTCT">SENTTCT</option></select>
+  <button onclick="load()">Tải danh sách</button>
+  <label class="muted">Ngày ký</label><input type="date" id="signdate">
+  <input id="mccqt" placeholder="MCCQT (mã CQT trên XML)" style="min-width:210px">
+  <input id="userMst" placeholder="MST quyền của user" style="width:170px">
+  <label class="muted"><input type="checkbox" id="flagBg" style="width:auto"> FlagBG = 1 (bỏ kiểm MST)</label>
+  <input id="user" placeholder="Người thao tác" value="kient" style="width:140px">
+  <input id="email" placeholder="EmailSend khi phát hành" style="min-width:210px">
+  <span id="msg"></span>
+</div>
+
+<div class="tblwrap"><table id="t"><thead><tr>
+  <th>ID</th><th>Mẫu số</th><th>Ký hiệu</th><th>Số HĐ</th><th>SrcStatus</th><th>MST bán</th>
+  <th>Người mua</th><th class="num">Tổng</th><th>Ngày ký</th><th>MCCQTMTT</th><th>ApprBy</th>
+  <th>Phát hành lúc</th><th>IssuedBy</th><th>Mã tra cứu</th><th>Repl/Adj</th><th></th>
+</tr></thead><tbody></tbody></table></div>
+
+<script>
+const $=s=>document.querySelector(s), esc=s=>(s??'').toString().replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]));
+const num=v=>v==null?'':Number(v).toLocaleString('vi-VN');
+const d=v=>v?String(v).slice(0,10).split('-').reverse().join('/'):'';
+function say(t,bad){const m=$('#msg');m.textContent=t;m.className=bad?'err':'ok';}
+async function load(){
+  const q=new URLSearchParams(); if($('#fSt').value)q.set('srcStatus',$('#fSt').value);
+  const ds=await (await fetch('/api/invoices/lifecycle?'+q)).json();
+  $('#t tbody').innerHTML=ds.map(i=>`<tr>
+    <td>${i.id}</td><td>${esc(i.formNo)}</td><td>${esc(i.symbol)}</td>
+    <td>${i.no?esc(i.no):'<span class="muted">(chưa cấp)</span>'}</td>
+    <td><b>${esc(i.srcStatus)}</b></td><td>${esc(i.sellerMst)}</td><td>${esc(i.buyerName)}</td>
+    <td class="num">${num(i.total)}</td><td>${d(i.signedDate)}</td><td>${esc(i.mccqtMtt)}</td>
+    <td>${esc(i.apprBy)}</td><td>${i.issuedDTimeUtc?String(i.issuedDTimeUtc).slice(0,19).replace('T',' '):''}</td>
+    <td>${esc(i.issuedBy)}</td><td>${esc(i.tctCode)}</td>
+    <td>${esc(i.flagReplaced)}/${esc(i.flagAdjusted)}</td>
+    <td><button onclick="kyso(${i.id})">Ký số</button>
+        <button onclick="phathanh(${i.id})">Phát hành</button></td></tr>`).join('')
+    || '<tr><td colspan="16" class="muted">Không có hoá đơn.</td></tr>';
+}
+function chung(){return {userMst:$('#userMst').value||null,flagBg:$('#flagBg').checked?'1':'0',userCode:$('#user').value||null};}
+async function post(url,body){
+  const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const j=await r.json(); say(r.ok?j.message:j.error,!r.ok); if(r.ok)load();
+}
+const kyso=id=>post(`/api/invoices/${id}/approve`,Object.assign({signedDate:$('#signdate').value||null,mccqt:$('#mccqt').value||null},chung()));
+const phathanh=id=>post(`/api/invoices/${id}/issue`,Object.assign({emailSend:$('#email').value||null},chung()));
+$('#signdate').value=new Date().toISOString().slice(0,10);
+load();
+</script>
+</body></html>

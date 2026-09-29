@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniTVAN — Tạo mới khách hàng</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb}
+  *{box-sizing:border-box} body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1200px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 2px} h2{font-size:15px;margin:20px 0 6px}
+  .muted{opacity:.65;font-size:13px}
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:0 28px}
+  .fg{display:grid;grid-template-columns:150px 1fr;gap:8px;align-items:center;margin-bottom:6px}
+  label{font-size:13px;font-weight:500} .req{color:#dc2626}
+  input,button,select,textarea{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;width:100%}
+  textarea{min-height:40px;resize:vertical}
+  button{cursor:pointer;width:auto} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .bar{display:flex;gap:8px;align-items:center;margin:14px 0;flex-wrap:wrap}
+  table{width:100%;border-collapse:collapse;font-size:12px} th,td{text-align:left;padding:6px 7px;border-bottom:1px solid var(--line)}
+  th{opacity:.7;font-size:10px;text-transform:uppercase}
+  .err{color:#dc2626} .ok{color:#16a34a} #msg{min-height:18px;font-size:13px} .tblwrap{overflow-x:auto}
+</style></head>
+<body>
+<h1>Tạo mới khách hàng <span class="muted">(port 1:1 AddCustomerNNT.cshtml — Mst_CustomerNNT)</span></h1>
+<div class="muted">
+  Sáu chốt kiểm của nguồn được giữ nguyên (<code>idN.TVAN.Biz/Master.cs</code>): mã KH bắt buộc (:35950),
+  MST bên bán phải là NNT có thật (:36010), trùng (mã KH, MST) là lỗi (:35962 + :34437),
+  trùng MST khách hàng là lỗi (:35972), loại khách hàng bắt buộc (:36065), email liên hệ bắt buộc (:36077).
+  Chốt "tên khách hàng bắt buộc" ở nguồn <b>đang bị comment</b> (:36054-36063) nên đích cũng <b>không</b> chặn tên rỗng.
+</div>
+
+<div class="cols">
+  <div>
+    <h2>Thông tin khách hàng</h2>
+    <div class="fg"><label>MST người bán <span class="req">*</span></label><select id="mst"></select></div>
+    <div class="fg"><label>Mã khách hàng <span class="req">*</span></label><input id="customerNntCode" autocomplete="off"></div>
+    <div class="fg"><label>Tên tổ chức</label><textarea id="customerNntName"></textarea></div>
+    <div class="fg"><label>Địa chỉ <span class="req">*</span></label><textarea id="customerNntAddress"></textarea></div>
+    <div class="fg"><label>Loại khách hàng <span class="req">*</span></label><select id="customerNntType"></select></div>
+    <div class="fg"><label>MST KH</label><input id="customerMst" autocomplete="off"></div>
+    <div class="fg"><label>Email khách hàng</label><input id="customerNntEmail" type="email" autocomplete="off"></div>
+    <div class="fg"><label>Số tài khoản</label><input id="accNo" autocomplete="off"></div>
+    <div class="fg"><label>Tên ngân hàng</label><textarea id="bankName"></textarea></div>
+    <div class="fg"><label>Mã TK trung tâm</label><input id="accCenterCode" autocomplete="off"></div>
+  </div>
+  <div>
+    <h2>Liên hệ &amp; giấy tờ</h2>
+    <div class="fg"><label>Người liên hệ</label><input id="contactName" autocomplete="off"></div>
+    <div class="fg"><label>Email liên hệ <span class="req">*</span></label><input id="contactEmail" type="email" autocomplete="off"></div>
+    <div class="fg"><label>Điện thoại liên hệ</label><input id="contactPhone" autocomplete="off"></div>
+    <div class="fg"><label>Điện thoại</label><input id="customerNntPhone" maxlength="11" autocomplete="off"></div>
+    <div class="fg"><label>Fax</label><input id="customerNntFax" maxlength="11" autocomplete="off"></div>
+    <div class="fg"><label>Tỉnh/Thành</label><input id="provinceName" placeholder="Tên tỉnh/thành" autocomplete="off"></div>
+    <div class="fg"><label>Mã tỉnh/thành</label><input id="provinceCode" autocomplete="off"></div>
+    <div class="fg"><label>Xã/Phường</label><input id="districtName" placeholder="Tên xã/phường" autocomplete="off"></div>
+    <div class="fg"><label>Mã xã/phường</label><input id="districtCode" autocomplete="off"></div>
+    <div class="fg"><label>Ngày sinh</label><input id="customerNntDob" type="date"></div>
+    <div class="fg"><label>Số giấy tờ</label><input id="govId" autocomplete="off"></div>
+    <div class="fg"><label>Loại giấy tờ</label><select id="govIdType"></select></div>
+    <div class="fg"><label>Ghi chú</label><textarea id="remark"></textarea></div>
+  </div>
+</div>
+
+<div class="bar"><button class="primary" onclick="save()">Lưu</button><span id="msg"></span></div>
+<div class="muted">Ô "Tỉnh/Thành" và "Xã/Phường" ở nguồn là combobox nạp từ <code>Mst_Province</code>/<code>Mst_District</code>
+  (AddCustomerNNT.cshtml:163-184). Đích chưa port hai bảng master đó nên để ô nhập tay — đã khai trong báo cáo.</div>
+
+<h2>Khách hàng đã có</h2>
+<div class="bar">
+  <input id="q" placeholder="Tìm mã KH…" oninput="load()" style="width:auto">
+  <input id="qn" placeholder="Tìm tên / người liên hệ…" oninput="load()" style="width:auto">
+</div>
+<div class="tblwrap"><table>
+<thead><tr><th>Mã KH</th><th>MST bên bán</th><th>Tên</th><th>Loại</th><th>MST KH</th><th>Địa chỉ đầy đủ</th>
+<th>Email KH</th><th>Email liên hệ</th><th>ĐT</th><th>Fax</th><th>Người LH</th><th>ĐT LH</th>
+<th>Ngày sinh</th><th>Giấy tờ</th><th>Số TK</th><th>Ngân hàng</th><th>Hiệu lực</th></tr></thead>
+<tbody id="rows"><tr><td colspan="17" class="muted">Đang tải…</td></tr></tbody>
+</table></div>
+
+<script>
+const KEY="demo-tvan";
+function H(){ return {"X-Api-Key":KEY,"Content-Type":"application/json"}; }
+const F=id=>document.getElementById(id);
+function msg(t,ok){ const m=F("msg"); m.textContent=t||""; m.className=ok?"ok":"err"; }
+const D=v=>(v?String(v).slice(0,10):"");
+const E=v=>(v==null||v===""?'<span class="muted">—</span>':String(v));
+
+async function initCatalogs(){
+  const c=await (await fetch("/api/customernnts/catalogs",{headers:H()})).json();
+  F("customerNntType").innerHTML='<option value=""></option>'+c.customerNntTypes.map(x=>`<option value="${x.code}">${x.code} — ${x.name}</option>`).join("");
+  F("govIdType").innerHTML='<option value=""></option>'+c.govIdTypes.map(x=>`<option value="${x.code}">${x.name}</option>`).join("");
+  // MST bên bán chỉ được chọn trong danh sách NNT đã có — đúng guard Master.cs:36010 (Mst_NNT_CheckDB).
+  const n=await (await fetch("/api/nnts",{headers:H()})).json();
+  F("mst").innerHTML=n.map(x=>`<option value="${x.mst}">${x.mst} — ${x.name}</option>`).join("")
+    || '<option value="">(chưa có NNT)</option>';
+  load();
+}
+async function load(){
+  const p=new URLSearchParams();
+  if(F("q").value) p.set("code",F("q").value);
+  if(F("qn").value) p.set("name",F("qn").value);
+  const d=await (await fetch("/api/customernnts?"+p.toString(),{headers:H()})).json();
+  F("rows").innerHTML=d.map(x=>`<tr>
+    <td><b>${x.customerNntCode}</b></td><td>${x.mst}</td><td>${E(x.customerNntName)}</td><td>${E(x.customerNntType)}</td>
+    <td>${E(x.customerMst)}</td><td>${E(x.customerNntAddressFull)}</td>
+    <td>${E(x.customerNntEmail)}</td><td>${E(x.contactEmail)}</td>
+    <td>${E(x.customerNntPhone)}</td><td>${E(x.customerNntFax)}</td>
+    <td>${E(x.contactName)}</td><td>${E(x.contactPhone)}</td>
+    <td>${D(x.customerNntDob)||'<span class="muted">—</span>'}</td>
+    <td>${x.govIdType?x.govIdType+" "+(x.govId||""):'<span class="muted">—</span>'}</td>
+    <td>${E(x.accNo)}</td><td>${E(x.bankName)}</td><td>${x.flagActive==="1"?"✓":"✕"}</td></tr>`).join("")
+    || '<tr><td colspan="17" class="muted">Chưa có khách hàng.</td></tr>';
+}
+async function save(){
+  const v=id=>F(id).value||null;
+  const body={mst:v("mst"),customerNntCode:v("customerNntCode"),accCenterCode:v("accCenterCode"),
+    customerNntName:v("customerNntName"),customerNntType:v("customerNntType"),customerNntAddress:v("customerNntAddress"),
+    customerNntEmail:v("customerNntEmail"),customerNntPhone:v("customerNntPhone"),customerNntFax:v("customerNntFax"),
+    contactName:v("contactName"),contactPhone:v("contactPhone"),contactEmail:v("contactEmail"),
+    customerNntDob:v("customerNntDob"),customerMst:v("customerMst"),
+    provinceCode:v("provinceCode"),provinceName:v("provinceName"),districtCode:v("districtCode"),districtName:v("districtName"),
+    accNo:v("accNo"),bankName:v("bankName"),govIdType:v("govIdType"),govId:v("govId"),remark:v("remark"),logLuBy:"web"};
+  const r=await fetch("/api/customernnts",{method:"POST",headers:H(),body:JSON.stringify(body)});
+  const j=await r.json();
+  msg(r.ok?(j.message||"Đã lưu."):(j.error||"Lỗi."),r.ok);
+  if(r.ok){ F("customerNntCode").value=""; F("customerMst").value=""; load(); }
+}
+initCatalogs();
+</script>
+</body></html>

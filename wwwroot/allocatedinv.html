@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniTVAN — Cấp số hoá đơn</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb}
+  *{box-sizing:border-box} body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1180px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 2px} h2{font-size:15px;margin:22px 0 6px} .muted{opacity:.65;font-size:13px}
+  input,button,select{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .bar{display:flex;gap:8px;align-items:center;margin:10px 0;flex-wrap:wrap}
+  table{width:100%;border-collapse:collapse;font-size:13px} th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+  th{opacity:.7;font-size:11px;text-transform:uppercase} td.num,th.num{text-align:right}
+  .err{color:#dc2626} .ok{color:#16a34a} #msg{min-height:18px;font-size:13px} .tblwrap{overflow-x:auto}
+  code{font-size:12px;opacity:.8}
+</style></head>
+<body>
+<h1>Cấp số hoá đơn <span class="muted">(port 1:1 InvoiceInvoiceController.cs — Invoice_TempInvoice)</span></h1>
+<div class="muted">
+  Chuỗi LIVE đã trace: action <code>WA_Invoice_Invoice_AllocatedInv</code> → <code>Invoice.cs:15272</code> →
+  <code>:15347</code> → <code>:15464</code> gọi <code>Invoice_Invoice_AllocatedInvX_New20191206</code>
+  (định nghĩa <code>Invoice.cs:16276</code>). Bản CHẾT cạnh nó: <code>Invoice_Invoice_AllocatedInvX</code>
+  (<code>Invoice.cs:15530</code>) và <code>..._New20190917</code> (<code>Invoice.cs:15463</code>, nằm trong comment).
+  <br>Sinh số: <b>TT68</b> → <code>StartInvoiceNo + QtyUsed</code>, 8 chữ số (<code>Invoice.cs:16573,16582</code>);
+  <b>TT78</b> → <code>LastInvoiceNo + 1</code>, 7 chữ số, và <b>reset mỗi năm</b> khi 2 ký tự năm trong mẫu số
+  lệch năm hiện tại (<code>Invoice.cs:16586-16640</code>).
+</div>
+
+<h2>Mẫu hoá đơn — bảng Invoice_TempInvoice</h2>
+<div class="bar">
+  <input id="fTen" placeholder="Tìm tên/mã mẫu (LIKE)" style="min-width:240px">
+  <select id="fTt"><option value="">— mọi trạng thái mẫu —</option>
+    <option value="PENDING">PENDING</option><option value="ISSUED">ISSUED</option>
+    <option value="SENTTCT">SENTTCT</option><option value="CANCEL">CANCEL</option></select>
+  <button onclick="loadMau()">Tìm mẫu</button>
+</div>
+<div class="tblwrap"><table id="tMau"><thead><tr>
+  <th>Mã mẫu</th><th>Tên mẫu</th><th>MST</th><th>Mẫu số</th><th>Ký hiệu</th><th>TTType</th>
+  <th class="num">Start</th><th class="num">End</th><th>Số cuối</th><th>Ngày cuối</th>
+  <th class="num">Đã dùng</th><th class="num">Còn</th><th class="num">Số h.tại</th>
+  <th>T.thái</th><th>FlagCQT</th><th>GuiDĐ</th><th>Active</th><th>Hiệu lực từ</th>
+</tr></thead><tbody></tbody></table></div>
+
+<h2>Hoá đơn chờ cấp số</h2>
+<div class="bar">
+  <button onclick="loadHd()">Tải lại hoá đơn</button>
+  <label class="muted">Ngày hoá đơn</label><input type="date" id="ngay">
+  <input id="user" placeholder="Người thao tác" value="kient" style="width:150px">
+  <span id="msg"></span>
+</div>
+<div class="tblwrap"><table id="tHd"><thead><tr>
+  <th>ID</th><th>Mẫu số</th><th>Ký hiệu</th><th>Số HĐ</th><th>Mã mẫu</th><th>SrcStatus</th>
+  <th>Người mua</th><th class="num">Tiền hàng</th><th class="num">Tổng</th><th>Ngày HĐ</th><th></th>
+</tr></thead><tbody></tbody></table></div>
+
+<script>
+const $=s=>document.querySelector(s), esc=s=>(s??'').toString().replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]));
+const num=v=>v==null?'':Number(v).toLocaleString('vi-VN');
+const ngay=v=>v?String(v).slice(0,10).split('-').reverse().join('/'):'';
+function say(t,bad){const m=$('#msg');m.textContent=t;m.className=bad?'err':'ok';}
+async function loadMau(){
+  const q=new URLSearchParams();
+  if($('#fTen').value.trim())q.set('tenMau',$('#fTen').value.trim());
+  if($('#fTt').value)q.set('tInvoiceStatus',$('#fTt').value);
+  const r=await fetch('/api/tempinvoices?'+q); const ds=await r.json();
+  $('#tMau tbody').innerHTML=ds.map(t=>`<tr>
+    <td><b>${esc(t.tInvoiceCode)}</b></td><td>${esc(t.tInvoiceName)}</td><td>${esc(t.mst)}</td>
+    <td>${esc(t.formNo)}</td><td>${esc(t.sign)}</td><td>${esc(t.ttType)}</td>
+    <td class="num">${num(t.startInvoiceNo)}</td><td class="num">${num(t.endInvoiceNo)}</td>
+    <td>${esc(t.lastInvoiceNo)}</td><td>${ngay(t.lastInvoiceDateUtc)}</td>
+    <td class="num">${num(t.qtyUsed)}</td><td class="num">${num(t.qtyRemain)}</td>
+    <td class="num">${num(t.currentInvoiceNo)}</td>
+    <td>${esc(t.tInvoiceStatus)}</td><td>${esc(t.flagCqtCode)}</td><td>${esc(t.flagGuiDd)}</td>
+    <td>${esc(t.flagActive)}</td><td>${ngay(t.effDateStart)}</td></tr>`).join('')
+    || '<tr><td colspan="18" class="muted">Không có mẫu nào.</td></tr>';
+}
+async function loadHd(){
+  const r=await fetch('/api/invoices/lifecycle'); const ds=await r.json();
+  $('#tHd tbody').innerHTML=ds.map(i=>`<tr>
+    <td>${i.id}</td><td>${esc(i.formNo)}</td><td>${esc(i.symbol)}</td>
+    <td>${i.no?esc(i.no):'<span class="muted">(chưa cấp)</span>'}</td>
+    <td>${esc(i.tInvoiceCode)}</td><td>${esc(i.srcStatus)}</td><td>${esc(i.buyerName)}</td>
+    <td class="num">${num(i.amount)}</td><td class="num">${num(i.total)}</td><td>${ngay(i.issuedDate)}</td>
+    <td><button onclick="capSo(${i.id})">Cấp số</button></td></tr>`).join('');
+}
+async function capSo(id){
+  const body={invoiceDate:$('#ngay').value||null,userCode:$('#user').value||null};
+  const r=await fetch(`/api/invoices/${id}/allocate`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const j=await r.json();
+  say(r.ok?j.message:j.error,!r.ok);
+  if(r.ok){loadHd();loadMau();}
+}
+$('#ngay').value=new Date().toISOString().slice(0,10);
+loadMau();loadHd();
+</script>
+</body></html>

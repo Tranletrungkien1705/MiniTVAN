@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniTVAN — Log truyền nhận dữ liệu với cơ quan thuế</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb}
+  *{box-sizing:border-box} body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1240px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 2px} h2{font-size:15px;margin:22px 0 6px} .muted{opacity:.65;font-size:13px}
+  input,button,select{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .bar{display:flex;gap:8px;align-items:center;margin:10px 0;flex-wrap:wrap}
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}
+  .grid input{width:100%}
+  table{width:100%;border-collapse:collapse;font-size:13px} th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+  th{opacity:.7;font-size:11px;text-transform:uppercase}
+  .err{color:#dc2626} .ok{color:#16a34a} #msg{min-height:18px;font-size:13px} .tblwrap{overflow-x:auto}
+  code{font-size:12px;opacity:.8}
+</style></head>
+<body>
+<h1>Log truyền nhận dữ liệu với cơ quan thuế <span class="muted">(port 1:1 ShowModalLogTruyenNhan.cshtml — Mst_GuiTongHopInfo)</span></h1>
+<div class="muted">
+  Tiêu đề lấy nguyên văn nhãn của modal nguồn (dòng 50). Màn nguồn là modal <b>CHỈ ĐỌC</b>: mọi ô nhập đều
+  <code>class="disabled-fix"</code> + <code>border:none</code> (dòng 63, 72, 81…), nên đích cũng chỉ đọc —
+  ô ghi bên dưới chỉ dùng để tạo/cập nhật bản ghi log khi gửi bảng tổng hợp.
+  <br>Khoá nghiệp vụ: <b>(LKDLieu, KDLieu, BSLThu, OrgID)</b> — <code>Const.Main.cs:653-668</code>.
+  Ba giá trị <code>urlXML*</code> được <b>ghép ở view</b>, không phải cột DB:
+  <code>AppSettings["BaseReportServerAPIAddress"] + "api/file/" + &lt;path&gt;</code> (dòng 6, 41-43).
+</div>
+
+<div class="bar">
+  <input id="fLk" placeholder="Kiểu kỳ (LKDLieu)" style="width:150px">
+  <input id="fK" placeholder="Kỳ (KDLieu)" style="width:150px">
+  <input id="fSt" placeholder="MessageStatus" style="width:150px">
+  <input id="fGc" placeholder="Ghi chú (LIKE)" style="min-width:200px">
+  <button onclick="load()">Tìm</button>
+  <span id="msg"></span>
+</div>
+
+<div class="tblwrap"><table id="t"><thead><tr>
+  <th>Kiểu kỳ</th><th>Kỳ</th><th>BS lần</th><th>OrgID</th><th>TĐ TGGP<br>(MessageSentCode)</th>
+  <th>TĐ TCTN<br>(MessageTCTNCode)</th><th>TĐ TCT<br>(MessageTCTCode)</th>
+  <th>TĐ trả lời<br>(MessageReplyCode)</th><th>Trạng thái</th>
+  <th>XML gửi</th><th>XML TCTN</th><th>XML trả lời</th><th>Ghi chú</th><th>Ghi log</th>
+</tr></thead><tbody></tbody></table></div>
+
+<h2>Tạo / cập nhật bản ghi log (upsert theo khoá kỳ)</h2>
+<div class="grid">
+  <input id="lk" placeholder="LKDLieu * (VD T = tháng)" value="T">
+  <input id="k" placeholder="KDLieu * (VD 09/2026)">
+  <input id="bs" placeholder="BSLThu (mặc định 0)" value="0">
+  <input id="org" placeholder="OrgID nguồn">
+  <input id="sent" placeholder="MessageSentCode">
+  <input id="xml" placeholder="XMLFilePath">
+  <input id="tctn" placeholder="MessageTCTNCode">
+  <input id="xmltctn" placeholder="XMLTCTNPath">
+  <input id="tct" placeholder="MessageTCTCode">
+  <input id="reply" placeholder="MessageReplyCode">
+  <input id="xmlreply" placeholder="ReplyXMLPath">
+  <input id="st" placeholder="MessageStatus (SENT/ACCEPTED/REJECTED)">
+  <input id="gc" placeholder="Ghi chú (Remark)">
+  <input id="by" placeholder="LogLUBy" value="kient">
+</div>
+<button class="primary" onclick="luu()">Lưu log truyền nhận</button>
+
+<script>
+const $=s=>document.querySelector(s), esc=s=>(s??'').toString().replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]));
+const lnk=(u,t)=>u?`<a href="${esc(u)}" target="_blank">${t}</a>`:'<span class="muted">—</span>';
+function say(t,bad){const m=$('#msg');m.textContent=t;m.className=bad?'err':'ok';}
+async function load(){
+  const q=new URLSearchParams();
+  if($('#fLk').value.trim())q.set('lkDLieu',$('#fLk').value.trim());
+  if($('#fK').value.trim())q.set('kDLieu',$('#fK').value.trim());
+  if($('#fSt').value.trim())q.set('messageStatus',$('#fSt').value.trim());
+  if($('#fGc').value.trim())q.set('ghiChu',$('#fGc').value.trim());
+  const ds=await (await fetch('/api/gth/logs?'+q)).json();
+  $('#t tbody').innerHTML=ds.map(g=>`<tr>
+    <td>${esc(g.lkDLieu)}</td><td><b>${esc(g.kdLieu)}</b></td><td>${esc(g.bsLThu)}</td><td>${esc(g.orgIdSrc)}</td>
+    <td>${esc(g.messageSentCode)}</td><td>${esc(g.messageTctnCode)}</td><td>${esc(g.messageTctCode)}</td>
+    <td>${esc(g.messageReplyCode)}</td><td>${esc(g.messageStatus)}</td>
+    <td>${lnk(g.urlXmlFilePath,'xem')}</td><td>${lnk(g.urlXmlTctnPath,'xem')}</td><td>${lnk(g.urlReplyXmlPath,'xem')}</td>
+    <td>${esc(g.remark)}</td><td>${String(g.logLuDTimeUtc).slice(0,19).replace('T',' ')} / ${esc(g.logLuBy)}</td>
+  </tr>`).join('') || '<tr><td colspan="14" class="muted">Không có bản ghi log nào.</td></tr>';
+}
+async function luu(){
+  const b={lkDLieu:$('#lk').value,kDLieu:$('#k').value,bsLThu:$('#bs').value,orgIdSrc:$('#org').value||null,
+    messageSentCode:$('#sent').value||null,xmlFilePath:$('#xml').value||null,
+    messageTctnCode:$('#tctn').value||null,xmlTctnPath:$('#xmltctn').value||null,
+    messageTctCode:$('#tct').value||null,messageReplyCode:$('#reply').value||null,
+    replyXmlPath:$('#xmlreply').value||null,messageStatus:$('#st').value||null,
+    remark:$('#gc').value||null,logLuBy:$('#by').value||null};
+  const r=await fetch('/api/gth/logs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
+  const j=await r.json(); say(r.ok?j.message:j.error,!r.ok); if(r.ok)load();
+}
+load();
+</script>
+</body></html>
