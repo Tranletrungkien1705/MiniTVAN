@@ -17,7 +17,7 @@
 </div>
 
 <div class="card p-4">
-    <form asp-controller="Invoice" asp-action="CreateCKTM_HD_SS" method="post" id="manageForm" onsubmit="return CheckFormCktmSS();">
+    <form asp-controller="Invoice" asp-action="CreateCKTM_HD_SS" method="post" id="manageForm" onsubmit="return tvanInvoice.validateForm(true);">
         @Html.AntiForgeryToken()
         <input type="hidden" name="FlagCktm" id="FlagCktm" value="1" />
 
@@ -33,7 +33,7 @@
             </div>
             <div class="col-md-3">
                 <label class="form-label small fw-semibold">Loại hóa đơn <span class="text-danger">*</span></label>
-                <select id="InvoiceType" name="InvoiceType" class="form-select form-select-sm" required>
+                <select id="InvoiceType" name="InvoiceType" class="form-select form-select-sm" onchange="tvanInvoice.recalc()" required>
                     <option value="01GTKT" selected="@(Model.InvoiceType == "01GTKT" ? "selected" : null)">01GTKT — Hóa đơn GTGT</option>
                     <option value="02GTTT" selected="@(Model.InvoiceType == "02GTTT" ? "selected" : null)">02GTTT — Hóa đơn bán hàng</option>
                 </select>
@@ -65,14 +65,14 @@
             <div class="col-md-3" id="adjTypeWrap">
                 <label class="form-label small fw-semibold">Loại điều chỉnh (InvoiceAdjType)</label>
                 <select id="InvoiceAdjType" name="InvoiceAdjType" class="form-select form-select-sm">
-                    <option value="ADJ_DECREASE" selected="@(Model.InvoiceAdjType == "ADJ_DECREASE" ? "selected" : null)">ADJ_DECREASE — Điều chỉnh giảm CKTM</option>
-                    <option value="ADJ_INCREASE" selected="@(Model.InvoiceAdjType == "ADJ_INCREASE" ? "selected" : null)">ADJ_INCREASE — Điều chỉnh tăng</option>
+                    <option value="ADJ_DECREASE" selected="@(Model.InvoiceAdjType is "ADJ_DECREASE" or "ADJDESCREASE" ? "selected" : null)">ADJ_DECREASE — Điều chỉnh giảm CKTM</option>
+                    <option value="ADJ_INCREASE" selected="@(Model.InvoiceAdjType is "ADJ_INCREASE" or "ADJINCREASE" ? "selected" : null)">ADJ_INCREASE — Điều chỉnh tăng</option>
                     <option value="ADJ_INFO" selected="@(Model.InvoiceAdjType == "ADJ_INFO" ? "selected" : null)">ADJ_INFO — Điều chỉnh thông tin</option>
                 </select>
             </div>
             <div class="col-md-3 d-flex align-items-end pb-1">
                 <div class="form-check">
-                    <input type="checkbox" class="form-check-input" id="FlagGiamTru20" name="FlagGiamTru20" value="true" checked="@(Model.FlagGiamTru20 ? "checked" : null)" />
+                    <input type="checkbox" class="form-check-input" id="FlagGiamTru20" name="FlagGiamTru20" value="true" checked="@(Model.FlagGiamTru20 ? "checked" : null)" onchange="tvanInvoice.recalc()" />
                     <label class="form-check-label small" for="FlagGiamTru20">Giảm trừ 20% thuế GTGT</label>
                 </div>
             </div>
@@ -89,8 +89,8 @@
                 </select>
             </div>
             <div class="col-md-3">
-                <label class="form-label small fw-semibold">Số tra cứu HĐ gốc (RefNo)</label>
-                <input type="text" id="RefNo" name="RefNo" class="form-control form-control-sm" value="@Model.RefNo" />
+                <label class="form-label small fw-semibold">Số tra cứu HĐ gốc (RefNo) <span class="text-danger">*</span></label>
+                <input type="text" id="RefNo" name="RefNo" class="form-control form-control-sm" value="@Model.RefNo" required />
             </div>
             <div class="col-md-2">
                 <label class="form-label small fw-semibold">Số HĐ gốc</label>
@@ -122,27 +122,11 @@
 
         <h6 class="text-uppercase text-muted fw-bold small mb-3">Thông tin khách hàng &amp; thanh toán</h6>
         <div class="row g-2 mb-3">
-            <div class="col-md-3">
-                <label class="form-label small">Mã khách hàng</label>
-                <input type="text" id="CustomerNntCode" name="CustomerNntCode" class="form-control form-control-sm" value="@Model.CustomerNntCode" />
-            </div>
-            <div class="col-md-3">
-                <label class="form-label small">Tên khách hàng (BuyerName)</label>
-                <input type="text" id="BuyerName" name="BuyerName" class="form-control form-control-sm" value="@Model.BuyerName" />
-            </div>
-            <div class="col-md-3">
-                <label class="form-label small">Họ và tên NMH (ContactName)</label>
-                <input type="text" id="CustomerNntBuyerName" name="CustomerNntBuyerName" class="form-control form-control-sm" value="@Model.CustomerNntBuyerName" />
-            </div>
-            <div class="col-md-3">
-                <label class="form-label small">MST người mua</label>
-                <input type="text" id="BuyerMst" name="BuyerMst" class="form-control form-control-sm" value="@Model.BuyerMst" />
-            </div>
-
-            <div class="col-md-4">
-                <label class="form-label small">Địa chỉ khách hàng</label>
-                <input type="text" id="BuyerAddress" name="BuyerAddress" class="form-control form-control-sm" value="@Model.BuyerAddress" />
-            </div>
+            <div class="col-md-3"><label class="form-label small">Mã khách hàng</label><input type="text" id="CustomerNntCode" name="CustomerNntCode" class="form-control form-control-sm" value="@Model.CustomerNntCode" /></div>
+            <div class="col-md-3"><label class="form-label small">Tên khách hàng (BuyerName)</label><input type="text" id="BuyerName" name="BuyerName" class="form-control form-control-sm" value="@Model.BuyerName" /></div>
+            <div class="col-md-3"><label class="form-label small">Họ và tên NMH (ContactName)</label><input type="text" id="CustomerNntBuyerName" name="CustomerNntBuyerName" class="form-control form-control-sm" value="@Model.CustomerNntBuyerName" /></div>
+            <div class="col-md-3"><label class="form-label small">MST người mua</label><input type="text" id="BuyerMst" name="BuyerMst" class="form-control form-control-sm" value="@Model.BuyerMst" /></div>
+            <div class="col-md-4"><label class="form-label small">Địa chỉ khách hàng</label><input type="text" id="BuyerAddress" name="BuyerAddress" class="form-control form-control-sm" value="@Model.BuyerAddress" /></div>
             <div class="col-md-2">
                 <label class="form-label small">Loại giấy tờ (GovIDType)</label>
                 <select id="GovIdType" name="GovIdType" class="form-select form-select-sm">
@@ -152,27 +136,12 @@
                     <option value="MADONVI" selected="@(Model.GovIdType == "MADONVI" ? "selected" : null)">MADONVI (max 7)</option>
                 </select>
             </div>
-            <div class="col-md-2">
-                <label class="form-label small">Số giấy tờ (GovID)</label>
-                <input type="text" id="GovId" name="GovId" class="form-control form-control-sm" value="@Model.GovId" />
-            </div>
-            <div class="col-md-2">
-                <label class="form-label small">Email KH</label>
-                <input type="email" id="CustomerNntEmail" name="CustomerNntEmail" class="form-control form-control-sm" value="@Model.CustomerNntEmail" />
-            </div>
-            <div class="col-md-2">
-                <label class="form-label small">Số điện thoại KH</label>
-                <input type="text" id="CustomerNntPhone" name="CustomerNntPhone" class="form-control form-control-sm" value="@Model.CustomerNntPhone" />
-            </div>
-
-            <div class="col-md-2">
-                <label class="form-label small">Số TK ngân hàng KH</label>
-                <input type="text" id="CustomerNntAccNo" name="CustomerNntAccNo" class="form-control form-control-sm" value="@Model.CustomerNntAccNo" />
-            </div>
-            <div class="col-md-2">
-                <label class="form-label small">Ngân hàng KH</label>
-                <input type="text" id="CustomerNntBankName" name="CustomerNntBankName" class="form-control form-control-sm" value="@Model.CustomerNntBankName" />
-            </div>
+            <div class="col-md-2"><label class="form-label small">Số giấy tờ (GovID)</label><input type="text" id="GovId" name="GovId" class="form-control form-control-sm" value="@Model.GovId" /></div>
+            <div class="col-md-2"><label class="form-label small">Email KH</label><input type="email" id="CustomerNntEmail" name="CustomerNntEmail" class="form-control form-control-sm" value="@Model.CustomerNntEmail" /></div>
+            <div class="col-md-2"><label class="form-label small">Email gửi HĐ</label><input type="email" id="EmailSend" name="EmailSend" class="form-control form-control-sm" value="@Model.EmailSend" /></div>
+            <div class="col-md-2"><label class="form-label small">Số điện thoại KH</label><input type="text" id="CustomerNntPhone" name="CustomerNntPhone" class="form-control form-control-sm" value="@Model.CustomerNntPhone" /></div>
+            <div class="col-md-2"><label class="form-label small">Số TK ngân hàng KH</label><input type="text" id="CustomerNntAccNo" name="CustomerNntAccNo" class="form-control form-control-sm" value="@Model.CustomerNntAccNo" /></div>
+            <div class="col-md-2"><label class="form-label small">Ngân hàng KH</label><input type="text" id="CustomerNntBankName" name="CustomerNntBankName" class="form-control form-control-sm" value="@Model.CustomerNntBankName" /></div>
             <div class="col-md-2">
                 <label class="form-label small">Hình thức TT <span class="text-danger">*</span></label>
                 <select id="PaymentMethodCode" name="PaymentMethodCode" class="form-select form-select-sm" required>
@@ -183,72 +152,61 @@
             </div>
             <div class="col-md-2">
                 <label class="form-label small">Loại tiền <span class="text-danger">*</span></label>
-                <select id="CurrencyCode" name="CurrencyCode" class="form-select form-select-sm" onchange="onCurrencyChange()" required>
+                <select id="CurrencyCode" name="CurrencyCode" class="form-select form-select-sm" onchange="tvanInvoice.onCurrencyChange()" required>
                     <option value="VND" selected="@(Model.CurrencyCode == "VND" ? "selected" : null)">VND</option>
                     <option value="USD" selected="@(Model.CurrencyCode == "USD" ? "selected" : null)">USD</option>
                     <option value="EUR" selected="@(Model.CurrencyCode == "EUR" ? "selected" : null)">EUR</option>
                 </select>
             </div>
-            <div class="col-md-2">
-                <label class="form-label small">Tỷ giá <span class="text-danger">*</span></label>
-                <input type="number" step="0.01" id="CurrencyRate" name="CurrencyRate" class="form-control form-control-sm text-end" value="@Model.CurrencyRate" required />
-            </div>
-            <div class="col-md-2">
-                <label class="form-label small">Loại HĐ (CF9)</label>
-                <select id="InvoiceCf9" name="InvoiceCf9" class="form-select form-select-sm">
-                    <option value="">--</option>
-                    <option value="1">1 — Hàng hóa vật tư</option>
-                    <option value="2">2 — Hàng hóa dịch vụ</option>
-                </select>
-            </div>
+            <div class="col-md-2"><label class="form-label small">Tỷ giá <span class="text-danger">*</span></label><input type="number" step="0.01" id="CurrencyRate" name="CurrencyRate" class="form-control form-control-sm text-end" value="@Model.CurrencyRate" required /></div>
         </div>
 
         <hr />
         <div class="d-flex justify-content-between align-items-center mb-2">
-            <h6 class="text-uppercase text-muted fw-bold small mb-0">Bảng dòng chiết khấu thương mại / hàng hóa (Invoice_InvoiceDtl — mặc định DISCOUNT)</h6>
-            <button type="button" class="btn btn-outline-primary btn-sm" onclick="addRow('DISCOUNT')"><i class="bi bi-plus-lg"></i> Thêm dòng CKTM</button>
+            <h6 class="text-uppercase text-muted fw-bold small mb-0">Bảng dòng chiết khấu thương mại (Invoice_InvoiceDtl — công thức CKTM cộng dương DISCOUNT)</h6>
+            <button type="button" class="btn btn-outline-primary btn-sm" onclick="tvanInvoice.addRow('DISCOUNT')"><i class="bi bi-plus-lg"></i> Thêm dòng CKTM</button>
         </div>
         <div class="table-responsive mb-3">
             <table class="table table-sm table-bordered align-middle" id="tblDetails">
                 <thead class="table-light">
                     <tr>
                         <th style="width:110px">Loại dòng</th>
-                        <th style="width:110px">Mã hàng</th>
+                        <th style="width:95px">Mã hàng</th>
                         <th>Nội dung chiết khấu / hàng hóa</th>
-                        <th style="width:80px">ĐVT</th>
-                        <th style="width:80px" class="text-end">SL</th>
-                        <th style="width:120px" class="text-end">Đơn giá</th>
-                        <th style="width:105px">Thuế suất</th>
-                        <th style="width:120px" class="text-end">Thành tiền</th>
-                        <th style="width:110px" class="text-end">Tiền thuế</th>
-                        <th style="width:40px"></th>
+                        <th style="width:70px">ĐVT</th>
+                        <th style="width:70px" class="text-end">SL</th>
+                        <th style="width:110px" class="text-end">Đơn giá</th>
+                        <th style="width:65px" class="text-end">%CK</th>
+                        <th style="width:95px" class="text-end">Tiền CK</th>
+                        <th style="width:95px">Thuế suất</th>
+                        <th style="width:115px" class="text-end">Thành tiền</th>
+                        <th style="width:100px" class="text-end">Tiền thuế</th>
+                        <th style="width:36px"></th>
                     </tr>
                 </thead>
                 <tbody id="tbodyDetails"></tbody>
             </table>
         </div>
 
+        <div class="row g-2 mb-3 bg-light p-2 rounded border">
+            <div class="col-12 small fw-bold text-muted text-uppercase">Tổng hợp 6 nhóm thuế suất (KKKNT / KCT / 0% / 5% / 8% / 10%)</div>
+            <div class="col-md-2"><label class="form-label small mb-0">Tiền hàng KKKNT</label><input type="number" step="0.01" id="ValGoodsNotDeclareTax" name="ValGoodsNotDeclareTax" class="form-control form-control-sm text-end" value="@Model.ValGoodsNotDeclareTax" readonly /></div>
+            <div class="col-md-2"><label class="form-label small mb-0">Tiền hàng KCT</label><input type="number" step="0.01" id="ValGoodsNotTaxable" name="ValGoodsNotTaxable" class="form-control form-control-sm text-end" value="@Model.ValGoodsNotTaxable" readonly /></div>
+            <div class="col-md-2"><label class="form-label small mb-0">Tiền hàng 0%</label><input type="number" step="0.01" id="ValGoodsNotChargeTax" name="ValGoodsNotChargeTax" class="form-control form-control-sm text-end" value="@Model.ValGoodsNotChargeTax" readonly /></div>
+            <div class="col-md-2"><label class="form-label small mb-0">Hàng 5% / Thuế 5%</label><div class="input-group input-group-sm"><input type="number" id="ValGoodsVat5" name="ValGoodsVat5" class="form-control text-end" value="@Model.ValGoodsVat5" readonly /><input type="number" id="ValVat5" name="ValVat5" class="form-control text-end" value="@Model.ValVat5" readonly /></div></div>
+            <div class="col-md-2"><label class="form-label small mb-0">Hàng 8% / Thuế 8%</label><div class="input-group input-group-sm"><input type="number" id="ValGoodsVat8" name="ValGoodsVat8" class="form-control text-end" value="@Model.ValGoodsVat8" readonly /><input type="number" id="ValVat8" name="ValVat8" class="form-control text-end" value="@Model.ValVat8" readonly /></div></div>
+            <div class="col-md-2"><label class="form-label small mb-0">Hàng 10% / Thuế 10%</label><div class="input-group input-group-sm"><input type="number" id="ValGoodsVat10" name="ValGoodsVat10" class="form-control text-end" value="@Model.ValGoodsVat10" readonly /><input type="number" id="ValVat10" name="ValVat10" class="form-control text-end" value="@Model.ValVat10" readonly /></div></div>
+        </div>
+
         <div class="row g-2 mb-3">
-            <div class="col-md-3">
-                <label class="form-label small fw-semibold">Tổng tiền hàng (Amount)</label>
-                <input type="number" step="0.01" id="Amount" name="Amount" class="form-control form-control-sm text-end" value="@Model.Amount" />
-            </div>
-            <div class="col-md-2">
-                <label class="form-label small fw-semibold">Thuế suất chung (%)</label>
-                <input type="number" step="0.01" id="VatRate" name="VatRate" class="form-control form-control-sm text-end" value="@Model.VatRate" />
-            </div>
-            <div class="col-md-2">
-                <label class="form-label small fw-semibold">Tổng tiền phí</label>
-                <input type="number" step="0.01" id="TotalValFees" name="TotalValFees" class="form-control form-control-sm text-end" value="@Model.TotalValFees" />
-            </div>
-            <div class="col-md-2">
-                <label class="form-label small fw-semibold">Tổng chiết khấu</label>
-                <input type="number" step="0.01" id="TotalValDiscount" name="TotalValDiscount" class="form-control form-control-sm text-end" value="@Model.TotalValDiscount" />
-            </div>
-            <div class="col-md-3">
-                <label class="form-label small fw-semibold">File đính kèm bảng kê</label>
-                <input type="text" id="AttachedFileName" name="AttachedFileName" class="form-control form-control-sm" placeholder="bang-ke-cktm.xml" />
-            </div>
+            <div class="col-md-2"><label class="form-label small fw-semibold">Tiền hàng (Amount)</label><input type="number" step="0.01" id="Amount" name="Amount" class="form-control form-control-sm text-end" value="@Model.Amount" /></div>
+            <div class="col-md-2"><label class="form-label small fw-semibold">Tổng thuế GTGT</label><input type="number" step="0.01" id="TotalValVatDisplay" class="form-control form-control-sm text-end bg-light" value="0" readonly /></div>
+            <div class="col-md-2"><label class="form-label small fw-semibold">Tổng tiền phí</label><input type="number" step="0.01" id="TotalValFees" name="TotalValFees" class="form-control form-control-sm text-end" value="@Model.TotalValFees" /></div>
+            <div class="col-md-2"><label class="form-label small fw-semibold">Tổng chiết khấu</label><input type="number" step="0.01" id="TotalValDiscount" name="TotalValDiscount" class="form-control form-control-sm text-end" value="@Model.TotalValDiscount" /></div>
+            <div class="col-md-2"><label class="form-label small fw-semibold">Giảm trừ 20%</label><input type="number" step="0.01" id="TotalGiamTru20" name="TotalGiamTru20" class="form-control form-control-sm text-end bg-light" value="@Model.TotalGiamTru20" readonly /></div>
+            <div class="col-md-2"><label class="form-label small fw-semibold text-primary">Tổng thanh toán</label><input type="number" step="0.01" id="TotalValPmt" name="TotalValPmt" class="form-control form-control-sm text-end fw-bold text-primary bg-light" value="@Model.TotalValPmt" readonly /></div>
+            <div class="col-md-8"><label class="form-label small fw-semibold">Số tiền viết bằng chữ (AmountInWords)</label><input type="text" id="AmountInWords" name="AmountInWords" class="form-control form-control-sm" value="@Model.AmountInWords" /></div>
+            <div class="col-md-4"><label class="form-label small fw-semibold">File đính kèm bảng kê</label><input type="text" id="AttachedFileName" name="AttachedFileName" class="form-control form-control-sm" value="@Model.AttachedFileName" placeholder="bang-ke-cktm.xml" /></div>
         </div>
 
         <div class="d-flex justify-content-end gap-2">
@@ -258,6 +216,7 @@
 </div>
 
 @section Scripts {
+<script src="/js/tvan-invoice.js"></script>
 <script>
     function pickRoot(sel) {
         var opt = sel.options[sel.selectedIndex];
@@ -272,78 +231,7 @@
         var src = document.getElementById('SourceInvoiceCode').value;
         document.getElementById('adjTypeWrap').style.display = (src === 'INVOICEADJ') ? '' : 'none';
     }
-    function onCurrencyChange() {
-        var c = document.getElementById('CurrencyCode').value;
-        var rate = document.getElementById('CurrencyRate');
-        if (c === 'VND') { rate.value = '1'; rate.readOnly = true; }
-        else { rate.readOnly = false; }
-    }
-    function addRow(defaultType) {
-        var tbody = document.getElementById('tbodyDetails');
-        var idx = tbody.rows.length;
-        var tr = document.createElement('tr');
-        tr.innerHTML =
-            '<td><select name="details[' + idx + '].InvoiceDtlType" class="form-select form-select-sm dtl-type" onchange="recalcLines()">' +
-            '<option value="DISCOUNT"' + (defaultType === 'DISCOUNT' ? ' selected' : '') + '>DISCOUNT</option>' +
-            '<option value="GOODS"' + (defaultType === 'GOODS' ? ' selected' : '') + '>GOODS</option>' +
-            '<option value="FEES">FEES</option><option value="NOTES">NOTES</option></select></td>' +
-            '<td><input name="details[' + idx + '].SpecCode" class="form-control form-control-sm" value="CKTM0' + (idx + 1) + '" /></td>' +
-            '<td><input name="details[' + idx + '].SpecName" class="form-control form-control-sm" placeholder="Chiết khấu thương mại theo bảng kê..." /></td>' +
-            '<td><input name="details[' + idx + '].UnitName" class="form-control form-control-sm" value="Lần" /></td>' +
-            '<td><input type="number" step="0.01" name="details[' + idx + '].Qty" class="form-control form-control-sm text-end dtl-qty" value="1" oninput="recalcLines()" /></td>' +
-            '<td><input type="number" step="0.01" name="details[' + idx + '].UnitPrice" class="form-control form-control-sm text-end dtl-price" value="0" oninput="recalcLines()" /></td>' +
-            '<td><select name="details[' + idx + '].VatRateCode" class="form-select form-select-sm dtl-vatcode" onchange="syncVatRate(this)">' +
-            '<option value="VAT10" data-rate="10" selected>10%</option><option value="VAT8" data-rate="8">8%</option><option value="VAT5" data-rate="5">5%</option><option value="VAT0" data-rate="0">0%</option><option value="VATNULL" data-rate="0">KCT</option><option value="KKKNT" data-rate="0">KKKNT</option></select>' +
-            '<input type="hidden" name="details[' + idx + '].VatRate" class="dtl-vatrate" value="10" /></td>' +
-            '<td><input type="number" step="0.01" name="details[' + idx + '].ValInvoice" class="form-control form-control-sm text-end dtl-val" value="0" readonly /></td>' +
-            '<td><input type="number" step="0.01" name="details[' + idx + '].ValTax" class="form-control form-control-sm text-end dtl-tax" value="0" readonly /></td>' +
-            '<td class="text-center"><button type="button" class="btn btn-sm btn-outline-danger" onclick="this.closest(\'tr\').remove();reindexRows();recalcLines();">&times;</button></td>';
-        tbody.appendChild(tr);
-        recalcLines();
-    }
-    function syncVatRate(sel) {
-        var rate = sel.options[sel.selectedIndex].getAttribute('data-rate') || '0';
-        sel.closest('td').querySelector('.dtl-vatrate').value = rate;
-        recalcLines();
-    }
-    function reindexRows() {
-        Array.from(document.querySelectorAll('#tbodyDetails tr')).forEach(function (tr, idx) {
-            tr.querySelectorAll('[name]').forEach(function (el) {
-                el.name = el.name.replace(/details\[\d+\]/, 'details[' + idx + ']');
-            });
-        });
-    }
-    function recalcLines() {
-        var sumGoods = 0, sumFees = 0, sumDiscount = 0;
-        document.querySelectorAll('#tbodyDetails tr').forEach(function (tr) {
-            var type = tr.querySelector('.dtl-type').value;
-            var qty = parseFloat(tr.querySelector('.dtl-qty').value || '0');
-            var price = parseFloat(tr.querySelector('.dtl-price').value || '0');
-            var vatRate = parseFloat(tr.querySelector('.dtl-vatrate').value || '0');
-            var val = Math.round(qty * price * 100) / 100;
-            var tax = (type === 'FEES' || type === 'NOTES') ? 0 : Math.round(val * vatRate) / 100;
-            tr.querySelector('.dtl-val').value = val;
-            tr.querySelector('.dtl-tax').value = tax;
-            if (type === 'FEES') sumFees += val;
-            else if (type === 'DISCOUNT') sumDiscount += Math.abs(val);
-            else if (type !== 'NOTES') sumGoods += val;
-        });
-        if (document.querySelectorAll('#tbodyDetails tr').length > 0) {
-            document.getElementById('Amount').value = sumGoods > 0 ? sumGoods : sumDiscount;
-            document.getElementById('TotalValFees').value = sumFees;
-            document.getElementById('TotalValDiscount').value = sumDiscount;
-        }
-    }
-    function CheckFormCktmSS() {
-        if (!(document.getElementById('DeclareNo').value || '').trim()) { alert('Số bảng kê không được trống.'); return false; }
-        if (!(document.getElementById('DeclareDate').value || '').trim()) { alert('Ngày bảng kê không được trống.'); return false; }
-        var mst = (document.getElementById('BuyerMst').value || '').trim();
-        var name = (document.getElementById('BuyerName').value || '').trim();
-        if (mst && !name) { alert('Tên người mua không được bỏ trống khi có MST người mua'); return false; }
-        return true;
-    }
     toggleAdjType();
-    onCurrencyChange();
-    addRow('DISCOUNT');
+    tvanInvoice.init({ isCktm: true, addDefaultRow: true });
 </script>
 }

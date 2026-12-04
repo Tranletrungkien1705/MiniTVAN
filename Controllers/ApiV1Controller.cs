@@ -6,8 +6,8 @@ using MiniTVAN.Services;
 namespace MiniTVAN.Controllers;
 
 /// <summary>
-/// API JSON cho SPA React & các màn port 1:1 TVAN.
-/// T-VAN: đăng ký NNT/Network → cập nhật Mst_NNT → phát hành HĐ gốc / điều chỉnh / thay thế / CKTM → truyền TCT.
+/// API JSON cho SPA React & các màn port 1:1 TVAN (Wave 1 + Wave 2).
+/// T-VAN: đăng ký NNT/Network → cập nhật Mst_NNT → phát hành/cập nhật/nhân bản HĐ gốc, sai sót, CKTM → ký điện tử & truyền TCT.
 /// </summary>
 [ApiController]
 [Route("api/v1")]
@@ -49,11 +49,13 @@ public class ApiV1Controller(ITvanService svc, ICache cache, ITenantContext tena
         return Ok(new { id, nnt = created == null ? null : ToNntDto(created) });
     }
 
-    // Port 1:1 UpdateidnAdmin.cshtml — Mst_NNT
+    // Port 1:1 UpdateidnAdmin.cshtml — Mst_NNT + Biz LIVE WAS_Mst_NNT_Update_New20250527
     [HttpPut("nnts/{id:int}/admin")]
     [HttpPut("nnts/{id:int}")]
     public async Task<IActionResult> UpdateNntAdmin(int id, [FromBody] NntAdminReq r)
     {
+        var existing = await svc.GetNntAsync(id);
+        if (existing == null) return NotFound(new { ok = false, error = "Không tìm thấy đơn vị thành viên (NNT)." });
         var input = MapNnt(r);
         var actor = User?.Identity?.Name ?? Request.Headers["X-User"].FirstOrDefault() ?? "admin";
         var (ok, msg, nnt) = await svc.UpdateNntAdminAsync(id, input, actor);
@@ -104,7 +106,7 @@ public class ApiV1Controller(ITvanService svc, ICache cache, ITenantContext tena
         return ok ? Ok(new { ok, msg, id = created!.Id, network = ToNetworkDto(created) }) : BadRequest(new { ok, error = msg });
     }
 
-    // ===== Invoice_Invoice (Create_HD_SS.cshtml & CreateCKTM_HD_SS.cshtml) =====
+    // ===== Invoice_Invoice (Wave 1 + Wave 2) =====
     [HttpGet("invoices")]
     public async Task<IActionResult> Invoices(
         [FromQuery] InvoiceStatus? status,
@@ -156,6 +158,67 @@ public class ApiV1Controller(ITvanService svc, ICache cache, ITenantContext tena
         return ok ? Ok(new { ok, msg, id = created!.Id, invoice = ToDto(created) }) : BadRequest(new { ok, error = msg });
     }
 
+    // Port 1:1 CreateCKTM.cshtml — Invoice_Invoice (FlagCKTM = "1", mặc định INVOICEROOT)
+    [HttpPost("invoices/cktm")]
+    public async Task<IActionResult> CreateInvoiceCktm([FromBody] InvoiceSsReq r)
+    {
+        var inv = MapInvoice(r);
+        var details = MapDetails(r.Details);
+        var actor = User?.Identity?.Name ?? Request.Headers["X-User"].FirstOrDefault() ?? "admin";
+        var (ok, msg, created) = await svc.CreateInvoiceCktmAsync(inv, details, actor);
+        return ok ? Ok(new { ok, msg, id = created!.Id, invoice = ToDto(created) }) : BadRequest(new { ok, error = msg });
+    }
+
+    // Port 1:1 UpdateCKTM.cshtml — Invoice_Invoice (chỉ cho cập nhật khi Status == Draft/PENDING)
+    [HttpPut("invoices/cktm/{id:int}")]
+    public async Task<IActionResult> UpdateInvoiceCktm(int id, [FromBody] InvoiceSsReq r)
+    {
+        var existing = await svc.GetInvoiceAsync(id);
+        if (existing == null) return NotFound(new { ok = false, error = "Không tìm thấy hóa đơn cần cập nhật." });
+        var inv = MapInvoice(r);
+        var details = MapDetails(r.Details);
+        var actor = User?.Identity?.Name ?? Request.Headers["X-User"].FirstOrDefault() ?? "admin";
+        var (ok, msg, updated) = await svc.UpdateInvoiceCktmAsync(id, inv, details, actor);
+        return ok ? Ok(new { ok, msg, id = updated!.Id, invoice = ToDto(updated) }) : BadRequest(new { ok, error = msg });
+    }
+
+    // Port 1:1 UpdateCKTM.cshtml (KyDienTu / ESign — guard 60 ngày & trạng thái PENDING)
+    [HttpPost("invoices/{id:int}/sign")]
+    public async Task<IActionResult> SignInvoice(int id, [FromBody] SignInvoiceReq? r = null)
+    {
+        var existing = await svc.GetInvoiceAsync(id);
+        if (existing == null) return NotFound(new { ok = false, error = "Không tìm thấy hóa đơn." });
+        var actor = User?.Identity?.Name ?? Request.Headers["X-User"].FirstOrDefault() ?? "admin";
+        var (ok, msg, signed) = await svc.SignInvoiceAsync(id, r?.SignedDate, r?.SerialNumberCa, actor);
+        return ok ? Ok(new { ok, msg, id = signed!.Id, invoice = ToDto(signed) }) : BadRequest(new { ok, error = msg });
+    }
+
+    // Port 1:1 CopyAndCreateCKTM.cshtml — Nhân bản hóa đơn sang HĐ CKTM gốc mới (SourceInvoiceCode = INVOICEROOT, FlagCKTM = 1)
+    [HttpPost("invoices/{sourceId:int}/copy-cktm")]
+    public async Task<IActionResult> CopyAndCreateCktm(int sourceId, [FromBody] InvoiceSsReq? r = null)
+    {
+        var src = await svc.GetInvoiceAsync(sourceId);
+        if (src == null) return NotFound(new { ok = false, error = "Không tìm thấy hóa đơn nguồn để nhân bản." });
+        var overrides = r == null ? null : MapInvoice(r);
+        var details = MapDetails(r?.Details);
+        var actor = User?.Identity?.Name ?? Request.Headers["X-User"].FirstOrDefault() ?? "admin";
+        var (ok, msg, created) = await svc.CopyAndCreateInvoiceAsync(sourceId, overrides, details, isCktm: true, actor);
+        return ok ? Ok(new { ok, msg, id = created!.Id, invoice = ToDto(created) }) : BadRequest(new { ok, error = msg });
+    }
+
+    // Port 1:1 CopyAndCreate.cshtml — Nhân bản hóa đơn sang HĐ gốc mới thường (SourceInvoiceCode = INVOICEROOT, FlagCKTM = 0)
+    [HttpPost("invoices/{sourceId:int}/copy")]
+    public async Task<IActionResult> CopyAndCreate(int sourceId, [FromBody] InvoiceSsReq? r = null)
+    {
+        var src = await svc.GetInvoiceAsync(sourceId);
+        if (src == null) return NotFound(new { ok = false, error = "Không tìm thấy hóa đơn nguồn để nhân bản." });
+        var overrides = r == null ? null : MapInvoice(r);
+        var details = MapDetails(r?.Details);
+        var actor = User?.Identity?.Name ?? Request.Headers["X-User"].FirstOrDefault() ?? "admin";
+        var (ok, msg, created) = await svc.CopyAndCreateInvoiceAsync(sourceId, overrides, details, isCktm: false, actor);
+        return ok ? Ok(new { ok, msg, id = created!.Id, invoice = ToDto(created) }) : BadRequest(new { ok, error = msg });
+    }
+
     [HttpPost("invoices/{id:int}/transmit")]
     public async Task<IActionResult> Transmit(int id)
     {
@@ -192,6 +255,8 @@ public class ApiV1Controller(ITvanService svc, ICache cache, ITenantContext tena
         NntPosition = r.NntPosition,
         PresentIdNo = r.PresentIdNo,
         PresentIdType = r.PresentIdType,
+        DateOfBirth = r.DateOfBirth,
+        Gender = r.Gender,
         ProvinceCode = r.ProvinceCode,
         DistrictCode = r.DistrictCode,
         GovTaxId = r.GovTaxId,
@@ -234,7 +299,9 @@ public class ApiV1Controller(ITvanService svc, ICache cache, ITenantContext tena
         IssuedDate = r.IssuedDate == default ? DateTime.Today : r.IssuedDate,
         InvoiceCode = r.InvoiceCode,
         InvoiceType = r.InvoiceType,
+        InvoiceType2 = r.InvoiceType2,
         TInvoiceCode = r.TInvoiceCode,
+        InvoiceTGroupCode = r.InvoiceTGroupCode,
         FormNo = r.FormNo,
         SourceInvoiceCode = string.IsNullOrWhiteSpace(r.SourceInvoiceCode) ? SourceInvoiceCodes.Root : r.SourceInvoiceCode,
         InvoiceAdjType = string.IsNullOrWhiteSpace(r.InvoiceAdjType) ? InvoiceAdjTypes.Normal : r.InvoiceAdjType,
@@ -242,6 +309,7 @@ public class ApiV1Controller(ITvanService svc, ICache cache, ITenantContext tena
         InvoiceNoRoot = r.InvoiceNoRoot,
         DeleteReason = r.DeleteReason,
         FlagCktm = string.IsNullOrWhiteSpace(r.FlagCktm) ? "0" : r.FlagCktm,
+        FlagConfirm = string.IsNullOrWhiteSpace(r.FlagConfirm) ? "0" : r.FlagConfirm,
         FlagGiamTru20 = r.FlagGiamTru20,
         DeclareNo = r.DeclareNo,
         DeclareDate = r.DeclareDate,
@@ -249,6 +317,7 @@ public class ApiV1Controller(ITvanService svc, ICache cache, ITenantContext tena
         CustomerNntBuyerName = r.CustomerNntBuyerName,
         CustomerNntPhone = r.CustomerNntPhone,
         CustomerNntEmail = r.CustomerNntEmail,
+        EmailSend = r.EmailSend,
         CustomerNntAccNo = r.CustomerNntAccNo,
         CustomerNntBankName = r.CustomerNntBankName,
         GovIdType = r.GovIdType,
@@ -258,6 +327,7 @@ public class ApiV1Controller(ITvanService svc, ICache cache, ITenantContext tena
         CurrencyRate = r.CurrencyRate <= 0 ? 1m : r.CurrencyRate,
         TotalValFees = r.TotalValFees,
         TotalValDiscount = r.TotalValDiscount,
+        ValGoodsNotDeclareTax = r.ValGoodsNotDeclareTax,
         AmountInWords = r.AmountInWords,
         InvoiceCf1 = r.InvoiceCf1,
         InvoiceCf2 = r.InvoiceCf2,
@@ -271,13 +341,18 @@ public class ApiV1Controller(ITvanService svc, ICache cache, ITenantContext tena
         InvoiceCf10 = r.InvoiceCf10,
         AttachedFileName = r.AttachedFileName,
         AttachedFilePath = r.AttachedFilePath,
-        Remark = r.Remark
+        Remark = r.Remark,
+        SignedDate = r.SignedDate,
+        SerialNumberCa = r.SerialNumberCa
     };
 
     private static List<InvoiceDtl>? MapDetails(List<InvoiceDtlReq>? rows)
         => rows == null ? null : rows.Select(d => new InvoiceDtl
         {
             InvoiceDtlType = d.InvoiceDtlType ?? InvoiceDtlTypes.Goods,
+            ProductId = d.ProductId,
+            ProductName = d.ProductName,
+            InventoryCode = d.InventoryCode,
             SpecCode = d.SpecCode,
             SpecName = d.SpecName ?? "",
             UnitCode = d.UnitCode,
@@ -291,6 +366,12 @@ public class ApiV1Controller(ITvanService svc, ICache cache, ITenantContext tena
             VatRate = d.VatRate,
             VatDesc = d.VatDesc,
             ValTax = d.ValTax,
+            ValAfterTax = d.ValAfterTax,
+            InvoiceDcf1 = d.InvoiceDcf1,
+            InvoiceDcf2 = d.InvoiceDcf2,
+            InvoiceDcf3 = d.InvoiceDcf3,
+            InvoiceDcf4 = d.InvoiceDcf4,
+            InvoiceDcf5 = d.InvoiceDcf5,
             Remark = d.Remark
         }).ToList();
 
@@ -300,6 +381,7 @@ public class ApiV1Controller(ITvanService svc, ICache cache, ITenantContext tena
         regStatus = (int)n.RegStatus, regStatusText = Ui.Reg(n.RegStatus).text, regStatusCss = Ui.Reg(n.RegStatus).css,
         n.RegisteredAt, n.CreatedAt,
         n.MstParent, n.BusinessRegNo, n.PresentBy, n.NntPosition, n.PresentIdNo, n.PresentIdType,
+        n.DateOfBirth, n.Gender,
         n.ProvinceCode, n.DistrictCode, n.GovTaxId,
         n.NntMobile, n.NntPhone, n.NntFax,
         n.RegisterStatus, n.TctStatus, n.Remark,
@@ -322,29 +404,34 @@ public class ApiV1Controller(ITvanService svc, ICache cache, ITenantContext tena
 
     private static object ToDto(Invoice i) => new
     {
-        i.Id, i.NntId, i.InvoiceCode, i.InvoiceType, i.TInvoiceCode, i.FormNo,
+        i.Id, i.NntId, i.InvoiceCode, i.InvoiceType, i.InvoiceType2, i.TInvoiceCode, i.InvoiceTGroupCode, i.FormNo,
         i.Symbol, i.No,
         nnt = i.Nnt?.Name, nntMst = i.Nnt?.Mst,
         i.SourceInvoiceCode, i.InvoiceAdjType, i.RefNo, i.InvoiceNoRoot, i.DeleteReason,
-        i.FlagCktm, i.FlagGiamTru20, i.DeclareNo, i.DeclareDate,
+        i.FlagReplaced, i.FlagAdjusted,
+        i.FlagCktm, i.FlagConfirm, i.FlagGiamTru20, i.TotalGiamTru20, i.DeclareNo, i.DeclareDate,
         i.CustomerNntCode, i.BuyerName, i.CustomerNntBuyerName, i.BuyerMst, i.BuyerAddress,
-        i.CustomerNntPhone, i.CustomerNntEmail, i.CustomerNntAccNo, i.CustomerNntBankName,
+        i.CustomerNntPhone, i.CustomerNntEmail, i.EmailSend, i.CustomerNntAccNo, i.CustomerNntBankName,
         i.GovIdType, i.GovId,
         i.PaymentMethodCode, i.CurrencyCode, i.CurrencyRate,
-        i.Amount, i.VatRate, vat = i.VatAmount, i.TotalValFees, i.TotalValDiscount, total = i.Total,
+        i.Amount, i.VatRate, vat = i.VatAmount, i.TotalValFees, i.TotalValDiscount, i.TotalValPmt, total = i.Total,
         i.ValGoodsNotDeclareTax, i.ValGoodsNotTaxable, i.ValGoodsNotChargeTax,
         i.ValGoodsVat5, i.ValVat5, i.ValGoodsVat8, i.ValVat8, i.ValGoodsVat10, i.ValVat10,
         i.AmountInWords,
         i.InvoiceCf1, i.InvoiceCf2, i.InvoiceCf3, i.InvoiceCf4, i.InvoiceCf5,
         i.InvoiceCf6, i.InvoiceCf7, i.InvoiceCf8, i.InvoiceCf9, i.InvoiceCf10,
         i.AttachedFileName, i.AttachedFilePath, i.Remark,
+        i.SignedDate, i.SerialNumberCa, i.CreateBy,
         status = (int)i.Status, statusText = Ui.Inv(i.Status).text, statusCss = Ui.Inv(i.Status).css,
         i.TctCode, i.RejectReason, i.IssuedDate, i.SentAt, i.CreatedAt, i.LogLuDTimeUtc, i.LogLuBy,
         details = i.Details.OrderBy(d => d.Idx).Select(d => new
         {
-            d.Id, d.Idx, d.Stt, d.InvoiceDtlType, d.SpecCode, d.SpecName, d.UnitCode, d.UnitName,
+            d.Id, d.Idx, d.Stt, d.InvoiceDtlType, d.ProductId, d.ProductName, d.InventoryCode,
+            d.SpecCode, d.SpecName, d.UnitCode, d.UnitName,
             d.Qty, d.UnitPrice, d.DiscountRate, d.ValDiscount, d.ValInvoice,
-            d.VatRateCode, d.VatRate, d.VatDesc, d.ValTax, d.Remark
+            d.VatRateCode, d.VatRate, d.VatDesc, d.ValTax, d.ValAfterTax,
+            d.InvoiceDcf1, d.InvoiceDcf2, d.InvoiceDcf3, d.InvoiceDcf4, d.InvoiceDcf5,
+            d.Remark
         })
     };
 }
@@ -364,6 +451,8 @@ public class NntReq
     public string? NntPosition { get; set; }
     public string? PresentIdNo { get; set; }
     public string? PresentIdType { get; set; }
+    public DateTime? DateOfBirth { get; set; }
+    public string? Gender { get; set; }
     public string? ProvinceCode { get; set; }
     public string? DistrictCode { get; set; }
     public string? GovTaxId { get; set; }
@@ -419,7 +508,9 @@ public class InvoiceReq
     public DateTime IssuedDate { get; set; }
     public string? InvoiceCode { get; set; }
     public string? InvoiceType { get; set; }
+    public string? InvoiceType2 { get; set; }
     public string? TInvoiceCode { get; set; }
+    public string? InvoiceTGroupCode { get; set; }
     public string? FormNo { get; set; }
     public string? SourceInvoiceCode { get; set; }
     public string? InvoiceAdjType { get; set; }
@@ -427,6 +518,7 @@ public class InvoiceReq
     public string? InvoiceNoRoot { get; set; }
     public string? DeleteReason { get; set; }
     public string? FlagCktm { get; set; }
+    public string? FlagConfirm { get; set; }
     public bool FlagGiamTru20 { get; set; }
     public string? DeclareNo { get; set; }
     public string? DeclareDate { get; set; }
@@ -434,6 +526,7 @@ public class InvoiceReq
     public string? CustomerNntBuyerName { get; set; }
     public string? CustomerNntPhone { get; set; }
     public string? CustomerNntEmail { get; set; }
+    public string? EmailSend { get; set; }
     public string? CustomerNntAccNo { get; set; }
     public string? CustomerNntBankName { get; set; }
     public string? GovIdType { get; set; }
@@ -443,6 +536,7 @@ public class InvoiceReq
     public decimal CurrencyRate { get; set; } = 1m;
     public decimal TotalValFees { get; set; }
     public decimal TotalValDiscount { get; set; }
+    public decimal ValGoodsNotDeclareTax { get; set; }
     public string? AmountInWords { get; set; }
     public string? InvoiceCf1 { get; set; }
     public string? InvoiceCf2 { get; set; }
@@ -457,6 +551,8 @@ public class InvoiceReq
     public string? AttachedFileName { get; set; }
     public string? AttachedFilePath { get; set; }
     public string? Remark { get; set; }
+    public DateTime? SignedDate { get; set; }
+    public string? SerialNumberCa { get; set; }
 }
 
 public class InvoiceSsReq : InvoiceReq
@@ -464,9 +560,18 @@ public class InvoiceSsReq : InvoiceReq
     public List<InvoiceDtlReq>? Details { get; set; }
 }
 
+public class SignInvoiceReq
+{
+    public DateTime? SignedDate { get; set; }
+    public string? SerialNumberCa { get; set; }
+}
+
 public class InvoiceDtlReq
 {
     public string? InvoiceDtlType { get; set; }
+    public string? ProductId { get; set; }
+    public string? ProductName { get; set; }
+    public string? InventoryCode { get; set; }
     public string? SpecCode { get; set; }
     public string? SpecName { get; set; }
     public string? UnitCode { get; set; }
@@ -480,5 +585,11 @@ public class InvoiceDtlReq
     public decimal VatRate { get; set; }
     public string? VatDesc { get; set; }
     public decimal ValTax { get; set; }
+    public decimal ValAfterTax { get; set; }
+    public string? InvoiceDcf1 { get; set; }
+    public string? InvoiceDcf2 { get; set; }
+    public string? InvoiceDcf3 { get; set; }
+    public string? InvoiceDcf4 { get; set; }
+    public string? InvoiceDcf5 { get; set; }
     public string? Remark { get; set; }
 }

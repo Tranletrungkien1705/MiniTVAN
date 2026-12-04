@@ -41,6 +41,8 @@ public class AppDbContext : DbContext
             e.Property(x => x.TotalValFees).HasPrecision(18, 2);
             e.Property(x => x.TotalValDiscount).HasPrecision(18, 2);
             e.Property(x => x.TotalValVatOverride).HasPrecision(18, 2);
+            e.Property(x => x.TotalGiamTru20).HasPrecision(18, 2);
+            e.Property(x => x.TotalValPmt).HasPrecision(18, 2);
             e.Property(x => x.ValGoodsNotDeclareTax).HasPrecision(18, 2);
             e.Property(x => x.ValGoodsNotTaxable).HasPrecision(18, 2);
             e.Property(x => x.ValGoodsNotChargeTax).HasPrecision(18, 2);
@@ -67,6 +69,7 @@ public class AppDbContext : DbContext
             e.Property(x => x.ValInvoice).HasPrecision(18, 2);
             e.Property(x => x.VatRate).HasPrecision(9, 2);
             e.Property(x => x.ValTax).HasPrecision(18, 2);
+            e.Property(x => x.ValAfterTax).HasPrecision(18, 2);
             e.HasIndex(x => new { x.OrgId, x.InvoiceId, x.Idx });
             e.HasQueryFilter(x => x.OrgId == _orgId);
         });

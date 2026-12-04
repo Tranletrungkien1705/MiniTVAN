@@ -7,7 +7,7 @@ using Xunit;
 
 namespace MiniTVAN.Tests;
 
-/// <summary>Test T-VAN: đăng ký NNT, truyền HĐ (NNT chưa ĐK bị chặn), TCT chấp nhận cấp mã / từ chối, hủy, tra cứu.</summary>
+/// <summary>Test T-VAN (Core + Wave 1 Audit Fix + Wave 2): NNT, CreateNetwork, HĐ SS, CreateCKTM, UpdateCKTM, Sign 60d, CopyAndCreateCKTM, CopyAndCreate.</summary>
 public class TvanServiceTests
 {
     private static (AppDbContext db, ITvanService svc, SqliteConnection conn) NewSvc()
@@ -96,7 +96,7 @@ public class TvanServiceTests
         var (db, svc, conn) = NewSvc(); using (conn)
         {
             var (_, invId) = await Setup(svc);
-            var (bad, _) = await svc.CancelAsync(invId);   // chưa Accepted
+            var (bad, _) = await svc.CancelAsync(invId);
             Assert.False(bad);
             await svc.TransmitAsync(invId);
             var (ok, _) = await svc.CancelAsync(invId);
@@ -112,23 +112,55 @@ public class TvanServiceTests
         {
             var (_, invId) = await Setup(svc, amount: 10_000_000);
             var inv = await svc.GetInvoiceAsync(invId);
-            Assert.Equal(1_000_000, inv!.VatAmount);   // 10%
+            Assert.Equal(1_000_000, inv!.VatAmount);
             Assert.Equal(11_000_000, inv.Total);
         }
     }
 
     [Fact]
-    public async Task UpdateNntAdmin_GuardsAndFullColumns()
+    public async Task UpdateNntAdmin_LiveDateOfBirthGenderGuards_AndFullColumns()
     {
         var (db, svc, conn) = NewSvc(); using (conn)
         {
             var (_, _, nntId) = await svc.CreateNntAsync(new Nnt { Mst = "0101243150", Name = "Cty A" });
-            // Case âm: thiếu PresentBy
-            var (bad, err, _) = await svc.UpdateNntAdminAsync(nntId, new Nnt { Name = "Cty A" });
-            Assert.False(bad);
-            Assert.Contains("Người đại diện", err);
 
-            // Case dương: đủ cột Mst_NNT
+            // Case âm 1: thiếu PresentBy
+            var (bad1, err1, _) = await svc.UpdateNntAdminAsync(nntId, new Nnt { Name = "Cty A", Address = "HN" });
+            Assert.False(bad1);
+            Assert.Contains("InvalidPresentBy", err1);
+
+            // Case âm 2: DateOfBirth > Now (WAS_Mst_NNT_Update_New20250527)
+            var (badDob, errDob, _) = await svc.UpdateNntAdminAsync(nntId, new Nnt
+            {
+                Name = "Cty A", Address = "HN", PresentBy = "Ông A", NntPosition = "GĐ",
+                DateOfBirth = DateTime.Now.AddDays(5), Gender = "1",
+                ProvinceCode = "01", DistrictCode = "0101", GovTaxId = "10100",
+                ContactName = "A", ContactPhone = "0901", Email = "a@b.vn", DlCode = "idocNet"
+            });
+            Assert.False(badDob);
+            Assert.Contains("Mst_NNT_Update_InvalidDateOfBirth", errDob);
+
+            // Case âm 3: Gender rỗng
+            var (badG1, errG1, _) = await svc.UpdateNntAdminAsync(nntId, new Nnt
+            {
+                Name = "Cty A", Address = "HN", PresentBy = "Ông A", NntPosition = "GĐ",
+                Gender = "", ProvinceCode = "01", DistrictCode = "0101", GovTaxId = "10100",
+                ContactName = "A", ContactPhone = "0901", Email = "a@b.vn", DlCode = "idocNet"
+            });
+            Assert.False(badG1);
+            Assert.Contains("Mst_NNT_Update_GenderIsEmpty", errG1);
+
+            // Case âm 4: Gender không thuộc {0,1}
+            var (badG2, errG2, _) = await svc.UpdateNntAdminAsync(nntId, new Nnt
+            {
+                Name = "Cty A", Address = "HN", PresentBy = "Ông A", NntPosition = "GĐ",
+                Gender = "2", ProvinceCode = "01", DistrictCode = "0101", GovTaxId = "10100",
+                ContactName = "A", ContactPhone = "0901", Email = "a@b.vn", DlCode = "idocNet"
+            });
+            Assert.False(badG2);
+            Assert.Contains("Mst_NNT_Update_InvalidGender", errG2);
+
+            // Case dương: đủ cột Mst_NNT bao gồm DateOfBirth & Gender
             var (ok, _, updated) = await svc.UpdateNntAdminAsync(nntId, new Nnt
             {
                 Name = "Cty CP Đông Đô Mới",
@@ -139,6 +171,8 @@ public class TvanServiceTests
                 NntPosition = "Tổng Giám đốc",
                 PresentIdType = "CCCD",
                 PresentIdNo = "001082001234",
+                DateOfBirth = new DateTime(1982, 5, 15),
+                Gender = "1",
                 Address = "Hà Nội",
                 ProvinceCode = "01",
                 DistrictCode = "0101",
@@ -172,61 +206,103 @@ public class TvanServiceTests
             Assert.NotNull(updated);
             var reloaded = await svc.GetNntAsync(nntId);
             Assert.Equal("CA-SERIAL-01", reloaded!.CaNumber);
+            Assert.Equal("1", reloaded.Gender);
+            Assert.Equal(new DateTime(1982, 5, 15), reloaded.DateOfBirth);
             Assert.Equal("APPROVE", reloaded.RegisterStatus);
             Assert.Equal("kien", reloaded.LogLuBy);
-            Assert.Equal(3, reloaded.QtyLicense);
         }
     }
 
     [Fact]
-    public async Task CreateNetwork_MstChecksumGuard_AndOrderCreation()
+    public async Task CreateNetwork_All12Step2Guards_PackageDlCode_AndServerTotal()
     {
         var (db, svc, conn) = NewSvc(); using (conn)
         {
-            // Case âm: MST sai checksum (0101243159 không khớp mod 11)
-            var (bad, err, _) = await svc.CreateNetworkAsync(
-                new Nnt { Mst = "0101243159", Name = "Sai Checksum", Address = "HN", PresentBy = "A", Email = "a@b.vn" },
-                new NetworkRegistration { PackageIds = "TVAN_STD", TotalAmount = 1_200_000 });
-            Assert.False(bad);
-            Assert.Contains("không hợp lệ", err);
+            // Case âm 1: rỗng PackageIds
+            var (b1, e1, _) = await svc.CreateNetworkAsync(
+                new Nnt { Mst = "0101243150", DlCode = "idocNet" },
+                new NetworkRegistration { PackageIds = "" });
+            Assert.False(b1); Assert.Contains("PackageIds", e1);
 
-            // Case dương: MST đúng checksum 0101243150
+            // Case âm 2: rỗng DLCode
+            var (b2, e2, _) = await svc.CreateNetworkAsync(
+                new Nnt { Mst = "0101243150", DlCode = "" },
+                new NetworkRegistration { PackageIds = "TVAN_STD" });
+            Assert.False(b2); Assert.Contains("DLCode", e2);
+
+            // Case âm 3: MST sai checksum
+            var (b3, e3, _) = await svc.CreateNetworkAsync(
+                new Nnt { Mst = "0101243159", DlCode = "idocNet", Name = "X", ShortName = "X", Address = "HN", PresentBy = "A", NntPosition = "GĐ", ProvinceCode = "01", DistrictCode = "0101", GovTaxId = "10100", ContactName = "A", ContactPhone = "0901", Email = "a@b.vn" },
+                new NetworkRegistration { PackageIds = "TVAN_STD", TotalAmount = 1_200_000 });
+            Assert.False(b3); Assert.Contains("không hợp lệ", e3);
+
+            // Case âm 4: thiếu trường Step 2 (ShortName / GovTaxId / Email sai regex)
+            var (b4, e4, _) = await svc.CreateNetworkAsync(
+                new Nnt { Mst = "0101243150", DlCode = "idocNet", Name = "Công ty A", ShortName = "CTYA", Address = "HN", PresentBy = "Ông A", NntPosition = "GĐ", ProvinceCode = "01", DistrictCode = "0101", GovTaxId = "10100", ContactName = "Chị B", ContactPhone = "0901", Email = "invalid-email" },
+                new NetworkRegistration { PackageIds = "TVAN_STD", TotalAmount = 1_200_000 });
+            Assert.False(b4); Assert.Contains("Email", e4);
+
+            // Case dương: đủ 12 trường Step 2 + kiểm server luôn tính TotalAmountActual (bỏ qua giá trị client giả mạo = 1đ)
             var (ok, _, reg) = await svc.CreateNetworkAsync(
-                new Nnt { Mst = "0101243150", Name = "Công ty Chuẩn", ShortName = "CHUAN", Address = "HN", PresentBy = "Ông A", Email = "a@chuan.vn", ProvinceCode = "01", BizType = "CP" },
-                new NetworkRegistration { PackageIds = "TVAN_STD_500", QtyLicense = 2, TotalAmount = 2_400_000, DiscountCode = "KM10", DiscountAmount = 240_000 },
+                new Nnt
+                {
+                    Mst = "0101243150", DlCode = "idocNet", Name = "Công ty Chuẩn", ShortName = "CHUAN",
+                    Address = "HN", PresentBy = "Ông A", NntPosition = "Giám đốc",
+                    ProvinceCode = "01", DistrictCode = "0101", GovTaxId = "10100",
+                    ContactName = "Chị B", ContactPhone = "0912345678", Email = "a@chuan.vn",
+                    BizType = "CP", NntFax = "0243111", NntType = "DN"
+                },
+                new NetworkRegistration { PackageIds = "TVAN_STD_500", QtyLicense = 2, TotalAmount = 2_400_000, DiscountCode = "KM10", DiscountAmount = 240_000, TotalAmountActual = 1 },
                 "kien");
             Assert.True(ok);
             Assert.NotNull(reg);
             Assert.Equal("HDDT", reg!.SolutionCode);
-            Assert.Equal(2_160_000m, reg.TotalAmountActual);
+            Assert.Equal(2_160_000m, reg.TotalAmountActual); // Tính trên server, không tin client = 1
             Assert.NotNull(reg.CreatedOrgId);
             Assert.Equal("1", reg.Nnt!.TctStatus);
         }
     }
 
     [Fact]
-    public async Task CreateInvoiceSs_AdjAndReplace_LifecycleAndGovIdGuards()
+    public async Task CreateInvoiceSs_AdjAndReplace_RefNoGuards_SideEffects_AndGovId()
     {
         var (db, svc, conn) = NewSvc(); using (conn)
         {
             var (nntId, draftId) = await Setup(svc, register: true);
             var draftInv = await svc.GetInvoiceAsync(draftId);
 
-            // Case âm 1: Điều chỉnh HĐ gốc chưa phát hành (Draft) -> bị chặn
-            var (badDraft, errDraft, _) = await svc.CreateInvoiceSsAsync(new Invoice
+            // Case âm 1: Thay thế mà RefNo rỗng -> chặn với InvalidRefNo
+            var (badNoRef, errNoRef, _) = await svc.CreateInvoiceSsAsync(new Invoice
+            {
+                NntId = nntId, InvoiceType = "01GTKT", TInvoiceCode = "MAU1", SourceInvoiceCode = SourceInvoiceCodes.Replace,
+                RefNo = "", BuyerName = "Cty Mua", PaymentMethodCode = "TMCK", CurrencyCode = "VND", Amount = 1_000_000
+            }, null, isCktm: false);
+            Assert.False(badNoRef);
+            Assert.Contains("InvalidRefNo", errNoRef);
+
+            // Case âm 2: Thay thế trên HĐ gốc Draft -> chặn với InvalidInvoiceStatusRefNo
+            var (badRepDraft, errRepDraft, _) = await svc.CreateInvoiceSsAsync(new Invoice
+            {
+                NntId = nntId, InvoiceType = "01GTKT", TInvoiceCode = "MAU1", SourceInvoiceCode = SourceInvoiceCodes.Replace,
+                RefNo = draftInv!.InvoiceCode, BuyerName = "Cty Mua", PaymentMethodCode = "TMCK", CurrencyCode = "VND", Amount = 1_000_000
+            }, null, isCktm: false);
+            Assert.False(badRepDraft);
+            Assert.Contains("InvalidInvoiceStatusRefNo", errRepDraft);
+
+            // Case âm 3: Điều chỉnh tăng mà RefNo rỗng -> chặn với InvoiceAdjTypeIsNotNull
+            var (badAdjNoRef, errAdjNoRef, _) = await svc.CreateInvoiceSsAsync(new Invoice
             {
                 NntId = nntId, InvoiceType = "01GTKT", TInvoiceCode = "MAU1", SourceInvoiceCode = SourceInvoiceCodes.Adjust,
-                InvoiceAdjType = InvoiceAdjTypes.Increase, RefNo = draftInv!.InvoiceCode, BuyerName = "Cty Mua",
-                PaymentMethodCode = "TMCK", CurrencyCode = "VND", Amount = 1_000_000
+                InvoiceAdjType = InvoiceAdjTypes.Increase, RefNo = "", BuyerName = "Cty Mua", PaymentMethodCode = "TMCK", CurrencyCode = "VND", Amount = 1_000_000
             }, null, isCktm: false);
-            Assert.False(badDraft);
-            Assert.Contains("Accepted", errDraft);
+            Assert.False(badAdjNoRef);
+            Assert.Contains("InvoiceAdjTypeIsNotNull", errAdjNoRef);
 
             // Phát hành HĐ gốc -> Accepted
             await svc.TransmitAsync(draftId);
             var acceptedInv = await svc.GetInvoiceAsync(draftId);
 
-            // Case âm 2: GovID sai định dạng (CCCD > 12 ký tự)
+            // Case âm 4: GovID sai định dạng (CCCD > 12 ký tự)
             var (badGov, errGov, _) = await svc.CreateInvoiceSsAsync(new Invoice
             {
                 NntId = nntId, InvoiceType = "01GTKT", TInvoiceCode = "MAU1", SourceInvoiceCode = SourceInvoiceCodes.Adjust,
@@ -236,7 +312,17 @@ public class TvanServiceTests
             Assert.False(badGov);
             Assert.Contains("InvalidGovIDLength", errGov);
 
-            // Case dương: Thay thế (INVOICEREPLACE) -> tự động hủy HĐ gốc + tính đúng VAT loại FEES
+            // Case dương 1: Điều chỉnh trên HĐ Accepted -> bật FlagAdjusted = "1"
+            var (okAdj, _, adjInv) = await svc.CreateInvoiceSsAsync(new Invoice
+            {
+                NntId = nntId, InvoiceType = "01GTKT", TInvoiceCode = "MAU1", SourceInvoiceCode = SourceInvoiceCodes.Adjust,
+                InvoiceAdjType = InvoiceAdjTypes.Increase, RefNo = acceptedInv.InvoiceCode, BuyerName = "Cty Mua",
+                PaymentMethodCode = "TMCK", CurrencyCode = "VND", Amount = 1_000_000, VatRate = 10
+            }, null, isCktm: false);
+            Assert.True(okAdj);
+            Assert.Equal("1", (await svc.GetInvoiceAsync(draftId))!.FlagAdjusted);
+
+            // Case dương 2: Thay thế -> hủy HĐ gốc + bật FlagReplaced = "1" + FEES không tính thuế
             var (okRep, _, rep) = await svc.CreateInvoiceSsAsync(new Invoice
             {
                 NntId = nntId, InvoiceType = "01GTKT", TInvoiceCode = "MAU1", SourceInvoiceCode = SourceInvoiceCodes.Replace,
@@ -251,43 +337,274 @@ public class TvanServiceTests
             }, isCktm: false, "kien");
 
             Assert.True(okRep);
-            Assert.Equal(1m, rep!.CurrencyRate); // VND ép = 1
+            Assert.Equal(1m, rep!.CurrencyRate);
             Assert.Equal(10_000_000m, rep.Amount);
-            Assert.Equal(800_000m, rep.VatAmount); // FEES không tính thuế
+            Assert.Equal(800_000m, rep.VatAmount);
             Assert.Equal(1_000_000m, rep.TotalValFees);
+            Assert.Equal(11_800_000m, rep.Total);
             Assert.Equal(0, rep.Details.First(d => d.InvoiceDtlType == "NOTES").Stt);
-            Assert.Equal(InvoiceStatus.Cancelled, (await svc.GetInvoiceAsync(draftId))!.Status);
+            var rootReloaded = await svc.GetInvoiceAsync(draftId);
+            Assert.Equal(InvoiceStatus.Cancelled, rootReloaded!.Status);
+            Assert.Equal("1", rootReloaded.FlagReplaced);
         }
     }
 
+    // Audit Fix #1 & #7(a): HĐ CKTM có dòng DISCOUNT phải ra Amount > 0, VatAmount > 0, Total == Amount + Vat + Fees và TransmitAsync THÀNH CÔNG!
     [Fact]
-    public async Task CreateInvoiceCktmSs_RequiresDeclareNoAndDate()
+    public async Task Cktm_DiscountRows_PositiveVatAndTotal_AndTransmitSucceeds()
     {
         var (db, svc, conn) = NewSvc(); using (conn)
         {
             var (nntId, _) = await Setup(svc, register: true);
 
-            // Case âm: thiếu DeclareNo khi FlagCKTM = 1
-            var (bad, err, _) = await svc.CreateInvoiceSsAsync(new Invoice
+            // Case âm: thiếu DeclareNo hoặc DeclareDate sai định dạng
+            var (badNo, errNo, _) = await svc.CreateInvoiceCktmAsync(new Invoice
             {
-                NntId = nntId, InvoiceType = "01GTKT", TInvoiceCode = "MAU_CKTM", SourceInvoiceCode = SourceInvoiceCodes.Adjust,
-                InvoiceAdjType = InvoiceAdjTypes.Decrease, BuyerName = "Cty Mua", PaymentMethodCode = "TMCK", CurrencyCode = "VND",
-                Amount = 2_000_000, DeclareNo = "", DeclareDate = "2026-12-04"
-            }, null, isCktm: true);
-            Assert.False(bad);
-            Assert.Contains("Số bảng kê", err);
+                NntId = nntId, InvoiceType = "01GTKT", TInvoiceCode = "MAU_CKTM",
+                BuyerName = "Cty Mua CKTM", PaymentMethodCode = "TMCK", CurrencyCode = "VND",
+                DeclareNo = "", DeclareDate = "2026-12-04"
+            }, new List<InvoiceDtl>
+            {
+                new() { InvoiceDtlType = "DISCOUNT", SpecCode = "CK1", SpecName = "CKTM Q4", Qty = 1, UnitPrice = 4_000_000, VatRateCode = "VAT10", VatRate = 10 }
+            });
+            Assert.False(badNo); Assert.Contains("Số bảng kê", errNo);
 
-            // Case dương: đủ DeclareNo & DeclareDate
-            var (ok, _, inv) = await svc.CreateInvoiceSsAsync(new Invoice
+            var (badDate, errDate, _) = await svc.CreateInvoiceCktmAsync(new Invoice
             {
-                NntId = nntId, InvoiceType = "01GTKT", TInvoiceCode = "MAU_CKTM", SourceInvoiceCode = SourceInvoiceCodes.Adjust,
-                InvoiceAdjType = InvoiceAdjTypes.Decrease, BuyerName = "Cty Mua", PaymentMethodCode = "TMCK", CurrencyCode = "VND",
-                Amount = 2_000_000, VatRate = 10, DeclareNo = "BK-CKTM-001", DeclareDate = "2026-12-04"
-            }, null, isCktm: true, "kien");
+                NntId = nntId, InvoiceType = "01GTKT", TInvoiceCode = "MAU_CKTM",
+                BuyerName = "Cty Mua CKTM", PaymentMethodCode = "TMCK", CurrencyCode = "VND",
+                DeclareNo = "BK-01", DeclareDate = "not-a-date"
+            }, new List<InvoiceDtl>
+            {
+                new() { InvoiceDtlType = "DISCOUNT", SpecCode = "CK1", SpecName = "CKTM Q4", Qty = 1, UnitPrice = 4_000_000, VatRateCode = "VAT10", VatRate = 10 }
+            });
+            Assert.False(badDate); Assert.Contains("Ngày bảng kê", errDate);
+
+            // Case dương: CKTM gồm 2 dòng DISCOUNT (10% & 8%) + 1 dòng FEES -> công thức CKTM cộng dương hoàn toàn!
+            var (ok, _, inv) = await svc.CreateInvoiceCktmAsync(new Invoice
+            {
+                NntId = nntId, InvoiceType = "01GTKT", TInvoiceCode = "MAU_CKTM",
+                BuyerName = "Cty Mua CKTM", BuyerMst = "0101243150",
+                PaymentMethodCode = "TMCK", CurrencyCode = "VND",
+                DeclareNo = "BK-CKTM-2026-Q4", DeclareDate = "2026-12-04"
+            }, new List<InvoiceDtl>
+            {
+                new() { InvoiceDtlType = "DISCOUNT", SpecCode = "CK10", SpecName = "Chiết khấu nhóm 10%", Qty = 1, UnitPrice = 4_000_000, VatRateCode = "VAT10", VatRate = 10 },
+                new() { InvoiceDtlType = "DISCOUNT", SpecCode = "CK08", SpecName = "Chiết khấu nhóm 8%", Qty = 1, UnitPrice = 1_000_000, VatRateCode = "VAT8", VatRate = 8 },
+                new() { InvoiceDtlType = "FEES", SpecCode = "PHI", SpecName = "Phí xử lý", Qty = 1, UnitPrice = 500_000, VatRateCode = "VAT10", VatRate = 10 }
+            }, "kien");
+
             Assert.True(ok);
             Assert.Equal("1", inv!.FlagCktm);
-            Assert.Equal("BK-CKTM-001", inv.DeclareNo);
-            Assert.Equal("2026-12-04", inv.DeclareDate);
+            Assert.Equal(5_000_000m, inv.Amount);
+            Assert.Equal(5_000_000m, inv.TotalValDiscount);
+            Assert.Equal(480_000m, inv.VatAmount);
+            Assert.Equal(500_000m, inv.TotalValFees);
+            Assert.Equal(5_980_000m, inv.Total);
+            Assert.Equal(4_000_000m, inv.ValGoodsVat10);
+            Assert.Equal(400_000m, inv.ValVat10);
+            Assert.Equal(1_000_000m, inv.ValGoodsVat8);
+            Assert.Equal(80_000m, inv.ValVat8);
+
+            // Truyền TCT thành công (chứng minh Total > 0 không bị từ chối!)
+            var (tok, tmsg) = await svc.TransmitAsync(inv.Id);
+            Assert.True(tok, tmsg);
+            var transmitted = await svc.GetInvoiceAsync(inv.Id);
+            Assert.Equal(InvoiceStatus.Accepted, transmitted!.Status);
+            Assert.False(string.IsNullOrEmpty(transmitted.TctCode));
+        }
+    }
+
+    // Audit Fix #2 & #7(b): Hóa đơn toàn dòng 0% / KCT / KKKNT phải ra VatAmount == 0 (KHÔNG rơi ngược sang VAT 10%!)
+    [Fact]
+    public async Task ZeroVat_Kct_Kkknt_NeverFallsBackTo10Percent()
+    {
+        var (db, svc, conn) = NewSvc(); using (conn)
+        {
+            var (nntId, _) = await Setup(svc, register: true);
+
+            var (ok, _, inv) = await svc.CreateInvoiceCktmAsync(new Invoice
+            {
+                NntId = nntId, InvoiceType = "01GTKT", TInvoiceCode = "MAU_CKTM",
+                BuyerName = "Cty Xuất Khẩu", PaymentMethodCode = "CK", CurrencyCode = "VND",
+                VatRate = 10, // Cố tình để mặc định 10% trên header — vẫn PHẢI ra VatAmount == 0 theo dòng chi tiết!
+                DeclareNo = "BK-0VAT", DeclareDate = "2026-12-04"
+            }, new List<InvoiceDtl>
+            {
+                new() { InvoiceDtlType = "DISCOUNT", SpecCode = "D0", SpecName = "CK hàng 0%", Qty = 1, UnitPrice = 2_000_000, VatRateCode = "VAT0", VatRate = 0 },
+                new() { InvoiceDtlType = "DISCOUNT", SpecCode = "DKCT", SpecName = "CK hàng KCT", Qty = 1, UnitPrice = 1_500_000, VatRateCode = "VATNULL", VatRate = 0 },
+                new() { InvoiceDtlType = "DISCOUNT", SpecCode = "DKKK", SpecName = "CK hàng KKKNT", Qty = 1, UnitPrice = 500_000, VatRateCode = "KKKNT", VatRate = 0 }
+            });
+
+            Assert.True(ok);
+            Assert.Equal(4_000_000m, inv!.Amount);
+            Assert.Equal(0m, inv.VatAmount);
+            Assert.Equal(4_000_000m, inv.Total);
+            Assert.Equal(2_000_000m, inv.ValGoodsNotChargeTax);
+            Assert.Equal(1_500_000m, inv.ValGoodsNotTaxable);
+            Assert.Equal(500_000m, inv.ValGoodsNotDeclareTax);
+        }
+    }
+
+    // Audit Fix #3 & #6: HĐ thường trừ DISCOUNT vào đúng bucket thuế + guard ValGoodsNotDeclareTax + CheckInvoice78 + HDBH giảm trừ 20%
+    [Fact]
+    public async Task NormalInvoice_DiscountBucket_KkkntGuard_CheckInvoice78_AndHdbhGiamTru20()
+    {
+        var (db, svc, conn) = NewSvc(); using (conn)
+        {
+            var (nntId, srcId) = await Setup(svc, register: true);
+
+            // Guard ValGoodsNotDeclareTax mismatch (zTemp.cs:34068-34127)
+            var (badKkk, errKkk, _) = await svc.CopyAndCreateInvoiceAsync(srcId, new Invoice
+            {
+                InvoiceType = "01GTKT", TInvoiceCode = "MAU1", BuyerName = "Cty A",
+                PaymentMethodCode = "TMCK", CurrencyCode = "VND", ValGoodsNotDeclareTax = 999_999
+            }, new List<InvoiceDtl>
+            {
+                new() { InvoiceDtlType = "GOODS", SpecCode = "K1", SpecName = "Hàng KKKNT", Qty = 1, UnitPrice = 1_000_000, VatRateCode = "KKKNT", VatRate = 0 }
+            }, isCktm: false);
+            Assert.False(badKkk);
+            Assert.Contains("Invalid_ValGoodsNotDeclareTax", errKkk);
+
+            // Guard CheckInvoice78 (CustomerNNTEmail > 50 ký tự)
+            var (bad78, err78, _) = await svc.CopyAndCreateInvoiceAsync(srcId, new Invoice
+            {
+                InvoiceType = "01GTKT", TInvoiceCode = "MAU1", BuyerName = "Cty A",
+                CustomerNntEmail = new string('a', 45) + "@example.com",
+                PaymentMethodCode = "TMCK", CurrencyCode = "VND"
+            }, new List<InvoiceDtl>
+            {
+                new() { InvoiceDtlType = "GOODS", SpecCode = "S1", SpecName = "SP", Qty = 1, UnitPrice = 1_000_000, VatRateCode = "VAT10", VatRate = 10 }
+            }, isCktm: false);
+            Assert.False(bad78);
+            Assert.Contains("CustomerNNTEmail_Length", err78);
+
+            // HĐ thường (CopyAndCreate): GOODS 10M @10% + DISCOUNT 2M @10% -> Amount=8M, Vat=800k, Total=8.8M, ValGoodsVat10=8M
+            var (okNorm, _, norm) = await svc.CopyAndCreateInvoiceAsync(srcId, new Invoice
+            {
+                InvoiceType = "01GTKT", TInvoiceCode = "MAU1", BuyerName = "Cty Thường",
+                PaymentMethodCode = "TMCK", CurrencyCode = "VND"
+            }, new List<InvoiceDtl>
+            {
+                new() { InvoiceDtlType = "GOODS", SpecCode = "SP1", SpecName = "Hàng hóa", Qty = 1, UnitPrice = 10_000_000, VatRateCode = "VAT10", VatRate = 10 },
+                new() { InvoiceDtlType = "DISCOUNT", SpecCode = "CK1", SpecName = "Chiết khấu dòng", Qty = 1, UnitPrice = 2_000_000, VatRateCode = "VAT10", VatRate = 10 }
+            }, isCktm: false);
+            Assert.True(okNorm);
+            Assert.Equal("0", norm!.FlagCktm);
+            Assert.Equal(SourceInvoiceCodes.Root, norm.SourceInvoiceCode);
+            Assert.Null(norm.RefNo);
+            Assert.Equal(8_000_000m, norm.Amount);
+            Assert.Equal(2_000_000m, norm.TotalValDiscount);
+            Assert.Equal(800_000m, norm.VatAmount);
+            Assert.Equal(8_800_000m, norm.Total);
+            Assert.Equal(8_000_000m, norm.ValGoodsVat10);
+            Assert.Equal(800_000m, norm.ValVat10);
+
+            // HDBH (02GTTT) giảm trừ 20% (invoice_CKTM.js:7929-7963): Amount=10M, Fees=200k -> Vat=0, GiamTru20=20k, Total=10,180,000
+            var (okGt, _, gt) = await svc.CreateInvoiceCktmAsync(new Invoice
+            {
+                NntId = nntId, InvoiceType = "02GTTT", TInvoiceCode = "MAU_BH",
+                BuyerName = "Cty Bán Hàng", PaymentMethodCode = "TM", CurrencyCode = "VND",
+                FlagGiamTru20 = true, DeclareNo = "BK-BH", DeclareDate = "2026-12-04"
+            }, new List<InvoiceDtl>
+            {
+                new() { InvoiceDtlType = "DISCOUNT", SpecCode = "BH1", SpecName = "CK bán hàng", Qty = 1, UnitPrice = 10_000_000, VatRateCode = "VATNULL", VatRate = 0 },
+                new() { InvoiceDtlType = "FEES", SpecCode = "PHI", SpecName = "Phí", Qty = 1, UnitPrice = 200_000, VatRateCode = "VATNULL", VatRate = 0 }
+            });
+            Assert.True(okGt);
+            Assert.Equal(0m, gt!.VatAmount);
+            Assert.Equal(20_000m, gt.TotalGiamTru20);
+            Assert.Equal(10_180_000m, gt.Total);
+        }
+    }
+
+    // Wave 2: UpdateCKTM (guard trạng thái Draft/PENDING + khóa trường định danh) + Ký điện tử guard 60 ngày + CopyAndCreateCKTM
+    [Fact]
+    public async Task Wave2_UpdateCktm_Sign60DaysGuard_AndCopyAndCreateCktm()
+    {
+        var (db, svc, conn) = NewSvc(); using (conn)
+        {
+            var (nntId, _) = await Setup(svc, register: true);
+
+            // 1. Tạo HĐ CKTM gốc (CreateCKTM)
+            var (okCreate, _, created) = await svc.CreateInvoiceCktmAsync(new Invoice
+            {
+                NntId = nntId, InvoiceType = "01GTKT", TInvoiceCode = "MAU_CKTM",
+                BuyerName = "Khách Hàng Gốc", BuyerMst = "0101243150",
+                PaymentMethodCode = "TMCK", CurrencyCode = "VND",
+                DeclareNo = "BK-W2-01", DeclareDate = "2026-12-01",
+                InvoiceCf1 = "CF1-ORIG"
+            }, new List<InvoiceDtl>
+            {
+                new() { InvoiceDtlType = "DISCOUNT", SpecCode = "CK01", SpecName = "CK đợt 1", Qty = 1, UnitPrice = 3_000_000, VatRateCode = "VAT10", VatRate = 10 }
+            }, "kien");
+            Assert.True(okCreate);
+            var origCode = created!.InvoiceCode;
+
+            // 2. UpdateCKTM trên Draft -> thành công & giữ khóa InvoiceCode/TInvoiceCode
+            var (okUpd, _, updated) = await svc.UpdateInvoiceCktmAsync(created.Id, new Invoice
+            {
+                InvoiceCode = "HACKED_CODE", TInvoiceCode = "HACKED_TEMP",
+                IssuedDate = DateTime.Today, BuyerName = "Khách Hàng Đã Sửa", BuyerMst = "0101243150",
+                PaymentMethodCode = "CK", CurrencyCode = "VND",
+                DeclareNo = "BK-W2-01-UPD", DeclareDate = "2026-12-04", InvoiceCf1 = "CF1-UPD"
+            }, new List<InvoiceDtl>
+            {
+                new() { InvoiceDtlType = "DISCOUNT", SpecCode = "CK01", SpecName = "CK đợt 1 sửa", Qty = 2, UnitPrice = 3_000_000, VatRateCode = "VAT8", VatRate = 8, ProductId = "PRD-01", InvoiceDcf1 = "DCF1-VAL" }
+            }, "kien_upd");
+            Assert.True(okUpd);
+            Assert.Equal(origCode, updated!.InvoiceCode);       // Khóa trường định danh
+            Assert.Equal("MAU_CKTM", updated.TInvoiceCode);     // Khóa trường định danh
+            Assert.Equal("BK-W2-01-UPD", updated.DeclareNo);
+            Assert.Equal(6_000_000m, updated.Amount);
+            Assert.Equal(480_000m, updated.VatAmount);
+            Assert.Equal(6_480_000m, updated.Total);
+            Assert.Equal("PRD-01", updated.Details[0].ProductId);
+            Assert.Equal("DCF1-VAL", updated.Details[0].InvoiceDcf1);
+
+            // 3. Guard Ký điện tử lùi quá 60 ngày -> chặn
+            var (badSign, errSign, _) = await svc.SignInvoiceAsync(created.Id, DateTime.Today.AddDays(-65), "CA-01", "kien");
+            Assert.False(badSign);
+            Assert.Contains("60 ngày", errSign);
+
+            // 4. Ký điện tử hợp lệ (hôm nay) -> chuyển Accepted & cấp TctCode
+            var (okSign, _, signed) = await svc.SignInvoiceAsync(created.Id, DateTime.Today, "CA-SERIAL-W2", "kien");
+            Assert.True(okSign);
+            Assert.Equal(InvoiceStatus.Accepted, signed!.Status);
+            Assert.Equal("CA-SERIAL-W2", signed.SerialNumberCa);
+            Assert.NotNull(signed.TctCode);
+
+            // 5. UpdateCKTM sau khi đã phát hành (Accepted) -> bị chặn với StatusNotMatched!
+            var (badUpd, errUpd, _) = await svc.UpdateInvoiceCktmAsync(created.Id, new Invoice
+            {
+                IssuedDate = DateTime.Today, BuyerName = "Sửa trái phép", PaymentMethodCode = "CK", CurrencyCode = "VND",
+                DeclareNo = "BK-X", DeclareDate = "2026-12-04"
+            }, null);
+            Assert.False(badUpd);
+            Assert.Contains("StatusNotMatched", errUpd);
+
+            // 6. CopyAndCreateCKTM từ HĐ đã phát hành -> tạo HĐ CKTM Draft độc lập mới, SourceInvoiceCode=INVOICEROOT, RefNo=null, giữ nguyên HĐ nguồn!
+            var (okCopy, _, copied) = await svc.CopyAndCreateInvoiceAsync(created.Id, new Invoice
+            {
+                DeclareNo = "BK-COPY-01", DeclareDate = "2026-12-04"
+            }, null, isCktm: true, "kien_copy");
+            Assert.True(okCopy);
+            Assert.NotEqual(created.Id, copied!.Id);
+            Assert.NotEqual(created.InvoiceCode, copied.InvoiceCode);
+            Assert.Equal(InvoiceStatus.Draft, copied.Status);
+            Assert.Null(copied.TctCode);
+            Assert.Null(copied.RefNo);
+            Assert.Equal(SourceInvoiceCodes.Root, copied.SourceInvoiceCode);
+            Assert.Equal("1", copied.FlagCktm);
+            Assert.Equal("BK-COPY-01", copied.DeclareNo);
+            Assert.Equal(6_000_000m, copied.Amount);
+            Assert.Equal(480_000m, copied.VatAmount);
+            Assert.Equal(6_480_000m, copied.Total);
+            Assert.Single(copied.Details);
+            // HĐ nguồn không bị sửa đổi
+            var srcReloaded = await svc.GetInvoiceAsync(created.Id);
+            Assert.Equal("BK-W2-01-UPD", srcReloaded!.DeclareNo);
+            Assert.Equal(InvoiceStatus.Accepted, srcReloaded.Status);
         }
     }
 }

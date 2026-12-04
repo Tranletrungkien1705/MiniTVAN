@@ -21,17 +21,33 @@ public static class InvoiceAdjTypes
     public const string Normal = "NORMAL";
     public const string Increase = "ADJ_INCREASE";
     public const string Decrease = "ADJ_DECREASE";
+    public const string AdjIncrease = "ADJINCREASE";
+    public const string AdjDecrease = "ADJDESCREASE";
     public const string Info = "ADJ_INFO";
+
+    public static bool IsIncreaseOrDecrease(string? t)
+    {
+        if (string.IsNullOrWhiteSpace(t)) return false;
+        var u = t.Trim().ToUpperInvariant();
+        return u is Increase or Decrease or AdjIncrease or AdjDecrease;
+    }
 }
 
 public static class InvoiceDtlTypes
 {
     public const string Goods = "GOODS";
     public const string Fees = "FEES";
+    public const string Phi = "PHI";
     public const string Discount = "DISCOUNT";
     public const string Notes = "NOTES";
     public const string Promotion = "PROMOTION";
-    public static readonly HashSet<string> All = new(StringComparer.OrdinalIgnoreCase) { Goods, Fees, Discount, Notes, Promotion };
+    public const string Vehicle = "VEHICLE";
+    public const string Transport = "TRANSPORT";
+    public const string DigitalTransport = "DIGITALTRANSPORT";
+    public static readonly HashSet<string> All = new(StringComparer.OrdinalIgnoreCase)
+    {
+        Goods, Fees, Phi, Discount, Notes, Promotion, Vehicle, Transport, DigitalTransport
+    };
 }
 
 public static class NntRegisterStatuses
@@ -73,6 +89,8 @@ public class Nnt : IOrgOwned
     public string? NntPosition { get; set; }         // NNTPosition — Chức vụ
     public string? PresentIdNo { get; set; }         // PresentIDNo — Số giấy tờ
     public string? PresentIdType { get; set; }       // PresentIDType — Loại giấy tờ (CCCD/CMND/HOCHIEU)
+    public DateTime? DateOfBirth { get; set; }       // DateOfBirth — Ngày sinh người đại diện (WAS_Mst_NNT_Update_New20250527, Master.cs:26100)
+    public string? Gender { get; set; }              // Gender — Giới tính ("1" = Nam, "0" = Nữ, Master.cs:26113-26135)
     public string? ProvinceCode { get; set; }        // ProvinceCode — Mã tỉnh/thành phố
     public string? DistrictCode { get; set; }        // DistrictCode — Mã xã/phường/quận/huyện
     public string? GovTaxId { get; set; }            // GovTaxID — Cơ quan thuế quản lý
@@ -151,24 +169,31 @@ public class Invoice : IOrgOwned
     public DateTime? SentAt { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow; // CreateDTimeUTC
 
-    // Các cột nghiệp vụ Invoice_Invoice cho luồng HĐ sai sót & CKTM (Create_HD_SS.cshtml + CreateCKTM_HD_SS.cshtml)
+    // Các cột nghiệp vụ Invoice_Invoice (Create_HD_SS, CreateCKTM_HD_SS, CreateCKTM, UpdateCKTM, CopyAndCreateCKTM, CopyAndCreate)
     public string? InvoiceCode { get; set; }         // InvoiceCode — Số tra cứu HĐ nội bộ
     public string? InvoiceType { get; set; }         // iti_InvoiceType — Loại hóa đơn (01GTKT, 02GTTT...)
+    public string? InvoiceType2 { get; set; }        // InvoiceType2 — Phân loại hóa đơn 2 (Const.Main.cs:554)
     public string? TInvoiceCode { get; set; }        // TInvoiceCode — Mẫu hiển thị hóa đơn
+    public string? InvoiceTGroupCode { get; set; }   // iti_InvoiceTGroupCode / tgroup — Mã nhóm mẫu HĐ (MAU1VAT/MAUNVAT)
     public string? FormNo { get; set; }              // FormNo — Ký hiệu mẫu số (VD 1, 01GTKT0/001)
     public string SourceInvoiceCode { get; set; } = SourceInvoiceCodes.Root; // INVOICEROOT / INVOICEADJ / INVOICEREPLACE
-    public string InvoiceAdjType { get; set; } = InvoiceAdjTypes.Normal;     // Loại điều chỉnh (NORMAL/ADJ_INCREASE/ADJ_DECREASE/ADJ_INFO)
+    public string InvoiceAdjType { get; set; } = InvoiceAdjTypes.Normal;     // Loại điều chỉnh (NORMAL/ADJINCREASE/ADJDESCREASE/ADJ_INCREASE/ADJ_DECREASE/ADJ_INFO)
     public string? RefNo { get; set; }               // RefNo — Số tra cứu HĐ gốc
     public string? InvoiceNoRoot { get; set; }       // InvoiceNoRoot — Số hóa đơn gốc
     public string? DeleteReason { get; set; }        // DeleteReason — Diễn giải / Lý do điều chỉnh, thay thế
+    public string FlagReplaced { get; set; } = "0";  // FlagReplaced — Cờ HĐ gốc đã bị thay thế ("1"/"0")
+    public string FlagAdjusted { get; set; } = "0";  // FlagAdjusted — Cờ HĐ gốc đã bị điều chỉnh ("1"/"0")
     public string FlagCktm { get; set; } = "0";      // FlagCKTM — Cờ HĐ chiết khấu thương mại ("1" = CKTM, "0" = thường)
+    public string FlagConfirm { get; set; } = "0";   // FlagConfirm — Cờ validate thông tin hàng hóa
     public bool FlagGiamTru20 { get; set; }          // Cờ giảm trừ 20% thuế GTGT (chk-giamtru)
+    public decimal TotalGiamTru20 { get; set; }      // TotalGiamTru20 — Tiền giảm trừ 20% (HDBH_TotalGiamTru)
     public string? DeclareNo { get; set; }           // DeclareNo — Số bảng kê (bắt buộc khi FlagCKTM = "1")
     public string? DeclareDate { get; set; }         // DeclareDate — Ngày bảng kê (bắt buộc khi FlagCKTM = "1")
     public string? CustomerNntCode { get; set; }     // CustomerNNTCode — Mã khách hàng
     public string? CustomerNntBuyerName { get; set; } // CustomerNNTBuyerName — Họ và tên người mua hàng (ContactName)
     public string? CustomerNntPhone { get; set; }    // CustomerNNTPhone — Số điện thoại khách hàng
-    public string? CustomerNntEmail { get; set; }    // CustomerNNTEmail / EmailSend — Email khách hàng
+    public string? CustomerNntEmail { get; set; }    // CustomerNNTEmail — Email khách hàng
+    public string? EmailSend { get; set; }           // EmailSend — Danh sách email gửi hóa đơn
     public string? CustomerNntAccNo { get; set; }    // CustomerNNTAccNo — Số tài khoản khách hàng
     public string? CustomerNntBankName { get; set; } // CustomerNNTBankName — Tên ngân hàng khách hàng
     public string? GovIdType { get; set; }           // GovIDType — Loại giấy tờ người mua
@@ -178,7 +203,8 @@ public class Invoice : IOrgOwned
     public decimal CurrencyRate { get; set; } = 1m;  // CurrencyRate — Tỷ giá (ép 1 khi VND)
     public decimal TotalValFees { get; set; }        // TotalValFees — Tổng tiền phí
     public decimal TotalValDiscount { get; set; }    // TotalValDiscount — Tổng tiền chiết khấu
-    public decimal TotalValVatOverride { get; set; } // Tổng tiền thuế tính từ chi tiết nhiều mức VAT (nếu > 0)
+    public decimal? TotalValVatOverride { get; set; } // TotalValVAT — Tổng thuế tính từ chi tiết (nullable: giữ đúng 0m cho VAT0/KCT/KKKNT)
+    public decimal TotalValPmt { get; set; }         // TotalValPmt — Tổng tiền thanh toán
     public decimal ValGoodsNotDeclareTax { get; set; } // ValGoodsNotDeclareTax — Tiền hàng KKKNT
     public decimal ValGoodsNotTaxable { get; set; }  // ValGoodsNotTaxable — Tiền hàng không chịu thuế
     public decimal ValGoodsNotChargeTax { get; set; } // ValGoodsNotChargeTax — Tiền hàng thuế 0%
@@ -202,13 +228,19 @@ public class Invoice : IOrgOwned
     public string? AttachedFileName { get; set; }    // AttachedDelFileName — Tên file đính kèm biên bản sai sót
     public string? AttachedFilePath { get; set; }    // AttachedDelFilePath — Đường dẫn file đính kèm
     public string? Remark { get; set; }              // Remark — Ghi chú
+    public DateTime? SignedDate { get; set; }        // SignedDate — Ngày ký điện tử (UpdateCKTM: không lùi quá 60 ngày)
+    public string? SerialNumberCa { get; set; }      // SerialNumberCA — Số serial chứng thư số khi ký
+    public string? CreateBy { get; set; }            // CreateBy — Người tạo hóa đơn
     public DateTime? LogLuDTimeUtc { get; set; }     // LogLUDTimeUTC — Thời gian cập nhật cuối
     public string? LogLuBy { get; set; }             // LogLUBy — Người cập nhật cuối
 
     public List<InvoiceDtl> Details { get; set; } = new();
 
-    public decimal VatAmount => TotalValVatOverride > 0 ? TotalValVatOverride : Math.Round(Amount * VatRate / 100m, 0);
-    public decimal Total => Amount + VatAmount + TotalValFees - TotalValDiscount;
+    public decimal VatAmount =>
+        (InvoiceType == "02GTTT" || InvoiceType == "2") ? 0m
+        : (TotalValVatOverride.HasValue ? TotalValVatOverride.Value : Math.Round(Amount * VatRate / 100m, 0));
+    public decimal Total =>
+        TotalValPmt != 0 ? TotalValPmt : Amount + VatAmount + TotalValFees - (FlagCktm == "1" ? 0m : TotalValDiscount) - TotalGiamTru20;
 }
 
 // Chi tiết hàng hóa hóa đơn — bảng nguồn Invoice_InvoiceDtl (Const.Main.cs:584-621)
@@ -220,7 +252,10 @@ public class InvoiceDtl : IOrgOwned
     public Invoice? Invoice { get; set; }
     public int Idx { get; set; }                     // Thứ tự dòng
     public int Stt { get; set; }                     // STT hiển thị (0 với NOTES)
-    public string InvoiceDtlType { get; set; } = InvoiceDtlTypes.Goods; // GOODS / FEES / DISCOUNT / NOTES / PROMOTION
+    public string InvoiceDtlType { get; set; } = InvoiceDtlTypes.Goods; // GOODS / FEES / PHI / DISCOUNT / NOTES / PROMOTION
+    public string? ProductId { get; set; }           // ProductID — Mã sản phẩm / số khung (Const.Main.cs:592)
+    public string? ProductName { get; set; }         // ProductName — Tên sản phẩm (Const.Main.cs:593)
+    public string? InventoryCode { get; set; }       // InventoryCode — Mã kho hàng (Const.Main.cs:603)
     public string? SpecCode { get; set; }            // Mã hàng hóa
     public string SpecName { get; set; } = "";       // Tên hàng hóa, dịch vụ
     public string? UnitCode { get; set; }            // Mã đơn vị tính
@@ -234,6 +269,12 @@ public class InvoiceDtl : IOrgOwned
     public decimal VatRate { get; set; } = 10m;      // Thuế suất (%)
     public string? VatDesc { get; set; }             // Mô tả thuế suất ("10%", "8%", "KCT"...)
     public decimal ValTax { get; set; }              // Tiền thuế GTGT
+    public decimal ValAfterTax { get; set; }         // ValAfterTax — Thành tiền sau thuế (Const.Main.cs:596)
+    public string? InvoiceDcf1 { get; set; }         // INVDCF1..5 — Trường tùy chỉnh dòng chi tiết (Const.Main.cs:608-612)
+    public string? InvoiceDcf2 { get; set; }
+    public string? InvoiceDcf3 { get; set; }
+    public string? InvoiceDcf4 { get; set; }
+    public string? InvoiceDcf5 { get; set; }
     public string? Remark { get; set; }              // Ghi chú dòng
 }
 

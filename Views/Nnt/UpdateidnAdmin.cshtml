@@ -84,6 +84,20 @@ else
                         </div>
                     </div>
                     <div class="row mb-2 align-items-center">
+                        <label for="DateOfBirth" class="col-sm-4 col-form-label">Ngày sinh đại diện</label>
+                        <div class="col-sm-8"><input type="date" id="DateOfBirth" name="DateOfBirth" class="form-control form-control-sm" value="@(Model.DateOfBirth.HasValue ? Model.DateOfBirth.Value.ToString("yyyy-MM-dd") : "")" /></div>
+                    </div>
+                    <div class="row mb-2 align-items-center">
+                        <label for="Gender" class="col-sm-4 col-form-label">Giới tính <span class="text-danger">*</span></label>
+                        <div class="col-sm-8">
+                            <select id="Gender" name="Gender" class="form-select form-select-sm" required>
+                                <option value="">-- Chọn giới tính --</option>
+                                <option value="1" selected="@(Model.Gender == "1" ? "selected" : null)">1 — Nam</option>
+                                <option value="0" selected="@(Model.Gender == "0" ? "selected" : null)">0 — Nữ</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row mb-2 align-items-center">
                         <label for="Address" class="col-sm-4 col-form-label">Địa chỉ <span class="text-danger">*</span></label>
                         <div class="col-sm-8"><input type="text" id="Address" name="Address" class="form-control form-control-sm" value="@Model.Address" required /></div>
                     </div>
@@ -258,13 +272,23 @@ else
             ['#ContactName', 'Người liên hệ không được trống!'],
             ['#ContactPhone', 'Điện thoại liên hệ không được trống!'],
             ['#Email', 'Email liên hệ không được trống!'],
-            ['#DlCode', 'Mã đại lý không được trống!']
+            ['#DlCode', 'Mã đại lý không được trống!'],
+            ['#Gender', 'Giới tính không được trống!']
         ];
         for (var i = 0; i < req.length; i++) {
             var el = document.querySelector(req[i][0]);
             if (!el || !el.value || !el.value.trim()) {
                 alert(req[i][1]);
                 if (el) el.focus();
+                return false;
+            }
+        }
+        var dobEl = document.querySelector('#DateOfBirth');
+        if (dobEl && dobEl.value) {
+            var dob = new Date(dobEl.value + 'T00:00:00');
+            if (dob > new Date()) {
+                alert('Ngày sinh không được lớn hơn ngày hiện tại!');
+                dobEl.focus();
                 return false;
             }
         }

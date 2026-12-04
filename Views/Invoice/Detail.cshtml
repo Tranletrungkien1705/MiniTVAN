@@ -67,6 +67,10 @@
             @if (Model.Status is InvoiceStatus.Draft or InvoiceStatus.Rejected)
             {
                 <form asp-action="Transmit" method="post">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@Model.Id" /><button class="btn btn-primary w-100"><i class="bi bi-send-fill me-1"></i>Truyền tới cơ quan thuế</button></form>
+                @if (Model.FlagCktm == "1" && Model.Status == InvoiceStatus.Draft)
+                {
+                    <a href="/Invoice/UpdateCKTM/@Model.Id" class="btn btn-outline-primary w-100"><i class="bi bi-pencil-square me-1"></i>Cập nhật HĐ CKTM</a>
+                }
             }
             else if (Model.Status == InvoiceStatus.Accepted)
             {
@@ -77,6 +81,9 @@
             }
             else if (Model.Status == InvoiceStatus.Sent) { <div class="text-muted small">Đang chờ phản hồi TCT...</div> }
             else { <div class="text-muted small">Hóa đơn đã hủy.</div> }
+            <hr class="my-1" />
+            <a href="/Invoice/CopyAndCreate/@Model.Id" class="btn btn-outline-secondary w-100 btn-sm"><i class="bi bi-copy me-1"></i>Nhân bản thành HĐ mới (CopyAndCreate)</a>
+            <a href="/Invoice/CopyAndCreateCKTM/@Model.Id" class="btn btn-outline-secondary w-100 btn-sm"><i class="bi bi-files me-1"></i>Nhân bản thành HĐ CKTM (CopyAndCreateCKTM)</a>
         </div>
         @if (Model.Status == InvoiceStatus.Accepted)
         {

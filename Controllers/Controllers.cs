@@ -226,6 +226,272 @@ public class InvoiceController(ITvanService svc) : Controller
         return RedirectToAction(nameof(Detail), new { id = created!.Id });
     }
 
+    // Port 1:1 Views/Invoice_Invoice/CreateCKTM.cshtml — Invoice_Invoice (Tạo mới HĐ chiết khấu thương mại)
+    [HttpGet("/Invoice/CreateCKTM")]
+    [HttpGet("/Invoice_Invoice/CreateCKTM")]
+    public async Task<IActionResult> CreateCKTM(int? refId, string? sourceInvoiceCode = null)
+    {
+        ViewBag.Nnts = await svc.NntsAsync();
+        ViewBag.RootInvoices = await svc.InvoicesAsync(null, null);
+        var src = string.IsNullOrWhiteSpace(sourceInvoiceCode) ? SourceInvoiceCodes.Root : sourceInvoiceCode.Trim().ToUpperInvariant();
+        if (!SourceInvoiceCodes.All.Contains(src)) src = SourceInvoiceCodes.Root;
+        var model = new Invoice
+        {
+            InvoiceCode = $"CKTM{DateTime.UtcNow:yyyyMMddHHmmss}",
+            InvoiceType = "01GTKT",
+            TInvoiceCode = "MAU_01GTKT_CKTM",
+            InvoiceTGroupCode = "MAUNVAT",
+            FormNo = "1",
+            Symbol = "1C" + DateTime.Today.ToString("yy") + "TAA",
+            SourceInvoiceCode = src,
+            InvoiceAdjType = src == SourceInvoiceCodes.Adjust ? InvoiceAdjTypes.AdjDecrease : InvoiceAdjTypes.Normal,
+            FlagCktm = "1",
+            DeclareDate = DateTime.Today.ToString("yyyy-MM-dd"),
+            PaymentMethodCode = "TMCK",
+            CurrencyCode = "VND",
+            CurrencyRate = 1m,
+            IssuedDate = DateTime.Today
+        };
+        if (refId.HasValue)
+        {
+            var root = await svc.GetInvoiceAsync(refId.Value);
+            if (root != null)
+            {
+                model.NntId = root.NntId;
+                model.RefNo = root.InvoiceCode ?? root.TctCode;
+                model.InvoiceNoRoot = root.No;
+                model.BuyerName = root.BuyerName;
+                model.BuyerMst = root.BuyerMst;
+                model.BuyerAddress = root.BuyerAddress;
+                model.CustomerNntCode = root.CustomerNntCode;
+                model.CustomerNntBuyerName = root.CustomerNntBuyerName;
+                model.CustomerNntEmail = root.CustomerNntEmail;
+                model.EmailSend = root.EmailSend ?? root.CustomerNntEmail;
+                model.CustomerNntPhone = root.CustomerNntPhone;
+                model.CustomerNntAccNo = root.CustomerNntAccNo;
+                model.CustomerNntBankName = root.CustomerNntBankName;
+                model.GovIdType = root.GovIdType;
+                model.GovId = root.GovId;
+            }
+        }
+        return View(model);
+    }
+
+    [HttpPost("/Invoice/CreateCKTM")]
+    [HttpPost("/Invoice_Invoice/CreateCKTM")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CreateCKTM(Invoice form, List<InvoiceDtl>? details, string? actionType = null)
+    {
+        var actor = User?.Identity?.Name ?? "admin";
+        var (ok, msg, created) = await svc.CreateInvoiceCktmAsync(form, details, actor);
+        if (!ok)
+        {
+            TempData["Error"] = msg;
+            return RedirectToAction(nameof(CreateCKTM));
+        }
+        if (string.Equals(actionType, "sign", StringComparison.OrdinalIgnoreCase))
+        {
+            var (sok, smsg, _) = await svc.SignInvoiceAsync(created!.Id, DateTime.Today, form.SerialNumberCa, actor);
+            TempData[sok ? "Success" : "Error"] = smsg;
+            return RedirectToAction(nameof(Detail), new { id = created.Id });
+        }
+        TempData["Success"] = msg;
+        return RedirectToAction(nameof(UpdateCKTM), new { id = created!.Id });
+    }
+
+    // Port 1:1 Views/Invoice_Invoice/UpdateCKTM.cshtml — Invoice_Invoice (Cập nhật HĐ chiết khấu thương mại)
+    [HttpGet("/Invoice/UpdateCKTM/{id:int?}")]
+    [HttpGet("/Invoice_Invoice/UpdateCKTM/{id:int?}")]
+    public async Task<IActionResult> UpdateCKTM(int? id, string? invoiceCode = null)
+    {
+        var cktmList = await svc.InvoicesAsync(null, null, null, "1");
+        ViewBag.CktmInvoices = cktmList;
+        ViewBag.Nnts = await svc.NntsAsync();
+        Invoice? model = null;
+        if (id.HasValue) model = await svc.GetInvoiceAsync(id.Value);
+        else if (!string.IsNullOrWhiteSpace(invoiceCode)) model = await svc.GetInvoiceByCodeAsync(invoiceCode);
+        else model = cktmList.FirstOrDefault();
+        model ??= new Invoice { FlagCktm = "1", IssuedDate = DateTime.Today };
+        return View(model);
+    }
+
+    [HttpPost("/Invoice/UpdateCKTM/{id:int?}")]
+    [HttpPost("/Invoice_Invoice/UpdateCKTM/{id:int?}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateCKTM(int id, Invoice form, List<InvoiceDtl>? details)
+    {
+        var (ok, msg, _) = await svc.UpdateInvoiceCktmAsync(id, form, details, User?.Identity?.Name ?? "admin");
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(UpdateCKTM), new { id });
+    }
+
+    [HttpPost("/Invoice/SignCKTM/{id:int}")]
+    [HttpPost("/Invoice_Invoice/SignCKTM/{id:int}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SignCKTM(int id, DateTime? signedDate, string? serialNumberCa)
+    {
+        var (ok, msg, _) = await svc.SignInvoiceAsync(id, signedDate, serialNumberCa, User?.Identity?.Name ?? "admin");
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(UpdateCKTM), new { id });
+    }
+
+    // Port 1:1 Views/Invoice_Invoice/CopyAndCreateCKTM.cshtml — Invoice_Invoice (Nhân bản & tạo mới HĐ CKTM)
+    [HttpGet("/Invoice/CopyAndCreateCKTM/{sourceId:int?}")]
+    [HttpGet("/Invoice_Invoice/CopyAndCreateCKTM/{sourceId:int?}")]
+    public async Task<IActionResult> CopyAndCreateCKTM(int? sourceId, string? invoiceCode = null)
+    {
+        var all = await svc.InvoicesAsync(null, null);
+        ViewBag.AllInvoices = all;
+        ViewBag.Nnts = await svc.NntsAsync();
+        Invoice? src = null;
+        if (sourceId.HasValue) src = await svc.GetInvoiceAsync(sourceId.Value);
+        else if (!string.IsNullOrWhiteSpace(invoiceCode)) src = await svc.GetInvoiceByCodeAsync(invoiceCode);
+        else src = all.FirstOrDefault(x => x.FlagCktm == "1") ?? all.FirstOrDefault();
+
+        ViewBag.SourceInvoice = src;
+        var model = BuildCopyViewModel(src, isCktm: true);
+        return View(model);
+    }
+
+    [HttpPost("/Invoice/CopyAndCreateCKTM/{sourceId:int?}")]
+    [HttpPost("/Invoice_Invoice/CopyAndCreateCKTM/{sourceId:int?}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CopyAndCreateCKTM(int sourceId, Invoice form, List<InvoiceDtl>? details, string? actionType = null)
+    {
+        var actor = User?.Identity?.Name ?? "admin";
+        var (ok, msg, created) = await svc.CopyAndCreateInvoiceAsync(sourceId, form, details, isCktm: true, actor);
+        if (!ok)
+        {
+            TempData["Error"] = msg;
+            return RedirectToAction(nameof(CopyAndCreateCKTM), new { sourceId });
+        }
+        if (string.Equals(actionType, "sign", StringComparison.OrdinalIgnoreCase))
+        {
+            var (sok, smsg, _) = await svc.SignInvoiceAsync(created!.Id, DateTime.Today, form.SerialNumberCa, actor);
+            TempData[sok ? "Success" : "Error"] = smsg;
+        }
+        else TempData["Success"] = msg;
+        return RedirectToAction(nameof(Detail), new { id = created!.Id });
+    }
+
+    // Port 1:1 Views/Invoice_Invoice/CopyAndCreate.cshtml — Invoice_Invoice (Nhân bản & tạo mới HĐ thường)
+    [HttpGet("/Invoice/CopyAndCreate/{sourceId:int?}")]
+    [HttpGet("/Invoice_Invoice/CopyAndCreate/{sourceId:int?}")]
+    public async Task<IActionResult> CopyAndCreate(int? sourceId, string? invoiceCode = null)
+    {
+        var all = await svc.InvoicesAsync(null, null);
+        ViewBag.AllInvoices = all;
+        ViewBag.Nnts = await svc.NntsAsync();
+        Invoice? src = null;
+        if (sourceId.HasValue) src = await svc.GetInvoiceAsync(sourceId.Value);
+        else if (!string.IsNullOrWhiteSpace(invoiceCode)) src = await svc.GetInvoiceByCodeAsync(invoiceCode);
+        else src = all.FirstOrDefault(x => x.FlagCktm != "1") ?? all.FirstOrDefault();
+
+        ViewBag.SourceInvoice = src;
+        var model = BuildCopyViewModel(src, isCktm: false);
+        return View(model);
+    }
+
+    [HttpPost("/Invoice/CopyAndCreate/{sourceId:int?}")]
+    [HttpPost("/Invoice_Invoice/CopyAndCreate/{sourceId:int?}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CopyAndCreate(int sourceId, Invoice form, List<InvoiceDtl>? details, string? actionType = null)
+    {
+        var actor = User?.Identity?.Name ?? "admin";
+        var (ok, msg, created) = await svc.CopyAndCreateInvoiceAsync(sourceId, form, details, isCktm: false, actor);
+        if (!ok)
+        {
+            TempData["Error"] = msg;
+            return RedirectToAction(nameof(CopyAndCreate), new { sourceId });
+        }
+        if (string.Equals(actionType, "sign", StringComparison.OrdinalIgnoreCase))
+        {
+            var (sok, smsg, _) = await svc.SignInvoiceAsync(created!.Id, DateTime.Today, form.SerialNumberCa, actor);
+            TempData[sok ? "Success" : "Error"] = smsg;
+        }
+        else TempData["Success"] = msg;
+        return RedirectToAction(nameof(Detail), new { id = created!.Id });
+    }
+
+    private static Invoice BuildCopyViewModel(Invoice? src, bool isCktm)
+    {
+        if (src == null)
+        {
+            return new Invoice
+            {
+                InvoiceCode = (isCktm ? "CPCKTM" : "CPINV") + DateTime.UtcNow.ToString("yyyyMMddHHmmss"),
+                InvoiceType = "01GTKT",
+                TInvoiceCode = isCktm ? "MAU_01GTKT_CKTM" : "MAU_01GTKT_001",
+                InvoiceTGroupCode = "MAUNVAT",
+                FormNo = "1",
+                Symbol = "1C" + DateTime.Today.ToString("yy") + "TAA",
+                SourceInvoiceCode = SourceInvoiceCodes.Root,
+                InvoiceAdjType = InvoiceAdjTypes.Normal,
+                FlagCktm = isCktm ? "1" : "0",
+                DeclareDate = isCktm ? DateTime.Today.ToString("yyyy-MM-dd") : null,
+                PaymentMethodCode = "TMCK",
+                CurrencyCode = "VND",
+                CurrencyRate = 1m,
+                IssuedDate = DateTime.Today
+            };
+        }
+        return new Invoice
+        {
+            NntId = src.NntId,
+            InvoiceCode = (isCktm ? "CPCKTM" : "CPINV") + DateTime.UtcNow.ToString("yyyyMMddHHmmss"),
+            InvoiceType = src.InvoiceType ?? "01GTKT",
+            InvoiceType2 = src.InvoiceType2,
+            TInvoiceCode = src.TInvoiceCode ?? (isCktm ? "MAU_01GTKT_CKTM" : "MAU_01GTKT_001"),
+            InvoiceTGroupCode = src.InvoiceTGroupCode ?? "MAUNVAT",
+            FormNo = src.FormNo ?? "1",
+            Symbol = src.Symbol,
+            No = "",
+            SourceInvoiceCode = SourceInvoiceCodes.Root,
+            InvoiceAdjType = InvoiceAdjTypes.Normal,
+            RefNo = "",
+            FlagCktm = isCktm ? "1" : "0",
+            FlagConfirm = src.FlagConfirm,
+            FlagGiamTru20 = src.FlagGiamTru20,
+            DeclareNo = isCktm ? src.DeclareNo : null,
+            DeclareDate = isCktm ? (src.DeclareDate ?? DateTime.Today.ToString("yyyy-MM-dd")) : null,
+            IssuedDate = DateTime.Today,
+            CustomerNntCode = src.CustomerNntCode,
+            BuyerName = src.BuyerName,
+            CustomerNntBuyerName = src.CustomerNntBuyerName,
+            BuyerMst = src.BuyerMst,
+            BuyerAddress = src.BuyerAddress,
+            GovIdType = src.GovIdType,
+            GovId = src.GovId,
+            CustomerNntEmail = src.CustomerNntEmail,
+            EmailSend = src.EmailSend ?? src.CustomerNntEmail,
+            CustomerNntPhone = src.CustomerNntPhone,
+            CustomerNntAccNo = src.CustomerNntAccNo,
+            CustomerNntBankName = src.CustomerNntBankName,
+            PaymentMethodCode = src.PaymentMethodCode,
+            CurrencyCode = src.CurrencyCode,
+            CurrencyRate = src.CurrencyCode == "VND" ? 1m : src.CurrencyRate,
+            Amount = src.Amount,
+            VatRate = src.VatRate,
+            TotalValFees = src.TotalValFees,
+            TotalValDiscount = src.TotalValDiscount,
+            TotalValVatOverride = src.TotalValVatOverride,
+            TotalValPmt = src.TotalValPmt,
+            AmountInWords = src.AmountInWords,
+            InvoiceCf1 = src.InvoiceCf1,
+            InvoiceCf2 = src.InvoiceCf2,
+            InvoiceCf3 = src.InvoiceCf3,
+            InvoiceCf4 = src.InvoiceCf4,
+            InvoiceCf5 = src.InvoiceCf5,
+            InvoiceCf6 = src.InvoiceCf6,
+            InvoiceCf7 = src.InvoiceCf7,
+            InvoiceCf8 = src.InvoiceCf8,
+            InvoiceCf9 = src.InvoiceCf9,
+            InvoiceCf10 = src.InvoiceCf10,
+            Remark = src.Remark,
+            Details = src.Details.OrderBy(d => d.Idx).ToList()
+        };
+    }
+
     public async Task<IActionResult> Detail(int id)
     {
         var inv = await svc.GetInvoiceAsync(id);

@@ -53,8 +53,8 @@
 
         <div class="row g-2 mb-4">
             <div class="col-md-2">
-                <label class="form-label small fw-semibold">Mã đại lý (DLCode)</label>
-                <input type="text" name="DlCode" id="DlCode" class="form-control form-control-sm" value="@(Model.DlCode ?? "idocNet")" />
+                <label class="form-label small fw-semibold">Mã đại lý (DLCode) <span class="text-danger">*</span></label>
+                <input type="text" name="DlCode" id="DlCode" class="form-control form-control-sm" value="@(Model.DlCode ?? "idocNet")" required />
             </div>
             <div class="col-md-2">
                 <label class="form-label small fw-semibold">Số lượng License</label>
@@ -90,8 +90,8 @@
                 <input type="text" name="Name" id="Name" class="form-control form-control-sm" required />
             </div>
             <div class="col-md-3">
-                <label class="form-label small fw-semibold">Tên viết tắt (ShortName)</label>
-                <input type="text" name="ShortName" id="ShortName" class="form-control form-control-sm" placeholder="VD: idocNet" />
+                <label class="form-label small fw-semibold">Tên viết tắt (ShortName) <span class="text-danger">*</span></label>
+                <input type="text" name="ShortName" id="ShortName" class="form-control form-control-sm" placeholder="VD: idocNet" required />
             </div>
 
             <div class="col-md-6">
@@ -103,8 +103,8 @@
                 <input type="text" name="PresentBy" id="PresentBy" class="form-control form-control-sm" required />
             </div>
             <div class="col-md-3">
-                <label class="form-label small fw-semibold">Chức vụ (NNTPosition)</label>
-                <input type="text" name="NntPosition" id="NntPosition" class="form-control form-control-sm" placeholder="Giám đốc" />
+                <label class="form-label small fw-semibold">Chức vụ (NNTPosition) <span class="text-danger">*</span></label>
+                <input type="text" name="NntPosition" id="NntPosition" class="form-control form-control-sm" placeholder="Giám đốc" required />
             </div>
 
             <div class="col-md-3">
@@ -125,17 +125,17 @@
                 <input type="text" name="PresentIdNo" class="form-control form-control-sm" />
             </div>
             <div class="col-md-3">
-                <label class="form-label small fw-semibold">CQT quản lý (GovTaxID)</label>
-                <input type="text" name="GovTaxId" class="form-control form-control-sm" placeholder="10100" />
+                <label class="form-label small fw-semibold">CQT quản lý (GovTaxID) <span class="text-danger">*</span></label>
+                <input type="text" name="GovTaxId" id="GovTaxId" class="form-control form-control-sm" placeholder="10100" required />
             </div>
 
             <div class="col-md-3">
-                <label class="form-label small fw-semibold">Mã Tỉnh/TP</label>
-                <input type="text" name="ProvinceCode" class="form-control form-control-sm" placeholder="01" />
+                <label class="form-label small fw-semibold">Mã Tỉnh/TP <span class="text-danger">*</span></label>
+                <input type="text" name="ProvinceCode" id="ProvinceCode" class="form-control form-control-sm" placeholder="01" required />
             </div>
             <div class="col-md-3">
-                <label class="form-label small fw-semibold">Mã Xã/Phường/Quận</label>
-                <input type="text" name="DistrictCode" class="form-control form-control-sm" placeholder="0101" />
+                <label class="form-label small fw-semibold">Mã Xã/Phường/Quận <span class="text-danger">*</span></label>
+                <input type="text" name="DistrictCode" id="DistrictCode" class="form-control form-control-sm" placeholder="0101" required />
             </div>
             <div class="col-md-2">
                 <label class="form-label small fw-semibold">Loại hình (BizType)</label>
@@ -160,12 +160,12 @@
             </div>
 
             <div class="col-md-3">
-                <label class="form-label small fw-semibold">Người liên hệ</label>
-                <input type="text" name="ContactName" class="form-control form-control-sm" />
+                <label class="form-label small fw-semibold">Người liên hệ <span class="text-danger">*</span></label>
+                <input type="text" name="ContactName" id="ContactName" class="form-control form-control-sm" required />
             </div>
             <div class="col-md-3">
-                <label class="form-label small fw-semibold">Điện thoại LH</label>
-                <input type="text" name="ContactPhone" class="form-control form-control-sm" />
+                <label class="form-label small fw-semibold">Điện thoại LH <span class="text-danger">*</span></label>
+                <input type="text" name="ContactPhone" id="ContactPhone" class="form-control form-control-sm" required />
             </div>
             <div class="col-md-3">
                 <label class="form-label small fw-semibold">Email liên hệ <span class="text-danger">*</span></label>
@@ -185,6 +185,18 @@
                 <input type="text" name="NntPhone" class="form-control form-control-sm" />
             </div>
             <div class="col-md-3">
+                <label class="form-label small fw-semibold">Fax (NNTFax)</label>
+                <input type="text" name="NntFax" id="NntFax" class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Loại NNT (NNTType)</label>
+                <select name="NntType" id="NntType" class="form-select form-select-sm">
+                    <option value="DN" selected="@(Model.NntType != "CN" ? "selected" : null)">DN — Doanh nghiệp</option>
+                    <option value="CN" selected="@(Model.NntType == "CN" ? "selected" : null)">CN — Cá nhân / HKD</option>
+                </select>
+            </div>
+
+            <div class="col-md-3">
                 <label class="form-label small fw-semibold">Số tài khoản</label>
                 <input type="text" name="AccNo" class="form-control form-control-sm" />
             </div>
@@ -192,7 +204,6 @@
                 <label class="form-label small fw-semibold">Tại ngân hàng</label>
                 <input type="text" name="BankName" class="form-control form-control-sm" />
             </div>
-
             <div class="col-md-3">
                 <label class="form-label small fw-semibold">Chủ tài khoản</label>
                 <input type="text" name="AccHolder" class="form-control form-control-sm" />
@@ -201,9 +212,18 @@
                 <label class="form-label small fw-semibold">Chứng thư số (CANumber)</label>
                 <input type="text" name="CaNumber" class="form-control form-control-sm" />
             </div>
+
             <div class="col-md-3">
                 <label class="form-label small fw-semibold">Tổ chức cấp CTS (CAOrg)</label>
                 <input type="text" name="CaOrg" class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Hiệu lực CTS từ (CAEffStart)</label>
+                <input type="text" name="CaEffDTimeUtcStart" id="CaEffDTimeUtcStart" class="form-control form-control-sm" placeholder="yyyy-MM-dd HH:mm:ss" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Hiệu lực CTS đến (CAEffEnd)</label>
+                <input type="text" name="CaEffDTimeUtcEnd" id="CaEffDTimeUtcEnd" class="form-control form-control-sm" placeholder="yyyy-MM-dd HH:mm:ss" />
             </div>
             <div class="col-md-3">
                 <label class="form-label small fw-semibold">Ghi chú đơn hàng</label>
@@ -288,6 +308,35 @@
         recalcOrder();
         if (!document.getElementById('packageIds').value) {
             alert('Vui lòng chọn ít nhất 1 gói dịch vụ.');
+            return false;
+        }
+        var req = [
+            ['#DlCode', 'Mã đại lý (DLCode) không được trống!'],
+            ['#Mst', 'Mã số thuế không được trống!'],
+            ['#Name', 'Tên doanh nghiệp không được trống!'],
+            ['#ShortName', 'Tên viết tắt (ShortName) không được trống!'],
+            ['#PresentBy', 'Người đại diện không được trống!'],
+            ['#NntPosition', 'Chức vụ không được trống!'],
+            ['#Address', 'Địa chỉ không được trống!'],
+            ['#ProvinceCode', 'Tỉnh/Thành phố không được trống!'],
+            ['#DistrictCode', 'Xã/Phường/Quận không được trống!'],
+            ['#GovTaxId', 'Cơ quan thuế quản lý không được trống!'],
+            ['#ContactName', 'Người liên hệ không được trống!'],
+            ['#ContactPhone', 'Điện thoại liên hệ không được trống!'],
+            ['#Email', 'Email liên hệ không được trống!']
+        ];
+        for (var i = 0; i < req.length; i++) {
+            var el = document.querySelector(req[i][0]);
+            if (!el || !el.value || !el.value.trim()) {
+                alert(req[i][1]);
+                if (el) el.focus();
+                return false;
+            }
+        }
+        var email = document.getElementById('Email').value.trim();
+        if (!/^[^@@\s]+@@[^@@\s]+\.[^@@\s]+$/.test(email)) {
+            alert('Email liên hệ không đúng định dạng!');
+            document.getElementById('Email').focus();
             return false;
         }
         return true;
