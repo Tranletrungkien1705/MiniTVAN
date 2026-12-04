@@ -10,7 +10,11 @@
                 <a href="/Invoice?status=@((int)s)" class="btn btn-sm @(st==s?"btn-primary":"btn-outline-primary")">@t</a>
             }
         </div>
-        <a href="/Invoice/Create" class="btn btn-sm btn-primary"><i class="bi bi-plus-lg me-1"></i>Lập HĐ</a>
+        <div class="d-flex gap-2">
+            <a href="/Invoice/Create_HD_SS" class="btn btn-sm btn-outline-primary"><i class="bi bi-file-earmark-diff me-1"></i>Lập HĐ SS</a>
+            <a href="/Invoice/CreateCKTM_HD_SS" class="btn btn-sm btn-outline-primary"><i class="bi bi-percent me-1"></i>Lập HĐ CKTM SS</a>
+            <a href="/Invoice/Create" class="btn btn-sm btn-primary"><i class="bi bi-plus-lg me-1"></i>Lập HĐ</a>
+        </div>
     </div>
     <table class="table table-hover align-middle">
         <thead><tr><th>Ký hiệu-Số</th><th>Người bán</th><th>Người mua</th><th class="text-end">Tổng</th><th>Mã CQT</th><th>Trạng thái</th></tr></thead>

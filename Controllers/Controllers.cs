@@ -34,6 +34,60 @@ public class NntController(ITvanService svc) : Controller
         var (ok, msg) = await svc.RegisterNntAsync(id);
         TempData[ok ? "Success" : "Error"] = msg; return RedirectToAction(nameof(Index));
     }
+
+    // Port 1:1 Views/Mst_NNT/UpdateidnAdmin.cshtml — Mst_NNT
+    [HttpGet("/Nnt/UpdateidnAdmin/{id:int?}")]
+    [HttpGet("/Mst_NNT/UpdateidnAdmin/{id:int?}")]
+    public async Task<IActionResult> UpdateidnAdmin(int? id)
+    {
+        var nnts = await svc.NntsAsync();
+        ViewBag.Nnts = nnts;
+        var model = id.HasValue ? await svc.GetNntAsync(id.Value) : nnts.FirstOrDefault();
+        model ??= new Nnt();
+        return View(model);
+    }
+
+    [HttpPost("/Nnt/UpdateidnAdmin/{id:int?}")]
+    [HttpPost("/Mst_NNT/UpdateidnAdmin/{id:int?}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateidnAdmin(int id, Nnt form)
+    {
+        var (ok, msg, _) = await svc.UpdateNntAdminAsync(id, form, User?.Identity?.Name ?? "admin");
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(UpdateidnAdmin), new { id });
+    }
+}
+
+public class RegisterController(ITvanService svc) : Controller
+{
+    // Port 1:1 Views/Register/CreateNetwork.cshtml — Mst_NNT + OS_Inos_Org + Inos_LicOrder
+    [HttpGet("/Register/CreateNetwork")]
+    public async Task<IActionResult> CreateNetwork()
+    {
+        ViewBag.Networks = await svc.NetworksAsync();
+        return View(new Nnt { DlCode = "idocNet", QtyLicense = 1, NntType = "DN" });
+    }
+
+    [HttpPost("/Register/CreateNetwork")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CreateNetwork(Nnt nnt, string? packageIds, string? discountCode, decimal discountAmount, decimal totalAmount, decimal totalAmountActual, string? orderRemark)
+    {
+        var reg = new NetworkRegistration
+        {
+            ShortName = nnt.ShortName,
+            DlCode = nnt.DlCode,
+            PackageIds = packageIds,
+            QtyLicense = nnt.QtyLicense > 0 ? nnt.QtyLicense : 1,
+            DiscountCode = discountCode,
+            DiscountAmount = discountAmount,
+            TotalAmount = totalAmount,
+            TotalAmountActual = totalAmountActual,
+            Remark = orderRemark
+        };
+        var (ok, msg, _) = await svc.CreateNetworkAsync(nnt, reg, User?.Identity?.Name ?? "register");
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(CreateNetwork));
+    }
 }
 
 public class InvoiceController(ITvanService svc) : Controller
@@ -57,6 +111,119 @@ public class InvoiceController(ITvanService svc) : Controller
         TempData[ok ? "Success" : "Error"] = msg;
         if (!ok) { ViewBag.Nnts = await svc.NntsAsync(); return RedirectToAction(nameof(Create)); }
         return RedirectToAction(nameof(Detail), new { id });
+    }
+
+    // Port 1:1 Views/Invoice_Invoice/Create_HD_SS.cshtml — Invoice_Invoice (HĐ điều chỉnh / thay thế)
+    [HttpGet("/Invoice/Create_HD_SS")]
+    [HttpGet("/Invoice_Invoice/Create_HD_SS")]
+    public async Task<IActionResult> Create_HD_SS(int? refId)
+    {
+        ViewBag.Nnts = await svc.NntsAsync();
+        ViewBag.RootInvoices = await svc.InvoicesAsync(null, null);
+        var model = new Invoice
+        {
+            InvoiceType = "01GTKT",
+            TInvoiceCode = "MAU_01GTKT_001",
+            FormNo = "1",
+            Symbol = "1C" + DateTime.Today.ToString("yy") + "TAA",
+            SourceInvoiceCode = SourceInvoiceCodes.Adjust,
+            InvoiceAdjType = InvoiceAdjTypes.Increase,
+            FlagCktm = "0",
+            PaymentMethodCode = "TMCK",
+            CurrencyCode = "VND",
+            CurrencyRate = 1m,
+            IssuedDate = DateTime.Today
+        };
+        if (refId.HasValue)
+        {
+            var root = await svc.GetInvoiceAsync(refId.Value);
+            if (root != null)
+            {
+                model.NntId = root.NntId;
+                model.RefNo = root.InvoiceCode ?? root.TctCode;
+                model.InvoiceNoRoot = root.No;
+                model.BuyerName = root.BuyerName;
+                model.BuyerMst = root.BuyerMst;
+                model.BuyerAddress = root.BuyerAddress;
+                model.CustomerNntCode = root.CustomerNntCode;
+                model.CustomerNntBuyerName = root.CustomerNntBuyerName;
+                model.CustomerNntEmail = root.CustomerNntEmail;
+                model.CustomerNntPhone = root.CustomerNntPhone;
+                model.CustomerNntAccNo = root.CustomerNntAccNo;
+                model.CustomerNntBankName = root.CustomerNntBankName;
+                model.GovIdType = root.GovIdType;
+                model.GovId = root.GovId;
+            }
+        }
+        return View(model);
+    }
+
+    [HttpPost("/Invoice/Create_HD_SS")]
+    [HttpPost("/Invoice_Invoice/Create_HD_SS")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Create_HD_SS(Invoice form, List<InvoiceDtl>? details)
+    {
+        var (ok, msg, created) = await svc.CreateInvoiceSsAsync(form, details, isCktm: false, User?.Identity?.Name ?? "admin");
+        TempData[ok ? "Success" : "Error"] = msg;
+        if (!ok) return RedirectToAction(nameof(Create_HD_SS));
+        return RedirectToAction(nameof(Detail), new { id = created!.Id });
+    }
+
+    // Port 1:1 Views/Invoice_Invoice/CreateCKTM_HD_SS.cshtml — Invoice_Invoice (HĐ chiết khấu thương mại sai sót)
+    [HttpGet("/Invoice/CreateCKTM_HD_SS")]
+    [HttpGet("/Invoice_Invoice/CreateCKTM_HD_SS")]
+    public async Task<IActionResult> CreateCKTM_HD_SS(int? refId)
+    {
+        ViewBag.Nnts = await svc.NntsAsync();
+        ViewBag.RootInvoices = await svc.InvoicesAsync(null, null);
+        var model = new Invoice
+        {
+            InvoiceType = "01GTKT",
+            TInvoiceCode = "MAU_01GTKT_CKTM",
+            FormNo = "1",
+            Symbol = "1C" + DateTime.Today.ToString("yy") + "TAA",
+            SourceInvoiceCode = SourceInvoiceCodes.Adjust,
+            InvoiceAdjType = InvoiceAdjTypes.Decrease,
+            FlagCktm = "1",
+            DeclareDate = DateTime.Today.ToString("yyyy-MM-dd"),
+            PaymentMethodCode = "TMCK",
+            CurrencyCode = "VND",
+            CurrencyRate = 1m,
+            IssuedDate = DateTime.Today
+        };
+        if (refId.HasValue)
+        {
+            var root = await svc.GetInvoiceAsync(refId.Value);
+            if (root != null)
+            {
+                model.NntId = root.NntId;
+                model.RefNo = root.InvoiceCode ?? root.TctCode;
+                model.InvoiceNoRoot = root.No;
+                model.BuyerName = root.BuyerName;
+                model.BuyerMst = root.BuyerMst;
+                model.BuyerAddress = root.BuyerAddress;
+                model.CustomerNntCode = root.CustomerNntCode;
+                model.CustomerNntBuyerName = root.CustomerNntBuyerName;
+                model.CustomerNntEmail = root.CustomerNntEmail;
+                model.CustomerNntPhone = root.CustomerNntPhone;
+                model.CustomerNntAccNo = root.CustomerNntAccNo;
+                model.CustomerNntBankName = root.CustomerNntBankName;
+                model.GovIdType = root.GovIdType;
+                model.GovId = root.GovId;
+            }
+        }
+        return View(model);
+    }
+
+    [HttpPost("/Invoice/CreateCKTM_HD_SS")]
+    [HttpPost("/Invoice_Invoice/CreateCKTM_HD_SS")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CreateCKTM_HD_SS(Invoice form, List<InvoiceDtl>? details)
+    {
+        var (ok, msg, created) = await svc.CreateInvoiceSsAsync(form, details, isCktm: true, User?.Identity?.Name ?? "admin");
+        TempData[ok ? "Success" : "Error"] = msg;
+        if (!ok) return RedirectToAction(nameof(CreateCKTM_HD_SS));
+        return RedirectToAction(nameof(Detail), new { id = created!.Id });
     }
 
     public async Task<IActionResult> Detail(int id)
