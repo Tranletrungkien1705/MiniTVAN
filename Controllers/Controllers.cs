@@ -316,6 +316,7 @@ public class RegisterController(ITvanService svc) : Controller
         decimal totalAmount,
         decimal totalAmountActual,
         string? paymentMethod,
+        string? paymentAction = null,
         bool isAgreedTerms = false,
         string? orderRemark = null)
     {
@@ -334,6 +335,9 @@ public class RegisterController(ITvanService svc) : Controller
             TotalAmount = totalAmount,
             TotalAmountActual = totalAmountActual,
             PaymentMethod = paymentMethod,
+            OrderStatus = string.Equals(paymentAction, "pay", StringComparison.OrdinalIgnoreCase) ? "PAID"
+                : string.Equals(paymentAction, "later", StringComparison.OrdinalIgnoreCase) ? "LATER"
+                : "PENDING",
             Remark = orderRemark
         };
         var (ok, msg, _) = await svc.CreateNetworkNoCreateOrgAsync(nnt, reg, User?.Identity?.Name ?? "register");
@@ -382,59 +386,13 @@ public class RegisterController(ITvanService svc) : Controller
 
     // Port 1:1 Views/Register/MauNVAT.cshtml — InvoiceTemplateConfig (Mst_Template)
     [HttpGet("/Register/MauNVAT/{id:int?}")]
-    public async Task<IActionResult> MauNVAT(int? id, string? invoiceTemplate = null, string? invoiceSeries = null, string? templateName = null)
-    {
-        ViewBag.Templates = await svc.InvoiceTemplateConfigsAsync(invoiceTemplate, invoiceSeries, templateName);
-        ViewBag.Nnts = await svc.NntsAsync();
-        ViewBag.FilterTemplate = invoiceTemplate;
-        ViewBag.FilterSeries = invoiceSeries;
-        ViewBag.FilterName = templateName;
-        var model = id.HasValue ? await svc.GetInvoiceTemplateConfigAsync(id.Value) : null;
-        model ??= new InvoiceTemplateConfig
-        {
-            TaxCode = "0101243150",
-            SellerName = "Công ty CP Ô tô Đông Đô",
-            InvoiceTemplate = "1",
-            InvoiceSeries = "1C" + DateTime.Today.ToString("yy") + "TAA",
-            TemplateType = "C",
-            GroupCode = "MAUNVAT",
-            IsActive = true
-        };
-        return View(model);
-    }
+    public Task<IActionResult> MauNVAT(int? id, string? invoiceTemplate = null, string? invoiceSeries = null, string? templateName = null)
+        => LoadTemplateConfigViewAsync("MAUNVAT", nameof(MauNVAT), id, invoiceTemplate, invoiceSeries, templateName);
 
     [HttpPost("/Register/MauNVAT/{id:int?}")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> MauNVAT(int? id, InvoiceTemplateConfig form)
-    {
-        var actor = User?.Identity?.Name ?? "admin";
-        if (id.HasValue && id.Value > 0)
-        {
-            var upd = new InvoiceTemplateConfigUpdateInput
-            {
-                SellerName = form.SellerName,
-                SellerAddress = form.SellerAddress,
-                SellerPhone = form.SellerPhone,
-                SellerBankAccount = form.SellerBankAccount,
-                TemplateName = form.TemplateName,
-                InvoiceTemplate = form.InvoiceTemplate,
-                InvoiceSeries = form.InvoiceSeries,
-                TemplateType = form.TemplateType,
-                LogoPath = form.LogoPath,
-                BackgroundFile = form.BackgroundFile,
-                FooterNote = form.FooterNote,
-                IsDefault = form.IsDefault,
-                IsActive = form.IsActive
-            };
-            var (ok, msg, updated) = await svc.UpdateInvoiceTemplateConfigAsync(id.Value, upd, actor);
-            TempData[ok ? "Success" : "Error"] = msg;
-            return RedirectToAction(nameof(MauNVAT), new { id = updated?.Id ?? id.Value });
-        }
-
-        var (cok, cmsg, created) = await svc.CreateInvoiceTemplateConfigAsync(form, actor);
-        TempData[cok ? "Success" : "Error"] = cmsg;
-        return cok ? RedirectToAction(nameof(MauNVAT), new { id = created!.Id }) : RedirectToAction(nameof(MauNVAT));
-    }
+    public Task<IActionResult> MauNVAT(int? id, InvoiceTemplateConfig form)
+        => SaveTemplateConfigViewAsync("MAUNVAT", nameof(MauNVAT), id, form);
 
     [HttpPost("/Register/ActivateMauNVAT/{id:int}")]
     [ValidateAntiForgeryToken]
@@ -452,6 +410,283 @@ public class RegisterController(ITvanService svc) : Controller
         var (ok, msg) = await svc.DeleteInvoiceTemplateConfigAsync(id);
         TempData[ok ? "Success" : "Error"] = msg;
         return RedirectToAction(nameof(MauNVAT));
+    }
+
+    // ===== Wave 5 Screens 1..9: Register/* =====
+    // 1. Port 1:1 Views/Register/ForgetPassword.cshtml — PasswordResetRequest
+    [HttpGet("/Register/ForgetPassword")]
+    public async Task<IActionResult> ForgetPassword(string? email = null)
+    {
+        ViewBag.Requests = await svc.PasswordResetRequestsAsync(email);
+        ViewBag.FilterEmail = email;
+        return View();
+    }
+
+    [HttpPost("/Register/ForgetPassword")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ForgetPasswordPost(string email)
+    {
+        var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
+        var (ok, msg, req) = await svc.CreatePasswordResetAsync(email, ip);
+        TempData[ok ? "Success" : "Error"] = msg;
+        return ok ? RedirectToAction(nameof(ResetPassword), new { email = req!.Email, code = req.ResetCode }) : RedirectToAction(nameof(ForgetPassword), new { email });
+    }
+
+    // 2. Port 1:1 Views/Register/ResetPassword.cshtml — PasswordResetRequest
+    [HttpGet("/Register/ResetPassword")]
+    public async Task<IActionResult> ResetPassword(string? email = null, string? code = null)
+    {
+        ViewBag.EmailReset = email;
+        ViewBag.Code = code;
+        ViewBag.Requests = await svc.PasswordResetRequestsAsync(email);
+        return View();
+    }
+
+    [HttpPost("/Register/ResetPassword")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ResetPassword(string email, string code, string pass, string confPass)
+    {
+        var (ok, msg, _) = await svc.ResetPasswordAsync(email, code, pass, confPass);
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(ResetPassword), new { email, code });
+    }
+
+    // 3. Port 1:1 Views/Register/Active.cshtml — Mst_NNT + UserActivationLog
+    [HttpGet("/Register/Active")]
+    public async Task<IActionResult> Active(string? mst = null)
+    {
+        if (!string.IsNullOrWhiteSpace(mst))
+        {
+            var (ok, msg, log) = await svc.ActivateNntByMstAsync(mst, User?.Identity?.Name ?? "active");
+            ViewBag.Success = ok ? "1" : "0";
+            ViewBag.Message = msg;
+            ViewBag.ActiveLog = log;
+        }
+        ViewBag.Nnts = await svc.NntsAsync();
+        ViewBag.Logs = await svc.UserActivationLogsAsync(mst);
+        ViewBag.Mst = mst;
+        return View();
+    }
+
+    [HttpPost("/Register/Active")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ActivePost(string mst)
+    {
+        var (ok, msg, _) = await svc.ActivateNntByMstAsync(mst, User?.Identity?.Name ?? "active");
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(Active), new { mst });
+    }
+
+    // 4. Port 1:1 Views/Register/ActiveAccount.cshtml — UserActivationLog + NetworkRegistration
+    [HttpGet("/Register/ActiveAccount")]
+    public async Task<IActionResult> ActiveAccount(string? uuid = null, string? networkid = null)
+    {
+        if (!string.IsNullOrWhiteSpace(uuid) || !string.IsNullOrWhiteSpace(networkid))
+        {
+            var (ok, msg, log) = await svc.ActivateAccountAsync(uuid ?? "", networkid ?? "", User?.Identity?.Name ?? "activate");
+            ViewBag.Success = ok ? "1" : "0";
+            ViewBag.DetailErr = ok ? "" : msg;
+            ViewBag.Message = msg;
+            ViewBag.ActiveLog = log;
+        }
+        ViewBag.Uuid = uuid;
+        ViewBag.NetworkId = networkid;
+        ViewBag.Registrations = await svc.NetworksAsync();
+        ViewBag.Logs = await svc.UserActivationLogsAsync();
+        return View();
+    }
+
+    [HttpPost("/Register/ActiveAccount")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ActiveAccountPost(string uuid, string networkid)
+    {
+        var (ok, msg, _) = await svc.ActivateAccountAsync(uuid, networkid, User?.Identity?.Name ?? "activate");
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(ActiveAccount), new { uuid, networkid });
+    }
+
+    // 5. Port 1:1 Views/Register/VnPayReturn.cshtml — PaymentOrderVnp (PmtOrd_PaymentOrderVnp)
+    [HttpGet("/Register/VnPayReturn")]
+    public async Task<IActionResult> VnPayReturn(
+        [FromQuery(Name = "vnp_TxnRef")] string? vnpTxnRef = null,
+        [FromQuery(Name = "vnp_ResponseCode")] string? vnpResponseCode = null,
+        [FromQuery(Name = "vnp_Amount")] string? vnpAmount = null,
+        [FromQuery(Name = "vnp_BankCode")] string? vnpBankCode = null,
+        [FromQuery(Name = "vnp_BankTranNo")] string? vnpBankTranNo = null,
+        [FromQuery(Name = "vnp_CardType")] string? vnpCardType = null,
+        [FromQuery(Name = "vnp_OrderInfo")] string? vnpOrderInfo = null,
+        [FromQuery(Name = "vnp_PayDate")] string? vnpPayDate = null,
+        [FromQuery(Name = "vnp_TmnCode")] string? vnpTmnCode = null,
+        [FromQuery(Name = "vnp_TransactionNo")] string? vnpTransactionNo = null,
+        [FromQuery(Name = "vnp_SecureHashType")] string? vnpSecureHashType = null,
+        [FromQuery(Name = "vnp_SecureHash")] string? vnpSecureHash = null)
+    {
+        if (!string.IsNullOrWhiteSpace(vnpTxnRef))
+        {
+            var input = new VnPayReturnInput
+            {
+                VnpTxnRef = vnpTxnRef, VnpResponseCode = vnpResponseCode, VnpAmount = vnpAmount,
+                VnpBankCode = vnpBankCode, VnpBankTranNo = vnpBankTranNo, VnpCardType = vnpCardType,
+                VnpOrderInfo = vnpOrderInfo, VnpPayDate = vnpPayDate, VnpTmnCode = vnpTmnCode,
+                VnpTransactionNo = vnpTransactionNo, VnpSecureHashType = vnpSecureHashType,
+                VnpSecureHash = vnpSecureHash
+            };
+            var (_, msg, tx) = await svc.ProcessVnPayReturnAsync(input, User?.Identity?.Name ?? "vnpay");
+            ViewBag.FlagShowPopup = tx?.FlagShowPopup ?? "0";
+            ViewBag.ResultMessage = msg;
+            ViewBag.CurrentTx = tx;
+        }
+        ViewBag.Orders = await svc.PackageOrdersAsync();
+        ViewBag.Registrations = await svc.NetworksAsync();
+        ViewBag.Transactions = await svc.PaymentOrderVnpsAsync();
+        return View();
+    }
+
+    [HttpPost("/Register/VnPayReturn")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> VnPayReturnPost(VnPayReturnInput input, bool autoSign = false)
+    {
+        if (autoSign && string.IsNullOrWhiteSpace(input.VnpSecureHash))
+            input.VnpSecureHash = svc.ComputeVnPaySignature(input);
+        var (ok, msg, tx) = await svc.ProcessVnPayReturnAsync(input, User?.Identity?.Name ?? "vnpay");
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(VnPayReturn));
+    }
+
+    // 6. Port 1:1 Views/Register/ShowPopupGenNetwork.cshtml — NetworkRegistration + Org + Nnt
+    [HttpGet("/Register/ShowPopupGenNetwork")]
+    public async Task<IActionResult> ShowPopupGenNetwork(string? paymentCode = null, string? mst = null)
+    {
+        ViewBag.PaymentCode = paymentCode;
+        ViewBag.Mst = mst;
+        ViewBag.Registrations = await svc.NetworksAsync();
+        ViewBag.Orders = await svc.PackageOrdersAsync();
+        return View();
+    }
+
+    [HttpPost("/Register/CheckOrderStatus")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CheckOrderStatus(string? paymentCode = null, int? orderId = null, string? mst = null)
+    {
+        var (ok, msg, res) = await svc.CheckOrderStatusAndGenNetworkAsync(paymentCode, orderId, mst, User?.Identity?.Name ?? "gennetwork");
+        TempData[ok && res?.Status == "APPROVED" ? "Success" : (ok ? "Success" : "Error")] = msg;
+        return RedirectToAction(nameof(ShowPopupGenNetwork), new { paymentCode = res?.PaymentCode ?? paymentCode, mst = res?.Mst ?? mst });
+    }
+
+    // 7. Port 1:1 Views/Register/Mau1VAT.cshtml — InvoiceTemplateConfig (GroupCode = MAU1VAT)
+    [HttpGet("/Register/Mau1VAT/{id:int?}")]
+    public Task<IActionResult> Mau1VAT(int? id, string? invoiceTemplate = null, string? invoiceSeries = null, string? templateName = null)
+        => LoadTemplateConfigViewAsync("MAU1VAT", nameof(Mau1VAT), id, invoiceTemplate, invoiceSeries, templateName);
+
+    [HttpPost("/Register/Mau1VAT/{id:int?}")]
+    [ValidateAntiForgeryToken]
+    public Task<IActionResult> Mau1VAT(int? id, InvoiceTemplateConfig form)
+        => SaveTemplateConfigViewAsync("MAU1VAT", nameof(Mau1VAT), id, form);
+
+    // 8. Port 1:1 Views/Register/MauBasic.cshtml — InvoiceTemplateConfig (GroupCode = MAUBASIC)
+    [HttpGet("/Register/MauBasic/{id:int?}")]
+    public Task<IActionResult> MauBasic(int? id, string? invoiceTemplate = null, string? invoiceSeries = null, string? templateName = null)
+        => LoadTemplateConfigViewAsync("MAUBASIC", nameof(MauBasic), id, invoiceTemplate, invoiceSeries, templateName);
+
+    [HttpPost("/Register/MauBasic/{id:int?}")]
+    [ValidateAntiForgeryToken]
+    public Task<IActionResult> MauBasic(int? id, InvoiceTemplateConfig form)
+        => SaveTemplateConfigViewAsync("MAUBASIC", nameof(MauBasic), id, form);
+
+    // 9. Port 1:1 Views/Register/MauKHX20.cshtml — InvoiceTemplateConfig (GroupCode = MAUKHX20)
+    [HttpGet("/Register/MauKHX20/{id:int?}")]
+    public Task<IActionResult> MauKHX20(int? id, string? invoiceTemplate = null, string? invoiceSeries = null, string? templateName = null)
+        => LoadTemplateConfigViewAsync("MAUKHX20", nameof(MauKHX20), id, invoiceTemplate, invoiceSeries, templateName);
+
+    [HttpPost("/Register/MauKHX20/{id:int?}")]
+    [ValidateAntiForgeryToken]
+    public Task<IActionResult> MauKHX20(int? id, InvoiceTemplateConfig form)
+        => SaveTemplateConfigViewAsync("MAUKHX20", nameof(MauKHX20), id, form);
+
+    [HttpPost("/Register/ActivateTemplate/{id:int}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ActivateTemplate(int id, string returnAction = "MauNVAT", bool setDefault = true)
+    {
+        var (ok, msg, _) = await svc.ActivateInvoiceTemplateConfigAsync(id, setDefault, User?.Identity?.Name ?? "admin");
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(returnAction, new { id });
+    }
+
+    [HttpPost("/Register/DeleteTemplate/{id:int}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteTemplate(int id, string returnAction = "MauNVAT")
+    {
+        var (ok, msg) = await svc.DeleteInvoiceTemplateConfigAsync(id);
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(returnAction);
+    }
+
+    private async Task<IActionResult> LoadTemplateConfigViewAsync(
+        string groupCode, string viewName, int? id, string? invoiceTemplate, string? invoiceSeries, string? templateName)
+    {
+        ViewBag.Templates = await svc.InvoiceTemplateConfigsAsync(invoiceTemplate, invoiceSeries, templateName, null, groupCode);
+        var nnts = await svc.NntsAsync();
+        ViewBag.Nnts = nnts;
+        ViewBag.FilterTemplate = invoiceTemplate;
+        ViewBag.FilterSeries = invoiceSeries;
+        ViewBag.FilterName = templateName;
+        var model = id.HasValue ? await svc.GetInvoiceTemplateConfigAsync(id.Value) : null;
+        var firstNnt = nnts.FirstOrDefault();
+        model ??= new InvoiceTemplateConfig
+        {
+            TaxCode = firstNnt?.Mst ?? "0101243150",
+            SellerName = firstNnt?.Name ?? "Công ty CP Ô tô Đông Đô",
+            SellerAddress = firstNnt?.Address,
+            SellerPhone = firstNnt?.NntPhone,
+            SellerBankAccount = firstNnt != null ? $"{firstNnt.AccNo} - {firstNnt.BankName}" : null,
+            InvoiceTemplate = "1",
+            InvoiceSeries = "1C" + DateTime.Today.ToString("yy") + "TAA",
+            TemplateType = "C",
+            GroupCode = groupCode,
+            BannerColor = groupCode == "MAUKHX20" ? "#228B22" : null,
+            InvoiceTitleEn = groupCode == "MAUKHX20" ? "V.A.T INVOICE" : null,
+            XmlContent = groupCode == "MAU1VAT" ? svc.BuildMau1VatXmlPreview(firstNnt?.Mst ?? "0101243150", firstNnt?.Name) : null,
+            IsActive = true
+        };
+        if (groupCode == "MAU1VAT" && string.IsNullOrWhiteSpace(model.XmlContent))
+            model.XmlContent = svc.BuildMau1VatXmlPreview(model.TaxCode, model.SellerName);
+        return View(viewName, model);
+    }
+
+    private async Task<IActionResult> SaveTemplateConfigViewAsync(string groupCode, string actionName, int? id, InvoiceTemplateConfig form)
+    {
+        var actor = User?.Identity?.Name ?? "admin";
+        form.GroupCode = groupCode;
+        if (id.HasValue && id.Value > 0)
+        {
+            var upd = new InvoiceTemplateConfigUpdateInput
+            {
+                SellerName = form.SellerName,
+                SellerAddress = form.SellerAddress,
+                SellerPhone = form.SellerPhone,
+                SellerBankAccount = form.SellerBankAccount,
+                TemplateName = form.TemplateName,
+                InvoiceTemplate = form.InvoiceTemplate,
+                InvoiceSeries = form.InvoiceSeries,
+                TemplateType = form.TemplateType,
+                GroupCode = groupCode,
+                LogoPath = form.LogoPath,
+                BackgroundFile = form.BackgroundFile,
+                BannerColor = form.BannerColor,
+                InvoiceTitleEn = form.InvoiceTitleEn,
+                XmlContent = form.XmlContent,
+                FooterNote = form.FooterNote,
+                IsDefault = form.IsDefault,
+                IsActive = form.IsActive
+            };
+            var (ok, msg, updated) = await svc.UpdateInvoiceTemplateConfigAsync(id.Value, upd, actor);
+            TempData[ok ? "Success" : "Error"] = msg;
+            return RedirectToAction(actionName, new { id = updated?.Id ?? id.Value });
+        }
+
+        var (cok, cmsg, created) = await svc.CreateInvoiceTemplateConfigAsync(form, actor);
+        TempData[cok ? "Success" : "Error"] = cmsg;
+        return cok ? RedirectToAction(actionName, new { id = created!.Id }) : RedirectToAction(actionName);
     }
 }
 
@@ -975,6 +1210,83 @@ public class InvoiceController(ITvanService svc) : Controller
             sb.AppendLine($"\"{r.InvoiceCode}\",\"{r.FormNo}\",\"{r.Sign}\",\"{r.InvoiceNo}\",{r.InvoiceDateUtc:yyyy-MM-dd},\"{r.Mst}\",\"{r.NntFullName.Replace("\"", "\"\"")}\",\"{r.CustomerMst}\",{r.TotalValInvoice},{r.TotalValVat},{r.TotalValPmt},{r.PaymentMethodCode},{r.InvoiceStatus},\"{r.InvoiceVerifyCqtCode}\"");
         var bytes = System.Text.Encoding.UTF8.GetPreamble().Concat(System.Text.Encoding.UTF8.GetBytes(sb.ToString())).ToArray();
         return File(bytes, "text/csv; charset=utf-8", "hoa-don-dau-vao.csv");
+    }
+
+    // Wave 5 Screen 10: Port 1:1 Views/Invoice_Invoice/AddCustomerNNT.cshtml — Mst_CustomerNNT
+    [HttpGet("/Invoice/AddCustomerNNT/{id:int?}")]
+    [HttpGet("/Invoice_Invoice/AddCustomerNNT/{id:int?}")]
+    public async Task<IActionResult> AddCustomerNNT(int? id, [FromQuery] CustomerNntFilter filter)
+    {
+        var all = await svc.CustomerNntsAsync(filter);
+        int pageSize = filter.PageSize > 0 ? filter.PageSize : 10;
+        int page = Math.Max(0, filter.Page);
+        int totalCount = all.Count;
+        int pageCount = Math.Max(1, (int)Math.Ceiling(totalCount / (double)pageSize));
+        if (page >= pageCount) page = pageCount - 1;
+        ViewBag.Customers = all.Skip(page * pageSize).Take(pageSize).ToList();
+        ViewBag.TotalCount = totalCount;
+        ViewBag.Page = page;
+        ViewBag.PageSize = pageSize;
+        ViewBag.PageCount = pageCount;
+        ViewBag.Filter = filter;
+        var nnts = await svc.NntsAsync();
+        ViewBag.Nnts = nnts;
+        var model = id.HasValue && id.Value > 0 ? await svc.GetCustomerNntAsync(id.Value) : null;
+        model ??= new CustomerNnt { Mst = nnts.FirstOrDefault()?.Mst ?? "0101243150", CustomerNntType = "DN", FlagActive = "1" };
+        return View(model);
+    }
+
+    [HttpPost("/Invoice/AddCustomerNNT/{id:int?}")]
+    [HttpPost("/Invoice_Invoice/AddCustomerNNT/{id:int?}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> AddCustomerNNT(int? id, CustomerNnt form)
+    {
+        var actor = User?.Identity?.Name ?? "admin";
+        if (id.HasValue && id.Value > 0)
+        {
+            var upd = new CustomerNntUpdateInput
+            {
+                CustomerMst = form.CustomerMst,
+                NetworkId = form.NetworkId,
+                AccCenterCode = form.AccCenterCode,
+                CustomerNntName = form.CustomerNntName,
+                CustomerNntType = form.CustomerNntType,
+                CustomerNntAddress = form.CustomerNntAddress,
+                CustomerNntEmail = form.CustomerNntEmail,
+                CustomerNntPhone = form.CustomerNntPhone,
+                CustomerNntFax = form.CustomerNntFax,
+                ContactName = form.ContactName,
+                ContactPhone = form.ContactPhone,
+                ContactEmail = form.ContactEmail,
+                CustomerNntDob = form.CustomerNntDob,
+                ProvinceCode = form.ProvinceCode,
+                ProvinceName = form.ProvinceName,
+                DistrictCode = form.DistrictCode,
+                DistrictName = form.DistrictName,
+                AccNo = form.AccNo,
+                BankName = form.BankName,
+                GovIdType = form.GovIdType,
+                GovId = form.GovId,
+                Remark = form.Remark,
+                FlagActive = form.FlagActive
+            };
+            var (ok, msg, updated) = await svc.UpdateCustomerNntAsync(id.Value, upd, actor);
+            TempData[ok ? "Success" : "Error"] = msg;
+            return RedirectToAction(nameof(AddCustomerNNT), new { id = updated?.Id ?? id.Value });
+        }
+
+        var (cok, cmsg, created) = await svc.CreateCustomerNntAsync(form, actor);
+        TempData[cok ? "Success" : "Error"] = cmsg;
+        return cok ? RedirectToAction(nameof(AddCustomerNNT), new { id = created!.Id }) : RedirectToAction(nameof(AddCustomerNNT));
+    }
+
+    [HttpPost("/Invoice/DeleteCustomerNNT/{id:int}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteCustomerNNT(int id)
+    {
+        var (ok, msg) = await svc.DeleteCustomerNntAsync(id);
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(AddCustomerNNT));
     }
 }
 

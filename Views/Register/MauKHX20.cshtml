@@ -1,0 +1,150 @@
+@model MiniTVAN.Models.InvoiceTemplateConfig
+@{
+    ViewData["Title"] = "Cấu hình mẫu hóa đơn khách hàng X20 — MauKHX20";
+    var templates = ViewBag.Templates as List<MiniTVAN.Models.InvoiceTemplateConfig> ?? new();
+    var nnts = ViewBag.Nnts as List<MiniTVAN.Models.Nnt> ?? new();
+    string? filterTemplate = ViewBag.FilterTemplate as string;
+    string? filterSeries = ViewBag.FilterSeries as string;
+    string? filterName = ViewBag.FilterName as string;
+}
+
+<div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+    <div>
+        <h1 class="h4 fw-bold mb-1">Cấu hình mẫu hóa đơn song ngữ X20 <small class="text-muted fw-normal fs-6">(port 1:1 MauKHX20.cshtml — InvoiceTemplateConfig)</small></h1>
+        <div class="text-muted small">Nguồn: <code>idN.TVAN.Web/Views/Register/MauKHX20.cshtml</code> · Bảng <code>Mst_Template</code> (<code>GroupCode = MAUKHX20</code>) · Song ngữ Việt-Anh &amp; Banner X20</div>
+    </div>
+    <a href="/Register/MauKHX20" class="btn btn-outline-primary btn-sm"><i class="bi bi-plus-lg me-1"></i>Tạo mẫu X20 mới</a>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-lg-6">
+        <div class="card p-4 h-100">
+            <form asp-controller="Register" asp-action="MauKHX20" asp-route-id="@(Model.Id > 0 ? Model.Id : null)" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="GroupCode" value="MAUKHX20" />
+                <div class="row g-2 mb-2">
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Mã mẫu (TemplateCode)</label>
+                        <input type="text" name="TemplateCode" class="form-control form-control-sm @(Model.Id > 0 ? "bg-light" : "")" value="@Model.TemplateCode" readonly="@(Model.Id > 0 ? "readonly" : null)" placeholder="Tự sinh nếu trống" />
+                    </div>
+                    <div class="col-md-8">
+                        <label class="form-label small fw-semibold">Tên mẫu X20 <span class="text-danger">*</span></label>
+                        <input type="text" name="TemplateName" class="form-control form-control-sm" value="@Model.TemplateName" required />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">MST đơn vị bán <span class="text-danger">*</span></label>
+                        <select name="TaxCode" class="form-select form-select-sm" required>
+                            @foreach (var n in nnts)
+                            {
+                                <option value="@n.Mst" selected="@(n.Mst == Model.TaxCode ? "selected" : null)">@n.Mst — @n.Name</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small fw-semibold">Mẫu số <span class="text-danger">*</span></label>
+                        <input type="text" name="InvoiceTemplate" class="form-control form-control-sm" value="@Model.InvoiceTemplate" required />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small fw-semibold">Ký hiệu <span class="text-danger">*</span></label>
+                        <input type="text" name="InvoiceSeries" class="form-control form-control-sm" value="@Model.InvoiceSeries" required />
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small fw-semibold">Loại</label>
+                        <select name="TemplateType" class="form-select form-select-sm">
+                            <option value="C" selected="@(Model.TemplateType == "C" ? "selected" : null)">C</option>
+                            <option value="K" selected="@(Model.TemplateType == "K" ? "selected" : null)">K</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Tên đơn vị bán</label>
+                        <input type="text" name="SellerName" class="form-control form-control-sm" value="@Model.SellerName" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Tiêu đề tiếng Anh (InvoiceTitleEn)</label>
+                        <input type="text" name="InvoiceTitleEn" class="form-control form-control-sm" value="@(Model.InvoiceTitleEn ?? "V.A.T INVOICE")" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Địa chỉ</label>
+                        <input type="text" name="SellerAddress" class="form-control form-control-sm" value="@Model.SellerAddress" />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small fw-semibold">Màu banner (BannerColor)</label>
+                        <input type="text" name="BannerColor" class="form-control form-control-sm" value="@(Model.BannerColor ?? "#228B22")" />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small fw-semibold">Logo (.png/.jpg/.svg)</label>
+                        <input type="text" name="LogoPath" class="form-control form-control-sm" value="@Model.LogoPath" />
+                    </div>
+                    <div class="col-md-6">
+                        <div class="form-check mt-2">
+                            <input type="checkbox" class="form-check-input" id="IsDefault" name="IsDefault" value="true" @(Model.IsDefault ? "checked" : "") />
+                            <input type="hidden" name="IsDefault" value="false" />
+                            <label class="form-check-label small" for="IsDefault">Đặt làm mẫu mặc định</label>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="form-check mt-2">
+                            <input type="checkbox" class="form-check-input" id="IsActive" name="IsActive" value="true" @(Model.IsActive ? "checked" : "") />
+                            <input type="hidden" name="IsActive" value="false" />
+                            <label class="form-check-label small" for="IsActive">Kích hoạt sử dụng</label>
+                        </div>
+                    </div>
+                </div>
+                <div class="d-flex justify-content-end mt-2">
+                    <button type="submit" class="btn btn-primary btn-sm px-4"><i class="bi bi-floppy me-1"></i>Lưu mẫu X20</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="card p-4 h-100 bg-white border">
+            <div class="fw-bold fs-6">@Model.SellerName</div>
+            <div class="small text-muted">Address: @Model.SellerAddress · Tax code: @Model.TaxCode</div>
+            <div style="height:18px;background:@(Model.BannerColor ?? "#228B22");margin:8px 0;border-radius:4px"></div>
+            <div class="text-center">
+                <div class="fw-bold">HÓA ĐƠN GIÁ TRỊ GIA TĂNG</div>
+                <div class="fw-bold text-success">@(Model.InvoiceTitleEn ?? "V.A.T INVOICE")</div>
+                <div class="small text-muted">Form No: <strong>@Model.InvoiceTemplate</strong> · Serial No: <strong>@Model.InvoiceSeries</strong></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card p-3">
+    <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+        <h6 class="fw-bold mb-0">Danh sách mẫu X20 (<code>GroupCode = MAUKHX20</code>)</h6>
+        <form method="get" class="d-flex gap-2">
+            <input type="text" name="invoiceTemplate" value="@filterTemplate" class="form-control form-control-sm" placeholder="Mẫu số..." />
+            <input type="text" name="invoiceSeries" value="@filterSeries" class="form-control form-control-sm" placeholder="Exact Ký hiệu..." />
+            <input type="text" name="templateName" value="@filterName" class="form-control form-control-sm" placeholder="Tên / Mã mẫu..." />
+            <button class="btn btn-outline-secondary btn-sm">Lọc</button>
+        </form>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr><th>Mã mẫu</th><th>Mẫu số / Ký hiệu</th><th>Tên mẫu</th><th>Tiêu đề EN</th><th>Banner</th><th class="text-end">Thao tác</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var t in templates)
+                {
+                    <tr>
+                        <td><code>@t.TemplateCode</code></td>
+                        <td><strong>@t.InvoiceTemplate / @t.InvoiceSeries</strong></td>
+                        <td>@t.TemplateName</td>
+                        <td>@t.InvoiceTitleEn</td>
+                        <td><code>@t.BannerColor</code></td>
+                        <td class="text-end">
+                            <a href="/Register/MauKHX20/@t.Id" class="btn btn-outline-primary btn-sm">Sửa</a>
+                            <form asp-controller="Register" asp-action="DeleteTemplate" asp-route-id="@t.Id" method="post" class="d-inline">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="returnAction" value="MauKHX20" />
+                                <button class="btn btn-outline-danger btn-sm">Xóa</button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

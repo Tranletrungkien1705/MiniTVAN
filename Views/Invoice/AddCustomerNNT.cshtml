@@ -1,0 +1,190 @@
+@model MiniTVAN.Models.CustomerNnt
+@{
+    ViewData["Title"] = "Quản lý & Thêm nhanh khách hàng — AddCustomerNNT";
+    var customers = ViewBag.Customers as List<MiniTVAN.Models.CustomerNnt> ?? new();
+    var nnts = ViewBag.Nnts as List<MiniTVAN.Models.Nnt> ?? new();
+    var filter = ViewBag.Filter as MiniTVAN.Services.CustomerNntFilter ?? new MiniTVAN.Services.CustomerNntFilter();
+    int page = ViewBag.Page is int p ? p : 0;
+    int pageCount = ViewBag.PageCount is int pc ? pc : 1;
+    int totalCount = ViewBag.TotalCount is int tc ? tc : customers.Count;
+}
+
+<div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+    <div>
+        <h1 class="h4 fw-bold mb-1">Thêm &amp; Quản lý khách hàng NNT <small class="text-muted fw-normal fs-6">(port 1:1 AddCustomerNNT.cshtml — CustomerNnt)</small></h1>
+        <div class="text-muted small">Nguồn: <code>idN.TVAN.Web/Views/Invoice_Invoice/AddCustomerNNT.cshtml</code> · Bảng <code>Mst_CustomerNNT</code> (<code>CustomerNnts</code>, 24 cột chuẩn)</div>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="/Invoice/AddCustomerNNT" class="btn btn-outline-primary btn-sm"><i class="bi bi-plus-lg me-1"></i>Tạo mới KH</a>
+        <a href="/Invoice" class="btn btn-outline-secondary btn-sm">Danh sách hóa đơn</a>
+    </div>
+</div>
+
+<div class="card p-4 mb-4">
+    <form asp-controller="Invoice" asp-action="AddCustomerNNT" asp-route-id="@(Model.Id > 0 ? Model.Id : null)" method="post" id="addCustomerForm">
+        @Html.AntiForgeryToken()
+        <h6 class="text-uppercase text-primary fw-bold small border-bottom pb-2 mb-3">Thông tin khách hàng (Mst_CustomerNNT)</h6>
+        <div class="row g-2 mb-2">
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">MST đơn vị bán <span class="text-danger">*</span></label>
+                <select name="Mst" class="form-select form-select-sm" required>
+                    @foreach (var n in nnts)
+                    {
+                        <option value="@n.Mst" selected="@(n.Mst == Model.Mst ? "selected" : null)">@n.Mst</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Mã khách hàng <span class="text-danger">*</span></label>
+                <input type="text" name="CustomerNntCode" class="form-control form-control-sm @(Model.Id > 0 ? "bg-light" : "")" value="@Model.CustomerNntCode" readonly="@(Model.Id > 0 ? "readonly" : null)" required />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">Tên tổ chức (CustomerNNTName)</label>
+                <input type="text" name="CustomerNntName" class="form-control form-control-sm" value="@Model.CustomerNntName" required />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Loại khách hàng</label>
+                <select name="CustomerNntType" class="form-select form-select-sm">
+                    <option value="DN" selected="@(Model.CustomerNntType == "DN" ? "selected" : null)">DN — Doanh nghiệp</option>
+                    <option value="CN" selected="@(Model.CustomerNntType == "CN" ? "selected" : null)">CN — Cá nhân</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">MST KH (CustomerMST)</label>
+                <input type="text" name="CustomerMst" class="form-control form-control-sm" value="@Model.CustomerMst" />
+            </div>
+
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">Địa chỉ <span class="text-danger">*</span></label>
+                <input type="text" name="CustomerNntAddress" class="form-control form-control-sm" value="@Model.CustomerNntAddress" required />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Email khách hàng</label>
+                <input type="email" name="CustomerNntEmail" class="form-control form-control-sm" value="@Model.CustomerNntEmail" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Số tài khoản (AccNo)</label>
+                <input type="text" name="AccNo" class="form-control form-control-sm" value="@Model.AccNo" />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">Tên ngân hàng (BankName)</label>
+                <input type="text" name="BankName" class="form-control form-control-sm" value="@Model.BankName" />
+            </div>
+
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Người liên hệ</label>
+                <input type="text" name="ContactName" class="form-control form-control-sm" value="@Model.ContactName" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Email liên hệ <span class="text-danger">*</span></label>
+                <input type="email" name="ContactEmail" class="form-control form-control-sm" value="@Model.ContactEmail" required />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">ĐT liên hệ</label>
+                <input type="text" name="ContactPhone" class="form-control form-control-sm" value="@Model.ContactPhone" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Điện thoại</label>
+                <input type="text" name="CustomerNntPhone" class="form-control form-control-sm" value="@Model.CustomerNntPhone" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Fax</label>
+                <input type="text" name="CustomerNntFax" class="form-control form-control-sm" value="@Model.CustomerNntFax" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Ngày sinh</label>
+                <input type="date" name="CustomerNntDob" class="form-control form-control-sm" value="@Model.CustomerNntDob" />
+            </div>
+
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Mã Tỉnh/Thành</label>
+                <input type="text" name="ProvinceCode" class="form-control form-control-sm" value="@Model.ProvinceCode" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Tên Tỉnh/Thành</label>
+                <input type="text" name="ProvinceName" class="form-control form-control-sm" value="@Model.ProvinceName" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Mã Xã/Phường</label>
+                <input type="text" name="DistrictCode" class="form-control form-control-sm" value="@Model.DistrictCode" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Số giấy tờ (GovID)</label>
+                <input type="text" name="GovId" class="form-control form-control-sm" value="@Model.GovId" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Loại giấy tờ</label>
+                <select name="GovIdType" class="form-select form-select-sm">
+                    <option value="">--</option>
+                    <option value="CCCD" selected="@(Model.GovIdType == "CCCD" ? "selected" : null)">CCCD</option>
+                    <option value="CMND" selected="@(Model.GovIdType == "CMND" ? "selected" : null)">CMND</option>
+                    <option value="HOCHIEU" selected="@(Model.GovIdType == "HOCHIEU" ? "selected" : null)">Hộ chiếu</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Trạng thái</label>
+                <select name="FlagActive" class="form-select form-select-sm">
+                    <option value="1" selected="@(Model.FlagActive == "1" ? "selected" : null)">1 — Hoạt động</option>
+                    <option value="0" selected="@(Model.FlagActive == "0" ? "selected" : null)">0 — Ngừng</option>
+                </select>
+            </div>
+        </div>
+        <div class="d-flex justify-content-end mt-2">
+            <button type="submit" class="btn btn-primary btn-sm px-4"><i class="bi bi-person-plus me-1"></i>@(Model.Id > 0 ? "Cập nhật khách hàng" : "Lưu khách hàng")</button>
+        </div>
+    </form>
+</div>
+
+<div class="card p-3">
+    <form method="get" class="row g-2 align-items-end mb-3">
+        <div class="col-md-2"><label class="form-label small">Exact Mã KH</label><input type="text" name="CustomerNntCode" value="@filter.CustomerNntCode" class="form-control form-control-sm" /></div>
+        <div class="col-md-2"><label class="form-label small">Exact MST KH</label><input type="text" name="CustomerMst" value="@filter.CustomerMst" class="form-control form-control-sm" /></div>
+        <div class="col-md-3"><label class="form-label small">Tên tổ chức (LIKE)</label><input type="text" name="CustomerNntName" value="@filter.CustomerNntName" class="form-control form-control-sm" /></div>
+        <div class="col-md-2"><label class="form-label small">Người liên hệ</label><input type="text" name="ContactName" value="@filter.ContactName" class="form-control form-control-sm" /></div>
+        <div class="col-md-2"><label class="form-label small">Số giấy tờ</label><input type="text" name="GovId" value="@filter.GovId" class="form-control form-control-sm" /></div>
+        <div class="col-md-1"><button class="btn btn-outline-primary btn-sm w-100">Lọc</button></div>
+    </form>
+
+    <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-2">
+            <thead class="table-light">
+                <tr><th>Mã KH</th><th>MST KH / GovID</th><th>Tên khách hàng</th><th>Người liên hệ</th><th>Địa chỉ</th><th>Email / ĐT</th><th class="text-end">Thao tác</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var c in customers)
+                {
+                    <tr>
+                        <td><code>@c.CustomerNntCode</code></td>
+                        <td class="small">@(c.CustomerMst ?? c.GovId)</td>
+                        <td class="fw-semibold small">@c.CustomerNntName</td>
+                        <td class="small">@c.ContactName</td>
+                        <td class="small">@c.CustomerNntAddress</td>
+                        <td class="small">@(c.ContactEmail ?? c.CustomerNntEmail)<div>@c.CustomerNntPhone</div></td>
+                        <td class="text-end text-nowrap">
+                            <a href="/Invoice/AddCustomerNNT/@c.Id" class="btn btn-outline-primary btn-sm">Sửa</a>
+                            <form asp-controller="Invoice" asp-action="DeleteCustomerNNT" asp-route-id="@c.Id" method="post" class="d-inline">
+                                @Html.AntiForgeryToken()
+                                <button class="btn btn-outline-danger btn-sm">Xóa</button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+                @if (customers.Count == 0)
+                {
+                    <tr><td colspan="7" class="text-center text-muted py-3">Không có khách hàng phù hợp.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <div class="d-flex justify-content-between align-items-center small">
+        <span class="text-muted">Tổng: @totalCount khách hàng · Trang @(page + 1)/@pageCount</span>
+        <div class="btn-group btn-group-sm">
+            @for (int pIdx = 0; pIdx < pageCount; pIdx++)
+            {
+                <a class="btn @(pIdx == page ? "btn-primary" : "btn-outline-secondary")"
+                   href="/Invoice/AddCustomerNNT?Page=@pIdx&PageSize=@filter.PageSize&Mst=@Uri.EscapeDataString(filter.Mst ?? "")&CustomerNntCode=@Uri.EscapeDataString(filter.CustomerNntCode ?? "")&CustomerMst=@Uri.EscapeDataString(filter.CustomerMst ?? "")&CustomerNntName=@Uri.EscapeDataString(filter.CustomerNntName ?? "")&ContactName=@Uri.EscapeDataString(filter.ContactName ?? "")&GovId=@Uri.EscapeDataString(filter.GovId ?? "")">@(pIdx + 1)</a>
+            }
+        </div>
+    </div>
+</div>

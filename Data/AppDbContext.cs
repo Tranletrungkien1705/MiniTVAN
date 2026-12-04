@@ -20,6 +20,10 @@ public class AppDbContext : DbContext
     public DbSet<DmsInvoice> DmsInvoices => Set<DmsInvoice>();
     public DbSet<InvoiceTemplateConfig> InvoiceTemplateConfigs => Set<InvoiceTemplateConfig>();
     public DbSet<InvoiceInput> InvoiceInputs => Set<InvoiceInput>();
+    public DbSet<PasswordResetRequest> PasswordResetRequests => Set<PasswordResetRequest>();
+    public DbSet<UserActivationLog> UserActivationLogs => Set<UserActivationLog>();
+    public DbSet<PaymentOrderVnp> PaymentOrderVnps => Set<PaymentOrderVnp>();
+    public DbSet<CustomerNnt> CustomerNnts => Set<CustomerNnt>();
     public DbSet<TranMessage> Messages => Set<TranMessage>();
 
     protected override void OnModelCreating(ModelBuilder b)
@@ -149,6 +153,30 @@ public class AppDbContext : DbContext
             e.Property(x => x.ValGoodsVat10).HasPrecision(18, 2);
             e.Property(x => x.ValVat10).HasPrecision(18, 2);
             e.HasIndex(x => new { x.OrgId, x.InvoiceCode }).IsUnique();
+            e.HasOne(x => x.Nnt).WithMany().HasForeignKey(x => x.NntId);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<PasswordResetRequest>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.Email, x.ResetCode });
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<UserActivationLog>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.Mst });
+            e.HasIndex(x => new { x.OrgId, x.Uuid });
+            e.HasOne(x => x.Nnt).WithMany().HasForeignKey(x => x.NntId);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<PaymentOrderVnp>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.VnpTxnRef });
+            e.HasOne(x => x.PackageOrder).WithMany().HasForeignKey(x => x.PackageOrderId);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<CustomerNnt>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.Mst, x.CustomerNntCode }).IsUnique();
             e.HasOne(x => x.Nnt).WithMany().HasForeignKey(x => x.NntId);
             e.HasQueryFilter(x => x.OrgId == _orgId);
         });

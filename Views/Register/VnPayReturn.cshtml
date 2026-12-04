@@ -1,0 +1,104 @@
+@{
+    ViewData["Title"] = "Kết quả thanh toán VNPay — VnPayReturn";
+    string? flagShowPopup = ViewBag.FlagShowPopup as string;
+    string? resultMessage = ViewBag.ResultMessage as string;
+    var orders = ViewBag.Orders as List<MiniTVAN.Models.PackageOrder> ?? new();
+    var txs = ViewBag.Transactions as List<MiniTVAN.Models.PaymentOrderVnp> ?? new();
+}
+
+<div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+    <div>
+        <h1 class="h4 fw-bold mb-1">Kết quả cổng thanh toán VNPay <small class="text-muted fw-normal fs-6">(port 1:1 VnPayReturn.cshtml — PaymentOrderVnp)</small></h1>
+        <div class="text-muted small">Nguồn: <code>idN.TVAN.Web/Views/Register/VnPayReturn.cshtml</code> · Bảng <code>PmtOrd_PaymentOrderVnp</code> (<code>PaymentOrderVnps</code>) · Kiểm chữ ký &amp; cập nhật trạng thái đơn hàng</div>
+    </div>
+    <a href="/Register/ShowPopupGenNetwork" class="btn btn-outline-primary btn-sm">Popup GenNetwork</a>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(resultMessage))
+{
+    <div class="alert @(flagShowPopup == "1" ? "alert-success" : "alert-danger")">
+        <strong>FlagShowPopup = @(flagShowPopup ?? "0"):</strong> @resultMessage
+        @if (flagShowPopup == "1")
+        {
+            <a href="/Register/ShowPopupGenNetwork" class="btn btn-sm btn-success ms-2">Khởi tạo Network ngay</a>
+        }
+    </div>
+}
+
+<div class="row g-3 mb-4">
+    <div class="col-lg-5">
+        <div class="card p-4 h-100">
+            <form asp-controller="Register" asp-action="VnPayReturnPost" method="post">
+                @Html.AntiForgeryToken()
+                <h6 class="text-uppercase text-primary fw-bold small border-bottom pb-2 mb-3">Giả lập / Đối soát callback VNPay (PmtOrd_PaymentOrderVnp)</h6>
+                <div class="row g-2 mb-2">
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Mã tham chiếu (vnp_TxnRef) <span class="text-danger">*</span></label>
+                        <input type="text" id="VnpTxnRef" name="VnpTxnRef" class="form-control form-control-sm" value="@orders.FirstOrDefault()?.OrderCode" required />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Mã phản hồi (vnp_ResponseCode)</label>
+                        <select name="VnpResponseCode" class="form-select form-select-sm">
+                            <option value="00">00 — Giao dịch thành công</option>
+                            <option value="24">24 — Khách hàng hủy giao dịch</option>
+                            <option value="99">99 — Lỗi xử lý</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Số tiền (vnp_Amount x100)</label>
+                        <input type="text" id="VnpAmount" name="VnpAmount" class="form-control form-control-sm" value="150000000" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Ngân hàng (vnp_BankCode)</label>
+                        <input type="text" name="VnpBankCode" class="form-control form-control-sm" value="NCB" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Mã GD VNPay (vnp_TransactionNo)</label>
+                        <input type="text" name="VnpTransactionNo" class="form-control form-control-sm" value="14102026" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Chữ ký (vnp_SecureHash)</label>
+                        <input type="text" name="VnpSecureHash" class="form-control form-control-sm" placeholder="Để trống nếu bật Tự ký test" />
+                    </div>
+                    <div class="col-12">
+                        <div class="form-check mt-1">
+                            <input type="checkbox" class="form-check-input" id="autoSign" name="autoSign" value="true" checked />
+                            <input type="hidden" name="autoSign" value="false" />
+                            <label class="form-check-label small" for="autoSign">Tự tính chữ ký MD5 chuẩn server khi trường SecureHash để trống</label>
+                        </div>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary btn-sm px-4"><i class="bi bi-credit-card-2-back me-1"></i>Xử lý VNPay Return</button>
+            </form>
+        </div>
+    </div>
+    <div class="col-lg-7">
+        <div class="card p-4 h-100">
+            <h6 class="fw-bold mb-2">Lịch sử giao dịch <code>PmtOrd_PaymentOrderVnp</code></h6>
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr><th>PmtOrdNo</th><th>Bank / TxNo</th><th>Resp</th><th>Chữ ký</th><th>Popup</th><th>Kết quả</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var t in txs)
+                        {
+                            <tr>
+                                <td><code>@t.PmtOrdNo</code></td>
+                                <td class="small">@t.VnpBankCode / @t.VnpTransactionNo</td>
+                                <td><code>@t.VnpResponseCode</code></td>
+                                <td><span class="badge @(t.IsSignatureValid ? "bg-success" : "bg-danger")">@(t.IsSignatureValid ? "Hợp lệ" : "Sai chữ ký")</span></td>
+                                <td><span class="badge bg-info text-dark">@t.FlagShowPopup</span></td>
+                                <td class="small">@t.ResultMessage</td>
+                            </tr>
+                        }
+                        @if (txs.Count == 0)
+                        {
+                            <tr><td colspan="6" class="text-center text-muted py-3">Chưa có giao dịch VNPay nào.</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

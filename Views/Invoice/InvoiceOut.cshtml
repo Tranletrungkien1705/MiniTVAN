@@ -11,7 +11,7 @@
         <div class="text-muted small">Nguồn: <code>idN.TVAN.Web/Views/Invoice_Invoice/InvoiceOut.cshtml</code> · Bảng <code>Invoice_InvoiceInput</code> (<code>InvoiceInputs</code>) · Tra cứu, đối chiếu &amp; xuất CSV hóa đơn đầu vào</div>
     </div>
     <div class="d-flex gap-2">
-        <a href="/Invoice/ExportInvoiceOutCsv?CustomerMst=@filter.CustomerMst&Mst=@filter.Mst&Sign=@filter.Sign" class="btn btn-outline-success btn-sm"><i class="bi bi-file-earmark-excel me-1"></i>Xuất CSV</a>
+        <a href="/Invoice/ExportInvoiceOutCsv?CustomerMst=@Uri.EscapeDataString(filter.CustomerMst ?? "")&Mst=@Uri.EscapeDataString(filter.Mst ?? "")&NntFullName=@Uri.EscapeDataString(filter.NntFullName ?? "")&FormNo=@Uri.EscapeDataString(filter.FormNo ?? "")&Sign=@Uri.EscapeDataString(filter.Sign ?? "")&InvoiceNo=@Uri.EscapeDataString(filter.InvoiceNo ?? "")&InvoiceCode=@Uri.EscapeDataString(filter.InvoiceCode ?? "")&InvoiceStatus=@Uri.EscapeDataString(filter.InvoiceStatus ?? "")&NgayHdFrom=@(filter.NgayHdFrom?.ToString("yyyy-MM-dd") ?? "")&NgayHdTo=@(filter.NgayHdTo?.ToString("yyyy-MM-dd") ?? "")" class="btn btn-outline-success btn-sm"><i class="bi bi-file-earmark-excel me-1"></i>Xuất CSV</a>
         <a href="/Invoice" class="btn btn-outline-primary btn-sm">Hóa đơn đầu ra</a>
     </div>
 </div>
@@ -33,6 +33,7 @@
         <div class="col-md-1"><label class="form-label small fw-semibold">Mẫu số</label><input type="text" name="FormNo" value="@filter.FormNo" class="form-control form-control-sm" /></div>
         <div class="col-md-1"><label class="form-label small fw-semibold">Ký hiệu</label><input type="text" name="Sign" value="@filter.Sign" class="form-control form-control-sm" /></div>
         <div class="col-md-1"><label class="form-label small fw-semibold">Số HĐ</label><input type="text" name="InvoiceNo" value="@filter.InvoiceNo" class="form-control form-control-sm" /></div>
+        <div class="col-md-2"><label class="form-label small fw-semibold">Số tra cứu</label><input type="text" name="InvoiceCode" value="@filter.InvoiceCode" class="form-control form-control-sm" placeholder="INP-..." /></div>
         <div class="col-md-1"><label class="form-label small fw-semibold">Từ ngày</label><input type="date" name="NgayHdFrom" value="@filter.NgayHdFrom?.ToString("yyyy-MM-dd")" class="form-control form-control-sm" /></div>
         <div class="col-md-1"><label class="form-label small fw-semibold">Đến ngày</label><input type="date" name="NgayHdTo" value="@filter.NgayHdTo?.ToString("yyyy-MM-dd")" class="form-control form-control-sm" /></div>
         <div class="col-md-1"><button class="btn btn-primary btn-sm w-100">Tìm</button></div>
@@ -109,12 +110,23 @@
                         <td><span class="badge @(r.InvoiceStatus == "APPROVED" ? "bg-success" : r.InvoiceStatus == "REJECTED" ? "bg-danger" : "bg-warning text-dark")">@r.InvoiceStatus</span></td>
                         <td class="small"><code>@r.InvoiceCode</code><div class="text-muted">@r.InvoiceVerifyCqtCode</div></td>
                         <td class="text-end text-nowrap">
+                            <button type="button" class="btn btn-outline-secondary btn-sm btn-in-detail"
+                                    data-code="@r.InvoiceCode" data-seller="@r.Mst — @r.NntFullName"
+                                    data-buyer="@r.CustomerMst — @r.CustomerNntName"
+                                    data-inv="@r.FormNo / @r.Sign / @r.InvoiceNo"
+                                    data-val="@r.TotalValInvoice.ToString("N0") + VAT @r.TotalValVat.ToString("N0") = @r.TotalValPmt.ToString("N0")đ"
+                                    data-status="@r.InvoiceStatus" data-cqt="@r.InvoiceVerifyCqtCode" data-remark="@r.Remark">Chi tiết</button>
                             @if (r.InvoiceStatus == "PENDING")
                             {
                                 <form asp-controller="Invoice" asp-action="VerifyInvoiceOut" asp-route-id="@r.Id" method="post" class="d-inline">
                                     @Html.AntiForgeryToken()
                                     <input type="hidden" name="status" value="APPROVED" />
                                     <button class="btn btn-outline-success btn-sm">Duyệt</button>
+                                </form>
+                                <form asp-controller="Invoice" asp-action="VerifyInvoiceOut" asp-route-id="@r.Id" method="post" class="d-inline">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="status" value="REJECTED" />
+                                    <button class="btn btn-outline-warning btn-sm">Từ chối</button>
                                 </form>
                                 <form asp-controller="Invoice" asp-action="DeleteInvoiceOut" asp-route-id="@r.Id" method="post" class="d-inline">
                                     @Html.AntiForgeryToken()
@@ -132,3 +144,37 @@
         </table>
     </div>
 </div>
+
+<div class="modal fade" id="modalInvoiceOutDetail" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header"><h6 class="modal-title fw-bold">Chi tiết hóa đơn đầu vào: <span id="dInCode"></span></h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body small">
+                <p><strong>Số HĐ:</strong> <span id="dInInv"></span></p>
+                <p><strong>Bên bán:</strong> <span id="dInSeller"></span></p>
+                <p><strong>Bên mua:</strong> <span id="dInBuyer"></span></p>
+                <p><strong>Giá trị:</strong> <span id="dInVal"></span></p>
+                <p><strong>Trạng thái:</strong> <span id="dInStatus"></span> · <strong>CQT:</strong> <span id="dInCqt"></span></p>
+                <p class="mb-0"><strong>Ghi chú:</strong> <span id="dInRemark"></span></p>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+document.querySelectorAll('.btn-in-detail').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+        document.getElementById('dInCode').textContent = btn.getAttribute('data-code') || '';
+        document.getElementById('dInInv').textContent = btn.getAttribute('data-inv') || '';
+        document.getElementById('dInSeller').textContent = btn.getAttribute('data-seller') || '';
+        document.getElementById('dInBuyer').textContent = btn.getAttribute('data-buyer') || '';
+        document.getElementById('dInVal').textContent = btn.getAttribute('data-val') || '';
+        document.getElementById('dInStatus').textContent = btn.getAttribute('data-status') || '';
+        document.getElementById('dInCqt').textContent = btn.getAttribute('data-cqt') || '';
+        document.getElementById('dInRemark').textContent = btn.getAttribute('data-remark') || '';
+        new bootstrap.Modal(document.getElementById('modalInvoiceOutDetail')).show();
+    });
+});
+</script>
+}

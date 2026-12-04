@@ -400,9 +400,11 @@ public class ApiV1Controller(ITvanService svc, ICache cache, ITenantContext tena
             TaxCode = r.TaxCode,
             PackageId = r.PackageId,
             PackageCode = r.PackageCode,
+            PackageIds = r.PackageIds,
             Quantity = r.Quantity ?? 1,
             DiscountCode = r.DiscountCode,
             DiscountAmount = r.DiscountAmount,
+            VatRate = r.VatRate,
             PaymentMethod = r.PaymentMethod,
             PayImmediately = r.PayImmediately ?? false,
             InvoiceBuyerName = r.InvoiceBuyerName,
@@ -529,8 +531,9 @@ public class ApiV1Controller(ITvanService svc, ICache cache, ITenantContext tena
         [FromQuery] string? invoiceTemplate = null,
         [FromQuery] string? invoiceSeries = null,
         [FromQuery] string? templateName = null,
-        [FromQuery] string? taxCode = null)
-        => Ok((await svc.InvoiceTemplateConfigsAsync(invoiceTemplate, invoiceSeries, templateName, taxCode)).Select(ToTemplateConfigDto));
+        [FromQuery] string? taxCode = null,
+        [FromQuery] string? groupCode = null)
+        => Ok((await svc.InvoiceTemplateConfigsAsync(invoiceTemplate, invoiceSeries, templateName, taxCode, groupCode)).Select(ToTemplateConfigDto));
 
     [HttpGet("templates/mau-nvat/{id:int}")]
     public async Task<IActionResult> MauNvatTemplate(int id)
@@ -540,29 +543,8 @@ public class ApiV1Controller(ITvanService svc, ICache cache, ITenantContext tena
     }
 
     [HttpPost("templates/mau-nvat")]
-    public async Task<IActionResult> CreateMauNvatTemplate([FromBody] CreateMauNvatReq r)
-    {
-        var actor = User?.Identity?.Name ?? Request.Headers["X-User"].FirstOrDefault() ?? "admin";
-        var (ok, msg, created) = await svc.CreateInvoiceTemplateConfigAsync(new InvoiceTemplateConfig
-        {
-            TaxCode = r.TaxCode ?? "",
-            SellerName = r.SellerName ?? "",
-            SellerAddress = r.SellerAddress,
-            SellerPhone = r.SellerPhone,
-            SellerBankAccount = r.SellerBankAccount,
-            TemplateCode = r.TemplateCode ?? "",
-            TemplateName = r.TemplateName ?? "",
-            InvoiceTemplate = r.InvoiceTemplate ?? "",
-            InvoiceSeries = r.InvoiceSeries ?? "",
-            TemplateType = r.TemplateType ?? "C",
-            LogoPath = r.LogoPath,
-            BackgroundFile = r.BackgroundFile,
-            FooterNote = r.FooterNote,
-            IsDefault = r.IsDefault ?? false,
-            IsActive = r.IsActive ?? true
-        }, actor);
-        return ok ? Ok(new { ok, msg, id = created!.Id, template = ToTemplateConfigDto(created) }) : BadRequest(new { ok, error = msg });
-    }
+    public Task<IActionResult> CreateMauNvatTemplate([FromBody] CreateMauNvatReq r)
+        => CreateTemplateByGroupAsync(r.GroupCode ?? "MAUNVAT", r);
 
     [HttpPut("templates/mau-nvat/{id:int}")]
     public async Task<IActionResult> UpdateMauNvatTemplate(int id, [FromBody] UpdateMauNvatReq r)
@@ -578,14 +560,77 @@ public class ApiV1Controller(ITvanService svc, ICache cache, ITenantContext tena
             InvoiceTemplate = r.InvoiceTemplate,
             InvoiceSeries = r.InvoiceSeries,
             TemplateType = r.TemplateType,
+            GroupCode = r.GroupCode,
             LogoPath = r.LogoPath,
             BackgroundFile = r.BackgroundFile,
+            BannerColor = r.BannerColor,
+            InvoiceTitleEn = r.InvoiceTitleEn,
+            XmlContent = r.XmlContent,
             FooterNote = r.FooterNote,
             IsDefault = r.IsDefault,
             IsActive = r.IsActive
         }, actor);
         if (!ok && msg.Contains("ERR_TEMPLATE_NOT_FOUND")) return NotFound(new { ok = false, error = msg });
         return ok ? Ok(new { ok, msg, template = ToTemplateConfigDto(updated!) }) : BadRequest(new { ok, error = msg });
+    }
+
+    // ===== Wave 5 Screens 7, 8, 9: Mau1VAT / MauBasic / MauKHX20 =====
+    [HttpGet("templates/mau-1vat")]
+    public async Task<IActionResult> Mau1VatTemplates([FromQuery] string? invoiceTemplate = null, [FromQuery] string? invoiceSeries = null, [FromQuery] string? templateName = null, [FromQuery] string? taxCode = null)
+        => Ok((await svc.InvoiceTemplateConfigsAsync(invoiceTemplate, invoiceSeries, templateName, taxCode, "MAU1VAT")).Select(ToTemplateConfigDto));
+
+    [HttpPost("templates/mau-1vat")]
+    public Task<IActionResult> CreateMau1VatTemplate([FromBody] CreateMauNvatReq r) => CreateTemplateByGroupAsync("MAU1VAT", r);
+
+    [HttpPut("templates/mau-1vat/{id:int}")]
+    public Task<IActionResult> UpdateMau1VatTemplate(int id, [FromBody] UpdateMauNvatReq r) => UpdateMauNvatTemplate(id, r);
+
+    [HttpGet("templates/mau-basic")]
+    public async Task<IActionResult> MauBasicTemplates([FromQuery] string? invoiceTemplate = null, [FromQuery] string? invoiceSeries = null, [FromQuery] string? templateName = null, [FromQuery] string? taxCode = null)
+        => Ok((await svc.InvoiceTemplateConfigsAsync(invoiceTemplate, invoiceSeries, templateName, taxCode, "MAUBASIC")).Select(ToTemplateConfigDto));
+
+    [HttpPost("templates/mau-basic")]
+    public Task<IActionResult> CreateMauBasicTemplate([FromBody] CreateMauNvatReq r) => CreateTemplateByGroupAsync("MAUBASIC", r);
+
+    [HttpPut("templates/mau-basic/{id:int}")]
+    public Task<IActionResult> UpdateMauBasicTemplate(int id, [FromBody] UpdateMauNvatReq r) => UpdateMauNvatTemplate(id, r);
+
+    [HttpGet("templates/mau-khx20")]
+    public async Task<IActionResult> MauKhx20Templates([FromQuery] string? invoiceTemplate = null, [FromQuery] string? invoiceSeries = null, [FromQuery] string? templateName = null, [FromQuery] string? taxCode = null)
+        => Ok((await svc.InvoiceTemplateConfigsAsync(invoiceTemplate, invoiceSeries, templateName, taxCode, "MAUKHX20")).Select(ToTemplateConfigDto));
+
+    [HttpPost("templates/mau-khx20")]
+    public Task<IActionResult> CreateMauKhx20Template([FromBody] CreateMauNvatReq r) => CreateTemplateByGroupAsync("MAUKHX20", r);
+
+    [HttpPut("templates/mau-khx20/{id:int}")]
+    public Task<IActionResult> UpdateMauKhx20Template(int id, [FromBody] UpdateMauNvatReq r) => UpdateMauNvatTemplate(id, r);
+
+    private async Task<IActionResult> CreateTemplateByGroupAsync(string groupCode, CreateMauNvatReq r)
+    {
+        var actor = User?.Identity?.Name ?? Request.Headers["X-User"].FirstOrDefault() ?? "admin";
+        var (ok, msg, created) = await svc.CreateInvoiceTemplateConfigAsync(new InvoiceTemplateConfig
+        {
+            TaxCode = r.TaxCode ?? "",
+            SellerName = r.SellerName ?? "",
+            SellerAddress = r.SellerAddress,
+            SellerPhone = r.SellerPhone,
+            SellerBankAccount = r.SellerBankAccount,
+            TemplateCode = r.TemplateCode ?? "",
+            TemplateName = r.TemplateName ?? "",
+            InvoiceTemplate = r.InvoiceTemplate ?? "",
+            InvoiceSeries = r.InvoiceSeries ?? "",
+            TemplateType = r.TemplateType ?? "C",
+            GroupCode = groupCode,
+            LogoPath = r.LogoPath,
+            BackgroundFile = r.BackgroundFile,
+            BannerColor = r.BannerColor,
+            InvoiceTitleEn = r.InvoiceTitleEn,
+            XmlContent = r.XmlContent,
+            FooterNote = r.FooterNote,
+            IsDefault = r.IsDefault ?? false,
+            IsActive = r.IsActive ?? true
+        }, actor);
+        return ok ? Ok(new { ok, msg, id = created!.Id, template = ToTemplateConfigDto(created) }) : BadRequest(new { ok, error = msg });
     }
 
     [HttpPost("templates/mau-nvat/{id:int}/activate")]
@@ -693,6 +738,7 @@ public class ApiV1Controller(ITvanService svc, ICache cache, ITenantContext tena
             EmailSend = r.EmailSend,
             Remark = r.Remark
         }, actor);
+        if (!ok && msg.Contains("Không tìm thấy")) return NotFound(new { ok = false, error = msg });
         return ok ? Ok(new { ok, msg, invoiceInput = ToInvoiceInputDto(updated!) }) : BadRequest(new { ok, error = msg });
     }
 
@@ -700,6 +746,7 @@ public class ApiV1Controller(ITvanService svc, ICache cache, ITenantContext tena
     public async Task<IActionResult> VerifyInputInvoice(int id, [FromBody] VerifyInvoiceInputReq r)
     {
         var (ok, msg, updated) = await svc.VerifyInvoiceInputAsync(id, r.Status ?? "APPROVED", r.VerifyCode, User?.Identity?.Name ?? "admin");
+        if (!ok && msg.Contains("Không tìm thấy")) return NotFound(new { ok = false, error = msg });
         return ok ? Ok(new { ok, msg, invoiceInput = ToInvoiceInputDto(updated!) }) : BadRequest(new { ok, error = msg });
     }
 
@@ -707,6 +754,137 @@ public class ApiV1Controller(ITvanService svc, ICache cache, ITenantContext tena
     public async Task<IActionResult> DeleteInputInvoice(int id)
     {
         var (ok, msg) = await svc.DeleteInvoiceInputAsync(id);
+        if (!ok && msg.Contains("Không tìm thấy")) return NotFound(new { ok = false, error = msg });
+        return ok ? Ok(new { ok, msg }) : BadRequest(new { ok, error = msg });
+    }
+
+    // ===== Wave 5 Screens 1..6 & 10: ForgetPassword, ResetPassword, Active, ActiveAccount, VnPayReturn, ShowPopupGenNetwork, AddCustomerNNT =====
+    [HttpPost("register/forget-password")]
+    public async Task<IActionResult> ForgetPasswordApi([FromBody] ForgetPasswordReq r)
+    {
+        var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
+        var (ok, msg, req) = await svc.CreatePasswordResetAsync(r.Email ?? "", ip);
+        return ok ? Ok(new { ok, msg, id = req!.Id, resetRequest = ToPasswordResetDto(req) }) : BadRequest(new { ok, error = msg });
+    }
+
+    [HttpGet("register/reset-requests")]
+    public async Task<IActionResult> ResetRequestsApi([FromQuery] string? email = null)
+        => Ok((await svc.PasswordResetRequestsAsync(email)).Select(ToPasswordResetDto));
+
+    [HttpPost("register/reset-password")]
+    public async Task<IActionResult> ResetPasswordApi([FromBody] ResetPasswordReq r)
+    {
+        var (ok, msg, req) = await svc.ResetPasswordAsync(r.Email ?? "", r.Code ?? "", r.Pass ?? "", r.ConfPass ?? "");
+        return ok ? Ok(new { ok, msg, resetRequest = ToPasswordResetDto(req!) }) : BadRequest(new { ok, error = msg });
+    }
+
+    [HttpPost("register/active")]
+    public async Task<IActionResult> ActiveMstApi([FromBody] ActiveMstReq r)
+    {
+        var actor = User?.Identity?.Name ?? Request.Headers["X-User"].FirstOrDefault() ?? "active";
+        var (ok, msg, log) = await svc.ActivateNntByMstAsync(r.Mst ?? "", actor);
+        if (!ok && msg.Contains("ERR_NNT_NOT_FOUND")) return NotFound(new { ok = false, error = msg, log = log == null ? null : ToActivationLogDto(log) });
+        return ok ? Ok(new { ok, msg, log = ToActivationLogDto(log!) }) : BadRequest(new { ok, error = msg });
+    }
+
+    [HttpPost("register/active-account")]
+    public async Task<IActionResult> ActiveAccountApi([FromBody] ActiveAccountReq r)
+    {
+        var actor = User?.Identity?.Name ?? Request.Headers["X-User"].FirstOrDefault() ?? "activate";
+        var (ok, msg, log) = await svc.ActivateAccountAsync(r.Uuid ?? "", r.NetworkId ?? "", actor);
+        return ok ? Ok(new { ok, msg, log = ToActivationLogDto(log!) }) : BadRequest(new { ok, error = msg, log = log == null ? null : ToActivationLogDto(log) });
+    }
+
+    [HttpGet("register/activations")]
+    public async Task<IActionResult> ActivationsApi([FromQuery] string? mst = null)
+        => Ok((await svc.UserActivationLogsAsync(mst)).Select(ToActivationLogDto));
+
+    [HttpPost("register/vnpay-sign")]
+    public IActionResult ComputeVnPaySignApi([FromBody] VnPayReturnInput r)
+        => Ok(new { vnp_SecureHash = svc.ComputeVnPaySignature(r) });
+
+    [HttpPost("register/vnpay-return")]
+    public async Task<IActionResult> VnPayReturnApi([FromBody] VnPayReturnInput r)
+    {
+        var actor = User?.Identity?.Name ?? Request.Headers["X-User"].FirstOrDefault() ?? "vnpay";
+        var (ok, msg, tx) = await svc.ProcessVnPayReturnAsync(r, actor);
+        if (!ok && msg.Contains("ERR_ORDER_NOT_FOUND")) return NotFound(new { ok = false, error = msg, transaction = tx == null ? null : ToVnPayTxDto(tx) });
+        return ok ? Ok(new { ok, msg, transaction = ToVnPayTxDto(tx!) }) : BadRequest(new { ok, error = msg, transaction = tx == null ? null : ToVnPayTxDto(tx) });
+    }
+
+    [HttpGet("register/vnpay-transactions")]
+    public async Task<IActionResult> VnPayTransactionsApi([FromQuery] string? txnRef = null)
+        => Ok((await svc.PaymentOrderVnpsAsync(txnRef)).Select(ToVnPayTxDto));
+
+    [HttpPost("register/check-order-status")]
+    public async Task<IActionResult> CheckOrderStatusApi([FromBody] CheckOrderStatusReq r)
+    {
+        var actor = User?.Identity?.Name ?? Request.Headers["X-User"].FirstOrDefault() ?? "gennetwork";
+        var (ok, msg, res) = await svc.CheckOrderStatusAndGenNetworkAsync(r.PaymentCode, r.OrderId, r.Mst, actor);
+        if (!ok && msg.Contains("ERR_ORDER_NOT_FOUND")) return NotFound(new { ok = false, error = msg });
+        return ok ? Ok(new { ok, msg, result = res }) : BadRequest(new { ok, error = msg });
+    }
+
+    [HttpGet("customers")]
+    public async Task<IActionResult> Customers([FromQuery] CustomerNntFilter filter)
+        => Ok((await svc.CustomerNntsAsync(filter)).Select(ToCustomerNntDto));
+
+    [HttpGet("customers/{id:int}")]
+    public async Task<IActionResult> Customer(int id)
+    {
+        var c = await svc.GetCustomerNntAsync(id);
+        return c == null ? NotFound(new { error = "ERR_CUSTOMER_NOT_FOUND: Không tìm thấy khách hàng." }) : Ok(ToCustomerNntDto(c));
+    }
+
+    [HttpPost("customers")]
+    public async Task<IActionResult> CreateCustomer([FromBody] CreateCustomerNntReq r)
+    {
+        var actor = User?.Identity?.Name ?? Request.Headers["X-User"].FirstOrDefault() ?? "admin";
+        var (ok, msg, created) = await svc.CreateCustomerNntAsync(new CustomerNnt
+        {
+            Mst = r.Mst ?? "",
+            CustomerNntCode = r.CustomerNntCode ?? "",
+            CustomerMst = r.CustomerMst,
+            NetworkId = r.NetworkId,
+            AccCenterCode = r.AccCenterCode,
+            CustomerNntName = r.CustomerNntName ?? "",
+            CustomerNntType = r.CustomerNntType,
+            CustomerNntAddress = r.CustomerNntAddress ?? "",
+            CustomerNntEmail = r.CustomerNntEmail,
+            CustomerNntPhone = r.CustomerNntPhone,
+            CustomerNntFax = r.CustomerNntFax,
+            ContactName = r.ContactName,
+            ContactPhone = r.ContactPhone,
+            ContactEmail = r.ContactEmail,
+            CustomerNntDob = r.CustomerNntDob,
+            ProvinceCode = r.ProvinceCode,
+            ProvinceName = r.ProvinceName,
+            DistrictCode = r.DistrictCode,
+            DistrictName = r.DistrictName,
+            AccNo = r.AccNo,
+            BankName = r.BankName,
+            GovIdType = r.GovIdType,
+            GovId = r.GovId,
+            Remark = r.Remark,
+            FlagActive = r.FlagActive ?? "1"
+        }, actor);
+        return ok ? Ok(new { ok, msg, id = created!.Id, customer = ToCustomerNntDto(created) }) : BadRequest(new { ok, error = msg });
+    }
+
+    [HttpPut("customers/{id:int}")]
+    public async Task<IActionResult> UpdateCustomer(int id, [FromBody] CustomerNntUpdateInput r)
+    {
+        var actor = User?.Identity?.Name ?? Request.Headers["X-User"].FirstOrDefault() ?? "admin";
+        var (ok, msg, updated) = await svc.UpdateCustomerNntAsync(id, r, actor);
+        if (!ok && msg.Contains("ERR_CUSTOMER_NOT_FOUND")) return NotFound(new { ok = false, error = msg });
+        return ok ? Ok(new { ok, msg, customer = ToCustomerNntDto(updated!) }) : BadRequest(new { ok, error = msg });
+    }
+
+    [HttpDelete("customers/{id:int}")]
+    public async Task<IActionResult> DeleteCustomer(int id)
+    {
+        var (ok, msg) = await svc.DeleteCustomerNntAsync(id);
+        if (!ok && msg.Contains("ERR_CUSTOMER_NOT_FOUND")) return NotFound(new { ok = false, error = msg });
         return ok ? Ok(new { ok, msg }) : BadRequest(new { ok, error = msg });
     }
 
@@ -1240,7 +1418,36 @@ public class ApiV1Controller(ITvanService svc, ICache cache, ITenantContext tena
     {
         t.Id, t.NntId, t.TaxCode, t.SellerName, t.SellerAddress, t.SellerPhone, t.SellerBankAccount,
         t.TemplateCode, t.TemplateName, t.InvoiceTemplate, t.InvoiceSeries, t.TemplateType, t.GroupCode,
-        t.LogoPath, t.BackgroundFile, t.FooterNote, t.IsDefault, t.IsActive, t.CreateBy, t.CreatedAt, t.UpdatedAt
+        t.LogoPath, t.BackgroundFile, t.BannerColor, t.InvoiceTitleEn, t.XmlContent,
+        t.FooterNote, t.IsDefault, t.IsActive, t.CreateBy, t.CreatedAt, t.UpdatedAt
+    };
+
+    private static object ToPasswordResetDto(PasswordResetRequest r) => new
+    {
+        r.Id, r.Email, r.ResetCode, r.TokenHash, r.RequestedByIp, r.Status, r.ExpiresAt, r.UsedAt, r.CreatedAt
+    };
+
+    private static object ToActivationLogDto(UserActivationLog l) => new
+    {
+        l.Id, l.NntId, l.NetworkRegistrationId, l.Mst, l.Uuid, l.NetworkId, l.UserCode, l.Email,
+        l.ActivationType, l.Success, l.DetailErr, l.ActivatedAt, l.CreatedAt
+    };
+
+    private static object ToVnPayTxDto(PaymentOrderVnp t) => new
+    {
+        t.Id, t.PackageOrderId, t.NetworkRegistrationId, t.PmtOrdNo, t.VnpAmount, t.VnpBankCode, t.VnpBankTranNo,
+        t.VnpCardType, t.VnpOrderInfo, t.VnpPayDate, t.VnpResponseCode, t.VnpTmnCode, t.VnpTransactionNo,
+        t.VnpTxnRef, t.VnpSecureHashType, t.VnpSecureHash, t.IsSignatureValid, t.FlagShowPopup, t.ResultMessage, t.CreatedAt
+    };
+
+    private static object ToCustomerNntDto(CustomerNnt c) => new
+    {
+        c.Id, c.NntId, c.CustomerNntCode, c.Mst, c.CustomerMst, c.NetworkId, c.AccCenterCode,
+        c.CustomerNntName, c.CustomerNntType, c.CustomerNntAddress, c.CustomerNntEmail,
+        c.CustomerNntPhone, c.CustomerNntFax, c.ContactName, c.ContactPhone, c.ContactEmail,
+        c.CustomerNntDob, c.ProvinceCode, c.ProvinceName, c.DistrictCode, c.DistrictName,
+        c.AccNo, c.BankName, c.GovIdType, c.GovId, c.Remark, c.FlagActive,
+        c.LogLuDTimeUtc, c.LogLuBy, c.CreatedAt
     };
 
     private static object ToInvoiceInputDto(InvoiceInput i) => new
@@ -1628,9 +1835,11 @@ public class CreatePackageOrderReq
     public string? TaxCode { get; set; }
     public int? PackageId { get; set; }
     public string? PackageCode { get; set; }
+    public string? PackageIds { get; set; }
     public int? Quantity { get; set; }
     public string? DiscountCode { get; set; }
     public decimal? DiscountAmount { get; set; }
+    public decimal? VatRate { get; set; }
     public string? PaymentMethod { get; set; }
     public bool? PayImmediately { get; set; }
     public string? InvoiceBuyerName { get; set; }
@@ -1679,8 +1888,12 @@ public class CreateMauNvatReq
     public string? InvoiceTemplate { get; set; }
     public string? InvoiceSeries { get; set; }
     public string? TemplateType { get; set; }
+    public string? GroupCode { get; set; }
     public string? LogoPath { get; set; }
     public string? BackgroundFile { get; set; }
+    public string? BannerColor { get; set; }
+    public string? InvoiceTitleEn { get; set; }
+    public string? XmlContent { get; set; }
     public string? FooterNote { get; set; }
     public bool? IsDefault { get; set; }
     public bool? IsActive { get; set; }
@@ -1696,8 +1909,12 @@ public class UpdateMauNvatReq
     public string? InvoiceTemplate { get; set; }
     public string? InvoiceSeries { get; set; }
     public string? TemplateType { get; set; }
+    public string? GroupCode { get; set; }
     public string? LogoPath { get; set; }
     public string? BackgroundFile { get; set; }
+    public string? BannerColor { get; set; }
+    public string? InvoiceTitleEn { get; set; }
+    public string? XmlContent { get; set; }
     public string? FooterNote { get; set; }
     public bool? IsDefault { get; set; }
     public bool? IsActive { get; set; }
@@ -1773,3 +1990,39 @@ public class UpdateInvoiceInputReq
 }
 
 public class VerifyInvoiceInputReq { public string? Status { get; set; } public string? VerifyCode { get; set; } }
+
+// ===== Wave 5 Request Models =====
+public class ForgetPasswordReq { public string? Email { get; set; } }
+public class ResetPasswordReq { public string? Email { get; set; } public string? Code { get; set; } public string? Pass { get; set; } public string? ConfPass { get; set; } }
+public class ActiveMstReq { public string? Mst { get; set; } }
+public class ActiveAccountReq { public string? Uuid { get; set; } public string? NetworkId { get; set; } }
+public class CheckOrderStatusReq { public string? PaymentCode { get; set; } public int? OrderId { get; set; } public string? Mst { get; set; } }
+
+public class CreateCustomerNntReq
+{
+    public string? Mst { get; set; }
+    public string? CustomerNntCode { get; set; }
+    public string? CustomerMst { get; set; }
+    public string? NetworkId { get; set; }
+    public string? AccCenterCode { get; set; }
+    public string? CustomerNntName { get; set; }
+    public string? CustomerNntType { get; set; }
+    public string? CustomerNntAddress { get; set; }
+    public string? CustomerNntEmail { get; set; }
+    public string? CustomerNntPhone { get; set; }
+    public string? CustomerNntFax { get; set; }
+    public string? ContactName { get; set; }
+    public string? ContactPhone { get; set; }
+    public string? ContactEmail { get; set; }
+    public string? CustomerNntDob { get; set; }
+    public string? ProvinceCode { get; set; }
+    public string? ProvinceName { get; set; }
+    public string? DistrictCode { get; set; }
+    public string? DistrictName { get; set; }
+    public string? AccNo { get; set; }
+    public string? BankName { get; set; }
+    public string? GovIdType { get; set; }
+    public string? GovId { get; set; }
+    public string? Remark { get; set; }
+    public string? FlagActive { get; set; }
+}

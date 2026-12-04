@@ -471,7 +471,7 @@ public class DmsInvoice : IOrgOwned
     public DateTime? UpdatedAt { get; set; }
 }
 
-// Cấu hình mẫu hóa đơn GTGT nhiều thuế suất — bảng nguồn Mst_Template (port 1:1 Register/MauNVAT.cshtml)
+// Cấu hình mẫu hóa đơn GTGT — bảng nguồn Mst_Template (port 1:1 Register/MauNVAT.cshtml, Mau1VAT.cshtml, MauBasic.cshtml, MauKHX20.cshtml)
 public class InvoiceTemplateConfig : IOrgOwned
 {
     public int Id { get; set; }
@@ -488,9 +488,12 @@ public class InvoiceTemplateConfig : IOrgOwned
     public string InvoiceTemplate { get; set; } = "1"; // Mẫu số theo TT78 (1, 2, 1/001...)
     public string InvoiceSeries { get; set; } = "1C26TAA"; // Ký hiệu hóa đơn (6-8 ký tự TT78)
     public string TemplateType { get; set; } = "C";  // C: Có mã CQT, K: Không mã CQT
-    public string GroupCode { get; set; } = "MAUNVAT"; // Nhóm mẫu hiển thị (MAUNVAT)
+    public string GroupCode { get; set; } = "MAUNVAT"; // Nhóm mẫu hiển thị (MAUNVAT/MAU1VAT/MAUBASIC/MAUKHX20)
     public string? LogoPath { get; set; }            // Đường dẫn / tên file logo
     public string? BackgroundFile { get; set; }      // Đường dẫn / tên file nền hóa đơn
+    public string? BannerColor { get; set; }         // Màu banner đầu trang mẫu (VD: #228B22 cho MauKHX20)
+    public string? InvoiceTitleEn { get; set; }      // Tiêu đề tiếng Anh song ngữ (VD: V.A.T INVOICE)
+    public string? XmlContent { get; set; }          // Nội dung XML TKDK mẫu (Mau1VAT.cshtml)
     public string? FooterNote { get; set; }          // Ghi chú chân trang mẫu
     public bool IsDefault { get; set; } = false;     // Mẫu mặc định của đơn vị
     public bool IsActive { get; set; } = true;       // Trạng thái kích hoạt
@@ -575,4 +578,103 @@ public class RptInvoiceResultUsedRow
     public string? K3EndPeriodStart { get; set; }
     public string? K3EndPeriodEnd { get; set; }
     public int K3EndPeriodRemain { get; set; }
+}
+
+// Yêu cầu đặt lại mật khẩu tài khoản TVAN (port 1:1 Register/ForgetPassword.cshtml & Register/ResetPassword.cshtml)
+public class PasswordResetRequest : IOrgOwned
+{
+    public int Id { get; set; }
+    public Guid OrgId { get; set; }
+    public string Email { get; set; } = "";          // Email tài khoản yêu cầu đặt lại mật khẩu
+    public string ResetCode { get; set; } = "";      // Mã xác nhận đặt lại mật khẩu (UUID/OTP)
+    public string TokenHash { get; set; } = "";      // Mã băm SHA256 của ResetCode
+    public string? RequestedByIp { get; set; }     // Địa chỉ IP yêu cầu
+    public string Status { get; set; } = "PENDING";  // PENDING / USED / EXPIRED
+    public DateTime ExpiresAt { get; set; } = DateTime.UtcNow.AddHours(2); // Hạn hiệu lực mã
+    public DateTime? UsedAt { get; set; }            // Thời điểm sử dụng mã đặt lại mật khẩu
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
+// Nhật ký kích hoạt doanh nghiệp & tài khoản người dùng (port 1:1 Register/Active.cshtml & Register/ActiveAccount.cshtml)
+public class UserActivationLog : IOrgOwned
+{
+    public int Id { get; set; }
+    public Guid OrgId { get; set; }
+    public int? NntId { get; set; }
+    public Nnt? Nnt { get; set; }
+    public int? NetworkRegistrationId { get; set; }
+    public string? Mst { get; set; }                // MST doanh nghiệp được kích hoạt
+    public string? Uuid { get; set; }               // UUID kích hoạt tài khoản người dùng
+    public string? NetworkId { get; set; }          // NetworkID tổ chức kích hoạt
+    public string? UserCode { get; set; }           // Tên đăng nhập tài khoản
+    public string? Email { get; set; }              // Email gửi thông báo kích hoạt
+    public string ActivationType { get; set; } = "ACTIVE_MST"; // ACTIVE_MST / ACTIVE_ACCOUNT
+    public bool Success { get; set; }               // Kết quả kích hoạt thành công/thất bại
+    public string? DetailErr { get; set; }          // Chi tiết lỗi kích hoạt (nếu thất bại)
+    public DateTime? ActivatedAt { get; set; }      // Thời điểm kích hoạt thành công
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
+// Giao dịch cổng thanh toán VNPay — bảng nguồn PmtOrd_PaymentOrderVnp (port 1:1 Register/VnPayReturn.cshtml)
+public class PaymentOrderVnp : IOrgOwned
+{
+    public int Id { get; set; }
+    public Guid OrgId { get; set; }
+    public int? PackageOrderId { get; set; }
+    public PackageOrder? PackageOrder { get; set; }
+    public int? NetworkRegistrationId { get; set; }
+    public string PmtOrdNo { get; set; } = "";       // PmtOrdNo — Mã đơn hàng thanh toán (Order.PaymentCode)
+    public string? VnpAmount { get; set; }           // Vnp_Amount — Số tiền VNPay (nhân 100)
+    public string? VnpBankCode { get; set; }         // Vnp_BankCode — Mã ngân hàng thanh toán
+    public string? VnpBankTranNo { get; set; }       // Vnp_BankTranNo — Mã giao dịch ngân hàng
+    public string? VnpCardType { get; set; }         // Vnp_CardType — Loại thẻ (ATM/QRCODE)
+    public string? VnpOrderInfo { get; set; }        // Vnp_OrderInfo — Nội dung thanh toán
+    public string? VnpPayDate { get; set; }          // Vnp_PayDate — Thời gian thanh toán (yyyyMMddHHmmss)
+    public string VnpResponseCode { get; set; } = ""; // Vnp_ResponseCode — Mã phản hồi ("00" = thành công)
+    public string? VnpTmnCode { get; set; }          // Vnp_TmnCode — Mã website TMN trên VNPay
+    public string? VnpTransactionNo { get; set; }    // Vnp_TransactionNo — Mã giao dịch VNPay
+    public string VnpTxnRef { get; set; } = "";      // Vnp_TxnRef — Mã tham chiếu giao dịch
+    public string? VnpSecureHashType { get; set; }   // Vnp_SecureHashType — Loại chữ ký
+    public string? VnpSecureHash { get; set; }       // Vnp_SecureHash — Chữ ký kiểm tra toàn vẹn
+    public bool IsSignatureValid { get; set; }       // Kết quả kiểm tra chữ ký VNPay
+    public string FlagShowPopup { get; set; } = "0"; // "1": Thành công mở popup GenNetwork, "2": Lỗi, "0": Sai chữ ký/không tìm thấy
+    public string? ResultMessage { get; set; }       // Thông điệp kết quả giao dịch
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
+// Danh mục khách hàng người mua — bảng nguồn Mst_CustomerNNT (Const.Main.cs:1066-1097, port 1:1 Invoice_Invoice/AddCustomerNNT.cshtml)
+public class CustomerNnt : IOrgOwned
+{
+    public int Id { get; set; }
+    public Guid OrgId { get; set; }
+    public int? NntId { get; set; }
+    public Nnt? Nnt { get; set; }
+    public string CustomerNntCode { get; set; } = ""; // CustomerNNTCode — Mã khách hàng
+    public string Mst { get; set; } = "";            // MST — Mã số thuế đơn vị bán sở hữu khách hàng
+    public string? CustomerMst { get; set; }         // CustomerMST — Mã số thuế khách hàng
+    public string? NetworkId { get; set; }           // NetworkID — Mã mạng lưới
+    public string? AccCenterCode { get; set; }       // AccCenterCode — Mã trung tâm tài khoản
+    public string CustomerNntName { get; set; } = ""; // CustomerNNTName — Tên tổ chức / khách hàng
+    public string? CustomerNntType { get; set; }     // CustomerNNTType — Loại khách hàng (DN/CN...)
+    public string CustomerNntAddress { get; set; } = ""; // CustomerNNTAddress — Địa chỉ khách hàng
+    public string? CustomerNntEmail { get; set; }    // CustomerNNTEmail — Email khách hàng
+    public string? CustomerNntPhone { get; set; }    // CustomerNNTPhone — Điện thoại cố định
+    public string? CustomerNntFax { get; set; }      // CustomerNNTFax — Số Fax
+    public string? ContactName { get; set; }         // ContactName — Người liên hệ / Người mua hàng
+    public string? ContactPhone { get; set; }        // ContactPhone — Điện thoại liên hệ
+    public string? ContactEmail { get; set; }        // ContactEmail — Email liên hệ
+    public string? CustomerNntDob { get; set; }      // CustomerNNTDOB — Ngày sinh (yyyy-MM-dd)
+    public string? ProvinceCode { get; set; }        // ProvinceCode — Mã tỉnh/thành phố
+    public string? ProvinceName { get; set; }        // mp_ProvinceName — Tên tỉnh/thành phố
+    public string? DistrictCode { get; set; }        // DistrictCode — Mã quận/huyện/xã/phường
+    public string? DistrictName { get; set; }        // md_DistrictName — Tên quận/huyện
+    public string? AccNo { get; set; }               // AccNo — Số tài khoản ngân hàng
+    public string? BankName { get; set; }            // BankName — Tên ngân hàng
+    public string? GovIdType { get; set; }           // GovIDType — Loại giấy tờ (CCCD/CMND/HOCHIEU)
+    public string? GovId { get; set; }               // GovID — Số giấy tờ định danh
+    public string? Remark { get; set; }              // Remark — Ghi chú
+    public string FlagActive { get; set; } = "1";    // FlagActive — Trạng thái hoạt động ("1"/"0")
+    public DateTime? LogLuDTimeUtc { get; set; }     // LogLUDTimeUTC — Thời điểm cập nhật cuối
+    public string? LogLuBy { get; set; }             // LogLUBy — Người cập nhật cuối
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }

@@ -239,7 +239,10 @@ else
                             <td class="small">@c.CtsPath</td>
                             <td><span class="badge @(c.FlagActive == "1" ? "bg-success" : "bg-secondary")">@(c.FlagActive == "1" ? "Active" : "Inactive")</span></td>
                             <td class="text-center text-nowrap">
-                                <button type="button" class="btn btn-outline-primary btn-sm py-0 px-1" onclick="ShowModalOrgCKSUpdate(@c.Id, '@c.CaNumber', '@c.CaOrg', '@c.Subject', '@c.CaEffDTimeUtcStart', '@c.CaEffDTimeUtcEnd', '@c.CtsPath', '@c.FlagActive')" title="Sửa CKS">Sửa</button>
+                                <button type="button" class="btn btn-outline-primary btn-sm py-0 px-1 btn-edit-cks"
+                                        data-id="@c.Id" data-ca="@c.CaNumber" data-org="@c.CaOrg" data-subj="@c.Subject"
+                                        data-start="@c.CaEffDTimeUtcStart" data-end="@c.CaEffDTimeUtcEnd"
+                                        data-path="@c.CtsPath" data-active="@c.FlagActive" title="Sửa CKS">Sửa</button>
                                 <form asp-controller="Nnt" asp-action="DeleteCks" asp-route-nntId="@Model.Id" asp-route-cksId="@c.Id" method="post" class="d-inline">
                                     @Html.AntiForgeryToken()
                                     <button type="submit" class="btn btn-outline-danger btn-sm py-0 px-1" title="Xóa CKS">&times;</button>
@@ -339,5 +342,19 @@ else
         var modal = new bootstrap.Modal(document.getElementById('modalEditCks'));
         modal.show();
     }
+    document.querySelectorAll('.btn-edit-cks').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            ShowModalOrgCKSUpdate(
+                btn.getAttribute('data-id'),
+                btn.getAttribute('data-ca'),
+                btn.getAttribute('data-org'),
+                btn.getAttribute('data-subj'),
+                btn.getAttribute('data-start'),
+                btn.getAttribute('data-end'),
+                btn.getAttribute('data-path'),
+                btn.getAttribute('data-active')
+            );
+        });
+    });
 </script>
 }

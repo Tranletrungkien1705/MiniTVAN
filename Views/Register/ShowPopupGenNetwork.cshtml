@@ -1,0 +1,77 @@
+@{
+    ViewData["Title"] = "Khởi tạo hệ thống Network — ShowPopupGenNetwork";
+    string? paymentCode = ViewBag.PaymentCode as string;
+    string? mst = ViewBag.Mst as string;
+    var regs = ViewBag.Registrations as List<MiniTVAN.Models.NetworkRegistration> ?? new();
+    var orders = ViewBag.Orders as List<MiniTVAN.Models.PackageOrder> ?? new();
+}
+
+<div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+    <div>
+        <h1 class="h4 fw-bold mb-1">Đang khởi tạo hệ thống (GenNetwork) <small class="text-muted fw-normal fs-6">(port 1:1 ShowPopupGenNetwork.cshtml — NetworkRegistration)</small></h1>
+        <div class="text-muted small">Nguồn: <code>idN.TVAN.Web/Views/Register/ShowPopupGenNetwork.cshtml</code> · Kiểm tra trạng thái đơn hàng <code>CheckOrderStatus</code> &amp; khởi tạo Org/Network giải pháp <code>HDDT</code></div>
+    </div>
+    <a href="/Register/VnPayReturn" class="btn btn-outline-primary btn-sm">VNPay Return</a>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-lg-5">
+        <div class="card p-4 h-100">
+            <form asp-controller="Register" asp-action="CheckOrderStatus" method="post">
+                @Html.AntiForgeryToken()
+                <h6 class="text-uppercase text-primary fw-bold small border-bottom pb-2 mb-3">Kiểm tra &amp; Khởi tạo Network HDDT</h6>
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold" for="payCodeInput">Mã đơn hàng / PaymentCode</label>
+                    <input type="text" id="payCodeInput" name="paymentCode" value="@paymentCode" class="form-control form-control-sm" placeholder="VD: REG2026... hoặc ORD2026..." />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold" for="mstInput">Hoặc MST doanh nghiệp</label>
+                    <input type="text" id="mstInput" name="mst" value="@mst" class="form-control form-control-sm" placeholder="0101243150" />
+                </div>
+                <button type="submit" class="btn btn-success btn-sm px-4"><i class="bi bi-hdd-network me-1"></i>Kiểm tra &amp; Khởi tạo Network</button>
+            </form>
+        </div>
+    </div>
+    <div class="col-lg-7">
+        <div class="card p-4 h-100">
+            <h6 class="fw-bold mb-2">Hồ sơ đăng ký &amp; Trạng thái GenNetwork</h6>
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr><th>PaymentCode</th><th>MST</th><th>Tổ chức</th><th>Trạng thái</th><th>CreatedOrgId</th><th class="text-end">Thao tác</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var r in regs)
+                        {
+                            <tr>
+                                <td><code>@r.PaymentCode</code></td>
+                                <td class="small">@r.Mst</td>
+                                <td class="small">@r.OrgName</td>
+                                <td><span class="badge @(r.OrderStatus == "GENERATED" ? "bg-success" : r.OrderStatus == "PAID" ? "bg-info text-dark" : "bg-warning text-dark")">@r.OrderStatus</span></td>
+                                <td class="small"><code>@r.CreatedOrgId</code></td>
+                                <td class="text-end">
+                                    <button type="button" class="btn btn-outline-primary btn-sm py-0 btn-pick-gen" data-code="@r.PaymentCode" data-mst="@r.Mst">Chọn</button>
+                                </td>
+                            </tr>
+                        }
+                        @if (regs.Count == 0 && orders.Count == 0)
+                        {
+                            <tr><td colspan="6" class="text-center text-muted py-3">Chưa có hồ sơ đăng ký nào.</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+document.querySelectorAll('.btn-pick-gen').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+        document.getElementById('payCodeInput').value = btn.getAttribute('data-code') || '';
+        document.getElementById('mstInput').value = btn.getAttribute('data-mst') || '';
+    });
+});
+</script>
+}

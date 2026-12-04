@@ -84,7 +84,7 @@
                 </div>
                 <div class="col-md-2">
                     <label class="form-label small fw-semibold">Mã giảm giá (DiscountCode)</label>
-                    <input type="text" id="DiscountCode" name="discountCode" class="form-control form-control-sm" value="@selectedReg?.DiscountCode" placeholder="KM10 / KM20" oninput="recalcMasterWizard()" />
+                    <input type="text" id="DiscountCode" name="discountCode" class="form-control form-control-sm" value="@selectedReg?.DiscountCode" placeholder="Mã giảm giá (nếu có)" oninput="recalcMasterWizard()" />
                 </div>
                 <div class="col-md-2">
                     <label class="form-label small fw-semibold">Giảm giá (VNĐ)</label>
@@ -234,8 +234,8 @@
                 </div>
                 <div class="col-md-4">
                     <div class="form-check">
-                        <input type="hidden" name="isAgreedTerms" value="false" />
                         <input type="checkbox" class="form-check-input" id="agreeMaster" name="isAgreedTerms" value="true" checked />
+                        <input type="hidden" name="isAgreedTerms" value="false" />
                         <label class="form-check-label small" for="agreeMaster">Tôi đồng ý Thỏa thuận sử dụng dịch vụ Q-Invoice</label>
                     </div>
                 </div>
@@ -307,13 +307,10 @@ function recalcMasterWizard() {
         pkgs.push(chk.value);
         sum += parseFloat(chk.getAttribute('data-price') || '0') * qty;
     });
-    var dc = (document.getElementById('DiscountCode').value || '').trim().toUpperCase();
-    var disc = parseFloat(document.getElementById('TotalGiamGia').value || '0');
-    if (dc === 'KM10' && disc === 0) disc = Math.round(sum * 0.1);
-    else if (dc === 'KM20' && disc === 0) disc = Math.round(sum * 0.2);
+    var disc = Math.max(0, parseFloat(document.getElementById('TotalGiamGia').value || '0'));
     document.getElementById('wmPackageIds').value = pkgs.join(';');
     document.getElementById('TotalAmount').value = sum;
-    document.getElementById('TotalAmountActual').value = Math.max(0, sum - Math.max(0, disc));
+    document.getElementById('TotalAmountActual').value = Math.max(0, sum - disc);
 }
 function checkMasterWizard() {
     recalcMasterWizard();

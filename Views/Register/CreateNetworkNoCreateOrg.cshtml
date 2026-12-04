@@ -210,6 +210,14 @@
                 <label class="form-label small fw-semibold">Lĩnh vực (BizField)</label>
                 <input type="text" name="BizFieldCode" class="form-control form-control-sm" value="TM" />
             </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Quy mô (BizSizeCode)</label>
+                <select name="BizSizeCode" class="form-select form-select-sm">
+                    <option value="SMALL">Nhỏ (SMALL)</option>
+                    <option value="MEDIUM" selected>Vừa (MEDIUM)</option>
+                    <option value="LARGE">Lớn (LARGE)</option>
+                </select>
+            </div>
 
             <div class="col-md-3">
                 <label class="form-label small fw-semibold">Người liên hệ <span class="text-danger">*</span></label>
@@ -229,13 +237,27 @@
             </div>
         </div>
 
-        <div class="d-flex justify-content-between align-items-center pt-2 border-top">
-            <div class="form-check">
-                <input type="hidden" name="isAgreedTerms" value="false" />
-                <input type="checkbox" class="form-check-input" id="isAgreedTerms" name="isAgreedTerms" value="true" checked />
-                <label class="form-check-label small" for="isAgreedTerms">Đồng ý điều khoản sử dụng dịch vụ TVAN idocNet (không khởi tạo Org mới)</label>
+        <h6 class="text-uppercase text-primary fw-bold small border-top pt-3 mb-2">Bước 3 — Thanh toán đơn hàng (Inos_LicOrder)</h6>
+        <div class="row g-2 mb-3 align-items-end">
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">Hình thức thanh toán</label>
+                <select name="paymentMethod" class="form-select form-select-sm">
+                    <option value="VNPAY">VNPAY (CreatePayment)</option>
+                    <option value="BANK">Chuyển khoản ngân hàng</option>
+                    <option value="LATER">Thanh toán sau</option>
+                </select>
             </div>
-            <button type="submit" class="btn btn-primary px-4"><i class="bi bi-link-45deg me-1"></i> Lưu liên kết mạng lưới</button>
+            <div class="col-md-8 d-flex justify-content-between align-items-center pt-2">
+                <div class="form-check">
+                    <input type="checkbox" class="form-check-input" id="isAgreedTerms" name="isAgreedTerms" value="true" checked />
+                    <input type="hidden" name="isAgreedTerms" value="false" />
+                    <label class="form-check-label small" for="isAgreedTerms">Đồng ý điều khoản sử dụng dịch vụ TVAN idocNet (không khởi tạo Org mới)</label>
+                </div>
+                <div class="d-flex gap-2">
+                    <button type="submit" name="paymentAction" value="later" class="btn btn-outline-secondary btn-sm"><i class="bi bi-clock me-1"></i>Để sau (Later)</button>
+                    <button type="submit" name="paymentAction" value="pay" class="btn btn-primary px-4"><i class="bi bi-credit-card me-1"></i> Liên kết &amp; Thanh toán</button>
+                </div>
+            </div>
         </div>
     </form>
 </div>

@@ -86,15 +86,15 @@
                     </div>
                     <div class="col-md-6">
                         <div class="form-check mt-2">
-                            <input type="hidden" name="IsDefault" value="false" />
                             <input type="checkbox" class="form-check-input" id="IsDefault" name="IsDefault" value="true" @(Model.IsDefault ? "checked" : "") />
+                            <input type="hidden" name="IsDefault" value="false" />
                             <label class="form-check-label small" for="IsDefault">Đặt làm mẫu mặc định</label>
                         </div>
                     </div>
                     <div class="col-md-6">
                         <div class="form-check mt-2">
-                            <input type="hidden" name="IsActive" value="false" />
                             <input type="checkbox" class="form-check-input" id="IsActive" name="IsActive" value="true" @(Model.IsActive ? "checked" : "") />
+                            <input type="hidden" name="IsActive" value="false" />
                             <label class="form-check-label small" for="IsActive">Kích hoạt sử dụng</label>
                         </div>
                     </div>
@@ -135,6 +135,13 @@
                     <tr><td class="text-center">1</td><td>SP01</td><td>Hàng hóa mẫu 10%</td><td>Cái</td><td class="text-end">2</td><td class="text-end">1.000.000</td><td class="text-end">2.000.000</td><td class="text-center">10%</td></tr>
                     <tr><td class="text-center">2</td><td>SP02</td><td>Dịch vụ mẫu 8%</td><td>Gói</td><td class="text-end">1</td><td class="text-end">500.000</td><td class="text-end">500.000</td><td class="text-center">8%</td></tr>
                 </tbody>
+                <tfoot class="small">
+                    <tr><td colspan="6" class="text-end">Tiền hàng không chịu thuế (KCT) / Thuế 0%:</td><td class="text-end">0 / 0</td><td class="text-center">KCT / 0%</td></tr>
+                    <tr><td colspan="6" class="text-end">Tiền hàng thuế 5% / Tiền thuế GTGT 5%:</td><td class="text-end">0 / 0</td><td class="text-center">5%</td></tr>
+                    <tr><td colspan="6" class="text-end">Tiền hàng thuế 8% / Tiền thuế GTGT 8%:</td><td class="text-end">500.000 / 40.000</td><td class="text-center">8%</td></tr>
+                    <tr><td colspan="6" class="text-end">Tiền hàng thuế 10% / Tiền thuế GTGT 10%:</td><td class="text-end">2.000.000 / 200.000</td><td class="text-center">10%</td></tr>
+                    <tr class="fw-bold table-light"><td colspan="6" class="text-end">Tổng tiền thanh toán (đã gồm thuế GTGT):</td><td colspan="2" class="text-end text-danger">2.740.000 VNĐ</td></tr>
+                </tfoot>
             </table>
             <div class="small text-muted fst-italic">Xem trước bố cục 8 cột chuẩn <code>Register/MauNVAT.cshtml</code> (Thông tư 78/2021/TT-BTC).</div>
         </div>

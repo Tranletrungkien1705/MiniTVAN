@@ -1,0 +1,153 @@
+@model MiniTVAN.Models.InvoiceTemplateConfig
+@{
+    ViewData["Title"] = "Cấu hình mẫu hóa đơn cơ bản — MauBasic";
+    var templates = ViewBag.Templates as List<MiniTVAN.Models.InvoiceTemplateConfig> ?? new();
+    var nnts = ViewBag.Nnts as List<MiniTVAN.Models.Nnt> ?? new();
+    string? filterTemplate = ViewBag.FilterTemplate as string;
+    string? filterSeries = ViewBag.FilterSeries as string;
+    string? filterName = ViewBag.FilterName as string;
+}
+
+<div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+    <div>
+        <h1 class="h4 fw-bold mb-1">Cấu hình mẫu hóa đơn cơ bản (A4) <small class="text-muted fw-normal fs-6">(port 1:1 MauBasic.cshtml — InvoiceTemplateConfig)</small></h1>
+        <div class="text-muted small">Nguồn: <code>idN.TVAN.Web/Views/Register/MauBasic.cshtml</code> · Bảng <code>Mst_Template</code> (<code>GroupCode = MAUBASIC</code>) · Bố cục A4 chuẩn 793.92 × 1122.24px</div>
+    </div>
+    <a href="/Register/MauBasic" class="btn btn-outline-primary btn-sm"><i class="bi bi-plus-lg me-1"></i>Tạo mẫu Basic mới</a>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-lg-6">
+        <div class="card p-4 h-100">
+            <form asp-controller="Register" asp-action="MauBasic" asp-route-id="@(Model.Id > 0 ? Model.Id : null)" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="GroupCode" value="MAUBASIC" />
+                <div class="row g-2 mb-2">
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Mã mẫu (TemplateCode)</label>
+                        <input type="text" name="TemplateCode" class="form-control form-control-sm @(Model.Id > 0 ? "bg-light" : "")" value="@Model.TemplateCode" readonly="@(Model.Id > 0 ? "readonly" : null)" placeholder="Tự sinh nếu trống" />
+                    </div>
+                    <div class="col-md-8">
+                        <label class="form-label small fw-semibold">Tên mẫu cơ bản <span class="text-danger">*</span></label>
+                        <input type="text" name="TemplateName" class="form-control form-control-sm" value="@Model.TemplateName" required />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">MST đơn vị bán <span class="text-danger">*</span></label>
+                        <select name="TaxCode" class="form-select form-select-sm" required>
+                            @foreach (var n in nnts)
+                            {
+                                <option value="@n.Mst" selected="@(n.Mst == Model.TaxCode ? "selected" : null)">@n.Mst — @n.Name</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small fw-semibold">Mẫu số <span class="text-danger">*</span></label>
+                        <input type="text" name="InvoiceTemplate" class="form-control form-control-sm" value="@Model.InvoiceTemplate" required />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small fw-semibold">Ký hiệu <span class="text-danger">*</span></label>
+                        <input type="text" name="InvoiceSeries" class="form-control form-control-sm" value="@Model.InvoiceSeries" required />
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small fw-semibold">Loại</label>
+                        <select name="TemplateType" class="form-select form-select-sm">
+                            <option value="C" selected="@(Model.TemplateType == "C" ? "selected" : null)">C</option>
+                            <option value="K" selected="@(Model.TemplateType == "K" ? "selected" : null)">K</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Tên đơn vị bán</label>
+                        <input type="text" name="SellerName" class="form-control form-control-sm" value="@Model.SellerName" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Địa chỉ đơn vị bán</label>
+                        <input type="text" name="SellerAddress" class="form-control form-control-sm" value="@Model.SellerAddress" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Điện thoại</label>
+                        <input type="text" name="SellerPhone" class="form-control form-control-sm" value="@Model.SellerPhone" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Tài khoản ngân hàng</label>
+                        <input type="text" name="SellerBankAccount" class="form-control form-control-sm" value="@Model.SellerBankAccount" />
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">Ghi chú chân trang</label>
+                        <input type="text" name="FooterNote" class="form-control form-control-sm" value="@Model.FooterNote" />
+                    </div>
+                    <div class="col-md-6">
+                        <div class="form-check mt-2">
+                            <input type="checkbox" class="form-check-input" id="IsDefault" name="IsDefault" value="true" @(Model.IsDefault ? "checked" : "") />
+                            <input type="hidden" name="IsDefault" value="false" />
+                            <label class="form-check-label small" for="IsDefault">Đặt làm mẫu mặc định</label>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="form-check mt-2">
+                            <input type="checkbox" class="form-check-input" id="IsActive" name="IsActive" value="true" @(Model.IsActive ? "checked" : "") />
+                            <input type="hidden" name="IsActive" value="false" />
+                            <label class="form-check-label small" for="IsActive">Kích hoạt sử dụng</label>
+                        </div>
+                    </div>
+                </div>
+                <div class="d-flex justify-content-end mt-2">
+                    <button type="submit" class="btn btn-primary btn-sm px-4"><i class="bi bi-floppy me-1"></i>Lưu mẫu Basic</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="card p-4 h-100 bg-white border">
+            <div class="text-center border-bottom pb-2 mb-2">
+                <div class="fw-bold fs-6">HÓA ĐƠN GIÁ TRỊ GIA TĂNG (MẪU CƠ BẢN)</div>
+                <div class="small text-muted">Bản thể hiện của hóa đơn điện tử · Mẫu số <strong>@Model.InvoiceTemplate</strong> · Ký hiệu <strong>@Model.InvoiceSeries</strong></div>
+            </div>
+            <div class="small mb-2">
+                <div><strong>Đơn vị bán hàng:</strong> @Model.SellerName</div>
+                <div><strong>Mã số thuế:</strong> @Model.TaxCode</div>
+                <div><strong>Địa chỉ:</strong> @Model.SellerAddress</div>
+                <div><strong>Điện thoại:</strong> @Model.SellerPhone · <strong>STK:</strong> @Model.SellerBankAccount</div>
+            </div>
+            <div class="small text-muted fst-italic">@Model.FooterNote</div>
+        </div>
+    </div>
+</div>
+
+<div class="card p-3">
+    <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+        <h6 class="fw-bold mb-0">Danh sách mẫu cơ bản (<code>GroupCode = MAUBASIC</code>)</h6>
+        <form method="get" class="d-flex gap-2">
+            <input type="text" name="invoiceTemplate" value="@filterTemplate" class="form-control form-control-sm" placeholder="Mẫu số..." />
+            <input type="text" name="invoiceSeries" value="@filterSeries" class="form-control form-control-sm" placeholder="Exact Ký hiệu..." />
+            <input type="text" name="templateName" value="@filterName" class="form-control form-control-sm" placeholder="Tên / Mã mẫu..." />
+            <button class="btn btn-outline-secondary btn-sm">Lọc</button>
+        </form>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr><th>Mã mẫu</th><th>Mẫu số / Ký hiệu</th><th>Tên mẫu</th><th>MST</th><th>Trạng thái</th><th class="text-end">Thao tác</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var t in templates)
+                {
+                    <tr>
+                        <td><code>@t.TemplateCode</code></td>
+                        <td><strong>@t.InvoiceTemplate / @t.InvoiceSeries</strong></td>
+                        <td>@t.TemplateName</td>
+                        <td>@t.TaxCode</td>
+                        <td>@(t.IsActive ? "Hoạt động" : "Ngừng") @(t.IsDefault ? "· Mặc định" : "")</td>
+                        <td class="text-end">
+                            <a href="/Register/MauBasic/@t.Id" class="btn btn-outline-primary btn-sm">Sửa</a>
+                            <form asp-controller="Register" asp-action="DeleteTemplate" asp-route-id="@t.Id" method="post" class="d-inline">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="returnAction" value="MauBasic" />
+                                <button class="btn btn-outline-danger btn-sm">Xóa</button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

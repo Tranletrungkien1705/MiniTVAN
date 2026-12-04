@@ -931,14 +931,14 @@ public class TvanServiceTests
             Assert.False(badTax);
             Assert.Contains("ERR_TAXCODE_NOT_EXISTS", errTax);
 
-            // Tạo đơn có mã giảm giá KM10 -> giảm 10%
+            // Tạo đơn với giảm giá tường minh -> TotalAmount - DiscountAmount = TotalPrice (canonical không tự cộng VAT 10%)
             var (ok, _, ord) = await svc.CreatePackageOrderAsync(new PackageOrderCreateInput
             {
-                TaxCode = "0101243150", PackageId = pkg.Id, Quantity = 1, DiscountCode = "KM10", PaymentMethod = "VNPAY"
+                TaxCode = "0101243150", PackageId = pkg.Id, Quantity = 1, DiscountCode = "PROMO", DiscountAmount = 150_000m, PaymentMethod = "VNPAY"
             }, "kien");
             Assert.True(ok);
             Assert.Equal(150_000m, ord!.DiscountAmount);
-            Assert.Equal(1_485_000m, ord.TotalPrice); // (1.5M - 150k) * 1.1
+            Assert.Equal(1_350_000m, ord.TotalPrice); // 1.5M - 150k = 1.35M
 
             // Thanh toán -> PAID + cộng 1000 HĐ vào NNT
             var (okPay, _, paid) = await svc.PayPackageOrderAsync(ord.Id, "BANK", "kien");
@@ -1081,8 +1081,10 @@ public class TvanServiceTests
             Assert.Equal(99, rows[0].K3EndPeriodRemain);
 
             var xml = svc.BuildInvoiceUsageReportXml(rows, "0101243150", "Cty Báo Cáo", DateTime.Today.AddDays(-1), DateTime.Today);
-            Assert.Contains("<maTKhai>BC26/AC</maTKhai>", xml);
-            Assert.Contains("<daSuDung>1</daSuDung>", xml);
+            Assert.Contains("<maTKhai>102</maTKhai>", xml);
+            Assert.Contains("<ChiTiet id=\"ID_1\">", xml);
+            Assert.Contains("<soDaSDung>1</soDaSDung>", xml);
+            Assert.Contains("<tongCongSDung>1</tongCongSDung>", xml);
         }
     }
 }

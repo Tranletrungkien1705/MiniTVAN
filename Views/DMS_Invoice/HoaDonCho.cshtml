@@ -125,7 +125,7 @@
             <table class="table table-sm table-hover align-middle mb-0">
                 <thead class="table-light">
                     <tr>
-                        <th class="text-center" style="width:36px"><input type="checkbox" onclick="toggleAllDms(this)" /></th>
+                        <th class="text-center" style="width:36px"><input type="checkbox" id="chkAllDms" /></th>
                         <th>STT</th>
                         <th>Mã giao dịch / RefID</th>
                         <th>Mẫu số / Ký hiệu</th>
@@ -172,11 +172,17 @@
                             </td>
                             <td class="text-end fw-semibold">@d.TotalAmount.ToString("N0")đ</td>
                             <td><span class="badge bg-@st.Item2">@st.Item1</span></td>
-                            <td class="small text-danger">@d.DetailErr</td>
+                            <td class="small text-danger">
+                                @if (!string.IsNullOrWhiteSpace(d.DetailErr))
+                                {
+                                    <button type="button" class="btn btn-link btn-sm p-0 text-danger btn-dms-err" data-tx="@d.TransactionId" data-err="@d.DetailErr">Xem lỗi</button>
+                                }
+                            </td>
                             <td class="text-end text-nowrap">
                                 @if (d.Status == 0)
                                 {
                                     <button type="submit" formaction="/DMS_Invoice/Approve/@d.Id" formmethod="post" class="btn btn-outline-info btn-sm">Duyệt</button>
+                                    <button type="button" class="btn btn-outline-warning btn-sm btn-reject-dms" data-id="@d.Id" data-tx="@d.TransactionId">Từ chối</button>
                                 }
                                 @if (d.Status is 0 or 1)
                                 {
@@ -203,12 +209,55 @@
     </form>
 </div>
 
+<div class="modal fade" id="modalRejectDms" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form id="rejectDmsForm" method="post">
+                @Html.AntiForgeryToken()
+                <div class="modal-header"><h6 class="modal-title fw-bold">Từ chối hóa đơn chờ DMS: <span id="rejTx"></span></h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                <div class="modal-body">
+                    <label class="form-label small fw-semibold">Lý do từ chối <span class="text-danger">*</span></label>
+                    <textarea name="reason" class="form-control form-control-sm" rows="3" required></textarea>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Đóng</button>
+                    <button type="submit" class="btn btn-warning btn-sm">Xác nhận từ chối</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalDmsErr" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header"><h6 class="modal-title fw-bold">Chi tiết lỗi DMS: <span id="errTx"></span></h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body"><pre id="errContent" class="small text-danger mb-0" style="white-space:pre-wrap"></pre></div>
+        </div>
+    </div>
+</div>
+
 @section Scripts {
 <script>
-function toggleAllDms(master) {
-    document.querySelectorAll('.dms-chk').forEach(function(cb) {
-        cb.checked = master.checked;
+var chkAll = document.getElementById('chkAllDms');
+if (chkAll) {
+    chkAll.addEventListener('change', function () {
+        document.querySelectorAll('.dms-chk').forEach(function (cb) { cb.checked = chkAll.checked; });
     });
 }
+document.querySelectorAll('.btn-reject-dms').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+        document.getElementById('rejTx').textContent = btn.getAttribute('data-tx') || '';
+        document.getElementById('rejectDmsForm').action = '/DMS_Invoice/Reject/' + btn.getAttribute('data-id');
+        new bootstrap.Modal(document.getElementById('modalRejectDms')).show();
+    });
+});
+document.querySelectorAll('.btn-dms-err').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+        document.getElementById('errTx').textContent = btn.getAttribute('data-tx') || '';
+        document.getElementById('errContent').textContent = btn.getAttribute('data-err') || '';
+        new bootstrap.Modal(document.getElementById('modalDmsErr')).show();
+    });
+});
 </script>
 }

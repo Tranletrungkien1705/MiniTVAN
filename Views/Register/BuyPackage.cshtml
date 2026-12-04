@@ -28,9 +28,9 @@
                 <h6 class="fw-bold mb-1">@p.PackageName</h6>
                 <div class="small text-muted mb-2">@p.Description</div>
                 <div class="mt-auto">
-                    <div class="fs-5 fw-bold text-primary mb-1">@p.UnitPrice.ToString("N0")đ <small class="fs-6 fw-normal text-muted">(+VAT @p.VatRate%)</small></div>
+                    <div class="fs-5 fw-bold text-primary mb-1">@p.UnitPrice.ToString("N0")đ</div>
                     <div class="small mb-2">Số lượng HĐ: <strong>@(p.InvoiceQuantity > 0 ? p.InvoiceQuantity.ToString("N0") : "Không giới hạn HSM")</strong></div>
-                    <button type="button" class="btn btn-outline-primary btn-sm w-100" onclick="selectPkg(@p.Id, '@p.PackageCode', @p.UnitPrice, @p.VatRate)">
+                    <button type="button" class="btn btn-outline-primary btn-sm w-100 btn-select-pkg" data-pkg-id="@p.Id" data-pkg-code="@p.PackageCode" data-price="@p.UnitPrice">
                         <i class="bi bi-check2-circle me-1"></i>Chọn gói này
                     </button>
                 </div>
@@ -55,11 +55,11 @@
                 </select>
             </div>
             <div class="col-md-3">
-                <label class="form-label small fw-semibold">Gói cước dịch vụ <span class="text-danger">*</span></label>
+                <label class="form-label small fw-semibold">Gói cước chính <span class="text-danger">*</span></label>
                 <select name="PackageId" id="PackageId" class="form-select form-select-sm" required onchange="onPackageDropdownChange()">
                     @foreach (var p in packages)
                     {
-                        <option value="@p.Id" data-price="@p.UnitPrice" data-vat="@p.VatRate">@p.PackageCode — @p.PackageName (@p.UnitPrice.ToString("N0")đ)</option>
+                        <option value="@p.Id" data-code="@p.PackageCode" data-price="@p.UnitPrice">@p.PackageCode — @p.PackageName (@p.UnitPrice.ToString("N0")đ)</option>
                     }
                 </select>
             </div>
@@ -69,15 +69,28 @@
             </div>
             <div class="col-md-2">
                 <label class="form-label small fw-semibold">Mã giảm giá</label>
-                <input type="text" name="DiscountCode" id="DiscountCode" class="form-control form-control-sm" placeholder="KM10 / KM20 / TVAN50" oninput="recalcPackageOrder()" />
+                <input type="text" name="DiscountCode" id="DiscountCode" class="form-control form-control-sm" placeholder="Mã giảm giá (nếu có)" />
             </div>
             <div class="col-md-1">
-                <label class="form-label small fw-semibold">Thuế VAT</label>
-                <input type="text" id="VatDisplay" class="form-control form-control-sm text-end bg-light" readonly />
+                <label class="form-label small fw-semibold">Giảm giá</label>
+                <input type="number" name="DiscountAmount" id="DiscountAmount" class="form-control form-control-sm text-end" value="0" min="0" oninput="recalcPackageOrder()" />
             </div>
             <div class="col-md-2">
                 <label class="form-label small fw-semibold">Tổng thanh toán</label>
                 <input type="text" id="TotalDisplay" class="form-control form-control-sm text-end fw-bold text-primary bg-light" readonly />
+            </div>
+        </div>
+        <div class="mb-3">
+            <label class="form-label small fw-semibold">Chọn nhiều gói dịch vụ (<code>Inos_LicOrderDetail</code>)</label>
+            <input type="hidden" name="PackageIds" id="PackageIdsHidden" value="" />
+            <div class="d-flex flex-wrap gap-3">
+                @foreach (var p in packages)
+                {
+                    <div class="form-check">
+                        <input type="checkbox" class="form-check-input pkg-multi-chk" id="mpkg_@p.Id" value="@p.PackageCode" data-price="@p.UnitPrice" />
+                        <label class="form-check-label small" for="mpkg_@p.Id">@p.PackageName (@p.UnitPrice.ToString("N0")đ)</label>
+                    </div>
+                }
             </div>
         </div>
 
@@ -110,8 +123,8 @@
 
         <div class="d-flex justify-content-between align-items-center">
             <div class="form-check">
-                <input type="hidden" name="PayImmediately" value="false" />
                 <input type="checkbox" class="form-check-input" id="PayImmediately" name="PayImmediately" value="true" />
+                <input type="hidden" name="PayImmediately" value="false" />
                 <label class="form-check-label small" for="PayImmediately">Thanh toán &amp; kích hoạt gói ngay lập tức</label>
             </div>
             <button type="submit" class="btn btn-primary px-4"><i class="bi bi-cart-check me-1"></i> Đặt mua gói cước</button>
@@ -185,10 +198,18 @@
 
 @section Scripts {
 <script>
-function selectPkg(id) {
-    document.getElementById('PackageId').value = String(id);
-    onPackageDropdownChange();
-}
+document.querySelectorAll('.btn-select-pkg').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+        var id = btn.getAttribute('data-pkg-id');
+        if (id) {
+            document.getElementById('PackageId').value = String(id);
+            onPackageDropdownChange();
+        }
+    });
+});
+document.querySelectorAll('.pkg-multi-chk').forEach(function (chk) {
+    chk.addEventListener('change', recalcPackageOrder);
+});
 function onPackageDropdownChange() {
     recalcPackageOrder();
 }
@@ -202,22 +223,25 @@ function syncBuyerFromNnt() {
     document.getElementById('InvoiceBuyerEmail').value = opt.getAttribute('data-email') || '';
 }
 function recalcPackageOrder() {
-    var sel = document.getElementById('PackageId');
-    var opt = sel.options[sel.selectedIndex];
-    if (!opt) return;
-    var price = parseFloat(opt.getAttribute('data-price') || '0');
-    var vatRate = parseFloat(opt.getAttribute('data-vat') || '10');
     var qty = Math.max(1, parseInt(document.getElementById('Quantity').value || '1', 10));
-    var sub = price * qty;
-    var code = (document.getElementById('DiscountCode').value || '').trim().toUpperCase();
-    var disc = 0;
-    if (code === 'KM10') disc = Math.round(sub * 0.1);
-    else if (code === 'KM20') disc = Math.round(sub * 0.2);
-    else if (code === 'TVAN50') disc = Math.min(sub, 500000);
-    var taxable = Math.max(0, sub - disc);
-    var vat = Math.round(taxable * vatRate / 100);
-    var tot = taxable + vat;
-    document.getElementById('VatDisplay').value = vat.toLocaleString('vi-VN') + 'đ';
+    var checked = Array.from(document.querySelectorAll('.pkg-multi-chk:checked'));
+    var sub = 0;
+    var codes = [];
+    if (checked.length > 0) {
+        checked.forEach(function (c) {
+            codes.push(c.value);
+            sub += parseFloat(c.getAttribute('data-price') || '0') * qty;
+        });
+    } else {
+        var sel = document.getElementById('PackageId');
+        var opt = sel.options[sel.selectedIndex];
+        if (opt) {
+            sub = parseFloat(opt.getAttribute('data-price') || '0') * qty;
+        }
+    }
+    document.getElementById('PackageIdsHidden').value = codes.join(';');
+    var disc = Math.max(0, parseFloat(document.getElementById('DiscountAmount').value || '0'));
+    var tot = Math.max(0, sub - disc);
     document.getElementById('TotalDisplay').value = tot.toLocaleString('vi-VN') + 'đ';
 }
 syncBuyerFromNnt();

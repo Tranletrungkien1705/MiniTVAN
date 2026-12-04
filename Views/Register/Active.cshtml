@@ -1,0 +1,90 @@
+@{
+    ViewData["Title"] = "Kích hoạt doanh nghiệp theo MST — Active";
+    string? mst = ViewBag.Mst as string;
+    string? success = ViewBag.Success as string;
+    string? message = ViewBag.Message as string;
+    var nnts = ViewBag.Nnts as List<MiniTVAN.Models.Nnt> ?? new();
+    var logs = ViewBag.Logs as List<MiniTVAN.Models.UserActivationLog> ?? new();
+}
+
+<div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+    <div>
+        <h1 class="h4 fw-bold mb-1">Kích hoạt tài khoản doanh nghiệp (MST) <small class="text-muted fw-normal fs-6">(port 1:1 Active.cshtml — UserActivationLog)</small></h1>
+        <div class="text-muted small">Nguồn: <code>idN.TVAN.Web/Views/Register/Active.cshtml</code> · Bảng <code>Nnts</code> (<code>Mst_NNT</code>) &amp; <code>UserActivationLogs</code> · Kích hoạt trạng thái &amp; gửi email xác nhận đơn hàng</div>
+    </div>
+    <a href="/Register/ActiveAccount" class="btn btn-outline-primary btn-sm">Kích hoạt theo UUID</a>
+</div>
+
+@if (success == "1")
+{
+    <div class="alert alert-success">
+        <strong>Bạn đã kích hoạt tài khoản thành công:</strong> @message
+    </div>
+}
+else if (success == "0")
+{
+    <div class="alert alert-danger">@message</div>
+}
+
+<div class="row g-3 mb-4">
+    <div class="col-lg-5">
+        <div class="card p-4 h-100">
+            <form asp-controller="Register" asp-action="ActivePost" method="post">
+                @Html.AntiForgeryToken()
+                <h6 class="text-uppercase text-primary fw-bold small border-bottom pb-2 mb-3">Kích hoạt Mã số thuế</h6>
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold" for="mstInput">Mã số thuế (MST) <span class="text-danger">*</span></label>
+                    <input type="text" id="mstInput" name="mst" value="@mst" class="form-control form-control-sm" placeholder="VD: 0312345678" required />
+                </div>
+                <div class="mb-3">
+                    <div class="small text-muted mb-1">Chọn nhanh doanh nghiệp chưa kích hoạt:</div>
+                    <div class="d-flex flex-wrap gap-1">
+                        @foreach (var n in nnts)
+                        {
+                            <button type="button" class="btn btn-outline-secondary btn-sm py-0 btn-pick-mst" data-mst="@n.Mst">@n.Mst</button>
+                        }
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-success btn-sm px-4"><i class="bi bi-check-circle me-1"></i>Kích hoạt MST</button>
+            </form>
+        </div>
+    </div>
+    <div class="col-lg-7">
+        <div class="card p-4 h-100">
+            <h6 class="fw-bold mb-2">Nhật ký kích hoạt tài khoản (<code>UserActivationLogs</code>)</h6>
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr><th>Loại</th><th>MST / UUID</th><th>Email</th><th>Kết quả</th><th>Thời gian</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var l in logs)
+                        {
+                            <tr>
+                                <td class="small"><code>@l.ActivationType</code></td>
+                                <td class="small">@(l.Mst ?? l.Uuid)</td>
+                                <td class="small">@l.Email</td>
+                                <td><span class="badge @(l.Success ? "bg-success" : "bg-danger")">@(l.Success ? "Thành công" : "Thất bại")</span><div class="small text-danger">@l.DetailErr</div></td>
+                                <td class="small">@l.CreatedAt.ToString("dd/MM/yyyy HH:mm")</td>
+                            </tr>
+                        }
+                        @if (logs.Count == 0)
+                        {
+                            <tr><td colspan="5" class="text-center text-muted py-3">Chưa có nhật ký kích hoạt nào.</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+document.querySelectorAll('.btn-pick-mst').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+        document.getElementById('mstInput').value = btn.getAttribute('data-mst') || '';
+    });
+});
+</script>
+}
