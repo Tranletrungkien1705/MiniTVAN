@@ -1,0 +1,264 @@
+@model MiniTVAN.Models.Nnt
+@{
+    ViewData["Title"] = "Cập nhật thông tin doanh nghiệp — Mst_NNT/Update";
+    var nnts = ViewBag.Nnts as List<MiniTVAN.Models.Nnt> ?? new();
+    var cksList = ViewBag.CksList as List<MiniTVAN.Models.NntCks> ?? new();
+}
+
+<div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+    <div>
+        <h1 class="h4 fw-bold mb-1">Cập nhật thông tin NNT / Doanh nghiệp <small class="text-muted fw-normal fs-6">(port 1:1 Update.cshtml — Mst_NNT)</small></h1>
+        <div class="text-muted small">Nguồn: <code>idN.TVAN.Web/Views/Mst_NNT/Update.cshtml</code> · Bảng <code>Mst_NNT</code> + <code>Mst_OrgCKS</code> · LIVE <code>WAS_Mst_NNT_Update_New20250527</code> (Khóa MST, kiểm DateOfBirth &amp; Gender)</div>
+    </div>
+    <div class="d-flex gap-2 align-items-center">
+        <select id="switchNnt" class="form-select form-select-sm" style="min-width:250px" onchange="if(this.value) location.href='/Nnt/Update/'+this.value;">
+            <option value="">-- Chọn doanh nghiệp (NNT) --</option>
+            @foreach (var item in nnts)
+            {
+                <option value="@item.Id" selected="@(item.Id == Model.Id ? "selected" : null)">@item.Mst — @item.Name</option>
+            }
+        </select>
+        @if (Model.Id > 0)
+        {
+            <form asp-controller="Nnt" asp-action="Lock" asp-route-id="@Model.Id" method="post" class="d-inline">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="locked" value="@(Model.FlagActive == "1" ? "true" : "false")" />
+                <button type="submit" class="btn btn-sm @(Model.FlagActive == "1" ? "btn-outline-danger" : "btn-outline-success")">
+                    <i class="bi bi-@(Model.FlagActive == "1" ? "lock" : "unlock") me-1"></i>@(Model.FlagActive == "1" ? "Khóa tài khoản" : "Mở khóa")
+                </button>
+            </form>
+        }
+        <a href="/Nnt" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left"></i> Danh sách NNT</a>
+    </div>
+</div>
+
+@if (Model.Id == 0)
+{
+    <div class="alert alert-warning">Chưa có NNT nào được chọn.</div>
+}
+else
+{
+    <div class="card p-4 mb-4">
+        <ul class="nav nav-tabs mb-3" role="tablist">
+            <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tabGeneral" type="button">Thông tin chung</button></li>
+            <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabBank" type="button">Ngân hàng &amp; ĐKKD</button></li>
+            <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabCks" type="button">Chữ ký số CKS (@cksList.Count)</button></li>
+        </ul>
+
+        <div class="tab-content">
+            <div class="tab-pane fade show active" id="tabGeneral">
+                <form asp-controller="Nnt" asp-action="Update" asp-route-id="@Model.Id" method="post" id="updateNntForm" onsubmit="return checkUpdateNntForm();">
+                    @Html.AntiForgeryToken()
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Mã số thuế (ReadOnly) <span class="text-danger">*</span></label>
+                            <input type="text" name="Mst" class="form-control form-control-sm bg-light" value="@Model.Mst" readonly />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Trực thuộc đơn vị (MSTParent)</label>
+                            <input type="text" class="form-control form-control-sm bg-light" value="@Model.MstParent" readonly />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Ngày tạo / Trạng thái</label>
+                            <div class="input-group input-group-sm">
+                                <input type="text" class="form-control bg-light" value="@Model.CreatedAt.ToString("yyyy-MM-dd HH:mm")" readonly />
+                                <span class="input-group-text fw-bold @(Model.FlagActive == "1" ? "text-success" : "text-danger")">@(Model.FlagActive == "1" ? "Active" : "Locked")</span>
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Tên doanh nghiệp (CompanyName) <span class="text-danger">*</span></label>
+                            <input type="text" id="Name" name="Name" class="form-control form-control-sm" value="@Model.Name" required />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Tên giao dịch (TradeName)</label>
+                            <input type="text" name="TradeName" class="form-control form-control-sm" value="@Model.TradeName" />
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Địa chỉ trụ sở (Address) <span class="text-danger">*</span></label>
+                            <input type="text" id="Address" name="Address" class="form-control form-control-sm" value="@Model.Address" required />
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small fw-semibold">Mã Tỉnh/TP</label>
+                            <input type="text" name="ProvinceCode" class="form-control form-control-sm" value="@Model.ProvinceCode" />
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small fw-semibold">Mã Quận/Huyện</label>
+                            <input type="text" name="DistrictCode" class="form-control form-control-sm" value="@Model.DistrictCode" />
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small fw-semibold">Mã Phường/Xã</label>
+                            <input type="text" name="WardCode" class="form-control form-control-sm" value="@Model.WardCode" />
+                        </div>
+
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Giám đốc / NĐD (DirectorName) <span class="text-danger">*</span></label>
+                            <input type="text" id="PresentBy" name="PresentBy" class="form-control form-control-sm" value="@Model.PresentBy" required />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Chức vụ</label>
+                            <input type="text" name="NntPosition" class="form-control form-control-sm" value="@Model.NntPosition" />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Kế toán trưởng (ChiefAccountant)</label>
+                            <input type="text" name="ChiefAccountant" class="form-control form-control-sm" value="@Model.ChiefAccountant" />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">CQT quản lý (GovTaxID)</label>
+                            <input type="text" name="GovTaxId" class="form-control form-control-sm" value="@Model.GovTaxId" />
+                        </div>
+
+                        <div class="col-md-2">
+                            <label class="form-label small fw-semibold">Giới tính NĐD <span class="text-danger">*</span></label>
+                            <select id="Gender" name="Gender" class="form-select form-select-sm" required>
+                                <option value="">-- Chọn --</option>
+                                <option value="1" selected="@(Model.Gender == "1" ? "selected" : null)">1 — Nam</option>
+                                <option value="0" selected="@(Model.Gender == "0" ? "selected" : null)">0 — Nữ</option>
+                            </select>
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small fw-semibold">Ngày sinh NĐD</label>
+                            <input type="date" id="DateOfBirth" name="DateOfBirth" class="form-control form-control-sm" value="@(Model.DateOfBirth?.ToString("yyyy-MM-dd"))" />
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small fw-semibold">Loại giấy tờ</label>
+                            <select name="PresentIdType" class="form-select form-select-sm">
+                                <option value=""></option>
+                                <option value="CCCD" selected="@(Model.PresentIdType == "CCCD" ? "selected" : null)">CCCD</option>
+                                <option value="CMND" selected="@(Model.PresentIdType == "CMND" ? "selected" : null)">CMND</option>
+                                <option value="HOCHIEU" selected="@(Model.PresentIdType == "HOCHIEU" ? "selected" : null)">HOCHIEU</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Số giấy tờ</label>
+                            <input type="text" name="PresentIdNo" class="form-control form-control-sm" value="@Model.PresentIdNo" />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Website</label>
+                            <input type="text" name="Website" class="form-control form-control-sm" value="@Model.Website" />
+                        </div>
+
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Người liên hệ</label>
+                            <input type="text" name="ContactName" class="form-control form-control-sm" value="@Model.ContactName" />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Điện thoại LH</label>
+                            <input type="text" name="ContactPhone" class="form-control form-control-sm" value="@Model.ContactPhone" />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Email liên hệ <span class="text-danger">*</span></label>
+                            <input type="email" id="Email" name="Email" class="form-control form-control-sm" value="@Model.Email" required />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">ĐT Di động / Cố định / Fax</label>
+                            <div class="input-group input-group-sm">
+                                <input type="text" name="NntMobile" class="form-control" value="@Model.NntMobile" placeholder="Di động" />
+                                <input type="text" name="NntPhone" class="form-control" value="@Model.NntPhone" placeholder="Cố định" />
+                            </div>
+                        </div>
+
+                        <div class="col-md-3"><label class="form-label small fw-semibold">Số tài khoản NH</label><input type="text" name="AccNo" class="form-control form-control-sm" value="@Model.AccNo" /></div>
+                        <div class="col-md-3"><label class="form-label small fw-semibold">Chủ tài khoản</label><input type="text" name="AccHolder" class="form-control form-control-sm" value="@Model.AccHolder" /></div>
+                        <div class="col-md-6"><label class="form-label small fw-semibold">Tại ngân hàng (BankName)</label><input type="text" name="BankName" class="form-control form-control-sm" value="@Model.BankName" /></div>
+
+                        <div class="col-md-3"><label class="form-label small fw-semibold">Số GPKD (CertificateNo)</label><input type="text" name="CertificateNo" class="form-control form-control-sm" value="@(Model.CertificateNo ?? Model.BusinessRegNo)" /></div>
+                        <div class="col-md-3"><label class="form-label small fw-semibold">Ngày cấp GPKD (IssueDate)</label><input type="date" name="IssueDate" class="form-control form-control-sm" value="@(Model.IssueDate?.ToString("yyyy-MM-dd"))" /></div>
+                        <div class="col-md-3"><label class="form-label small fw-semibold">Nơi cấp GPKD (IssueBy)</label><input type="text" name="IssueBy" class="form-control form-control-sm" value="@Model.IssueBy" /></div>
+                        <div class="col-md-3"><label class="form-label small fw-semibold">Mã đại lý (DLCode)</label><input type="text" name="DlCode" class="form-control form-control-sm" value="@Model.DlCode" /></div>
+
+                        <div class="col-md-3"><label class="form-label small fw-semibold">MST TCTN Đầu ra</label><input type="text" name="MstTctnOut" class="form-control form-control-sm" value="@Model.MstTctnOut" /></div>
+                        <div class="col-md-3"><label class="form-label small fw-semibold">MST TCTN Đầu vào</label><input type="text" name="MstTctnIn" class="form-control form-control-sm" value="@Model.MstTctnIn" /></div>
+                        <div class="col-md-6"><label class="form-label small fw-semibold">Ghi chú</label><input type="text" name="Remark" class="form-control form-control-sm" value="@Model.Remark" /></div>
+                    </div>
+
+                    <div class="d-flex justify-content-end gap-2 mt-3">
+                        <a href="/Nnt" class="btn btn-outline-secondary btn-sm">Hủy</a>
+                        <button type="submit" class="btn btn-primary px-4"><i class="bi bi-floppy me-1"></i> Cập nhật (Update)</button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="tab-pane fade" id="tabBank">
+                <div class="row g-3 small">
+                    <div class="col-md-4"><div class="p-3 bg-light rounded border"><strong>Số TK:</strong> @Model.AccNo<br /><strong>Chủ TK:</strong> @Model.AccHolder<br /><strong>Ngân hàng:</strong> @Model.BankName</div></div>
+                    <div class="col-md-4"><div class="p-3 bg-light rounded border"><strong>Số ĐKKD:</strong> @(Model.CertificateNo ?? Model.BusinessRegNo)<br /><strong>Ngày cấp:</strong> @(Model.IssueDate?.ToString("yyyy-MM-dd"))<br /><strong>Nơi cấp:</strong> @Model.IssueBy</div></div>
+                    <div class="col-md-4"><div class="p-3 bg-light rounded border"><strong>Loại hình:</strong> @Model.BizType<br /><strong>Lĩnh vực:</strong> @Model.BizFieldCode<br /><strong>Quy mô:</strong> @Model.BizSizeCode</div></div>
+                </div>
+            </div>
+
+            <div class="tab-pane fade" id="tabCks">
+                <form asp-controller="Nnt" asp-action="SaveCks" asp-route-nntId="@Model.Id" method="post" class="row g-2 mb-3 p-3 bg-light rounded border">
+                    @Html.AntiForgeryToken()
+                    <div class="col-12 small fw-bold text-primary">Thêm chữ ký số mới (Mst_OrgCKS)</div>
+                    <div class="col-md-3"><input type="text" name="CaNumber" class="form-control form-control-sm" placeholder="Số seri CTS *" required /></div>
+                    <div class="col-md-2"><input type="text" name="CaOrg" class="form-control form-control-sm" placeholder="Tổ chức cấp (VNPT-CA)" /></div>
+                    <div class="col-md-3"><input type="text" name="Subject" class="form-control form-control-sm" placeholder="Subject CTS" /></div>
+                    <div class="col-md-2"><input type="text" name="CaEffDTimeUtcStart" class="form-control form-control-sm" placeholder="Từ yyyy-MM-dd" /></div>
+                    <div class="col-md-2 d-flex gap-1">
+                        <input type="text" name="CaEffDTimeUtcEnd" class="form-control form-control-sm" placeholder="Đến yyyy-MM-dd" />
+                        <button type="submit" class="btn btn-primary btn-sm">Thêm</button>
+                    </div>
+                </form>
+                <table class="table table-sm table-bordered align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Số seri (CANumber)</th>
+                            <th>Tổ chức cấp</th>
+                            <th>Subject</th>
+                            <th>Hiệu lực từ</th>
+                            <th>Hiệu lực đến</th>
+                            <th>Trạng thái</th>
+                            <th style="width:70px"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var c in cksList)
+                    {
+                        <tr>
+                            <td class="small"><code>@c.CaNumber</code></td>
+                            <td class="small">@c.CaOrg</td>
+                            <td class="small">@c.Subject</td>
+                            <td class="small">@c.CaEffDTimeUtcStart</td>
+                            <td class="small">@c.CaEffDTimeUtcEnd</td>
+                            <td><span class="badge @(c.FlagActive == "1" ? "bg-success" : "bg-secondary")">@(c.FlagActive == "1" ? "Active" : "Inactive")</span></td>
+                            <td class="text-center">
+                                <form asp-controller="Nnt" asp-action="DeleteCks" asp-route-nntId="@Model.Id" asp-route-cksId="@c.Id" method="post" class="d-inline">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn btn-outline-danger btn-sm py-0 px-1" title="Xóa CKS">&times;</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                    @if (cksList.Count == 0)
+                    {
+                        <tr><td colspan="7" class="text-center text-muted py-3">Chưa có chứng thư số nào.</td></tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+}
+
+@section Scripts {
+<script>
+    function checkUpdateNntForm() {
+        var dobEl = document.getElementById('DateOfBirth');
+        if (dobEl && dobEl.value) {
+            var dob = new Date(dobEl.value + 'T00:00:00');
+            if (dob > new Date()) {
+                alert('Mst_NNT_Update_InvalidDateOfBirth: Ngày sinh không được lớn hơn ngày hiện tại!');
+                return false;
+            }
+        }
+        var g = document.getElementById('Gender');
+        if (g && g.value !== '0' && g.value !== '1') {
+            alert('Mst_NNT_Update_GenderIsEmpty: Vui lòng chọn giới tính (0 hoặc 1)!');
+            return false;
+        }
+        return true;
+    }
+</script>
+}

@@ -1,0 +1,239 @@
+@model MiniTVAN.Models.MasterRegistration
+@using System.Text.Json
+@{
+    ViewData["Title"] = "Đăng ký gói Master — CreateMaster";
+    var masters = ViewBag.Masters as List<MiniTVAN.Models.MasterRegistration> ?? new();
+    var initSubsJson = JsonSerializer.Serialize(
+        (Model.SubAccounts ?? new List<MasterSubAccount>()).Select(s => new
+        {
+            subTaxCode = s.SubTaxCode,
+            subCompanyName = s.SubCompanyName,
+            assignedQuota = s.AssignedQuota,
+            usedQuota = s.UsedQuota,
+            remark = s.Remark
+        })
+    );
+}
+
+<div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+    <div>
+        <h1 class="h4 fw-bold mb-1">Đăng ký gói Master / Khách hàng lớn <small class="text-muted fw-normal fs-6">(port 1:1 CreateMaster.cshtml — MasterRegistration)</small></h1>
+        <div class="text-muted small">Nguồn: <code>idN.TVAN.Web/Views/Register/CreateMaster.cshtml</code> · Bảng <code>MasterRegistration</code> + <code>MasterSubAccount</code> · Guard hạn mức công ty con (<code>ERR_QUOTA_EXCEEDED</code>) &amp; thời hạn hợp đồng (<code>ERR_CONTRACT_EXPIRED</code>)</div>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="/Register/ExportMastersCsv" class="btn btn-outline-success btn-sm"><i class="bi bi-file-earmark-excel me-1"></i>Xuất Excel/CSV</a>
+        <a href="/Register/Create" class="btn btn-outline-primary btn-sm">Đăng ký NNT chuẩn</a>
+    </div>
+</div>
+
+<div class="card p-4 mb-4">
+    <form asp-controller="Register" asp-action="CreateMaster" method="post" id="masterForm" onsubmit="return checkMasterForm();">
+        @Html.AntiForgeryToken()
+
+        <h6 class="text-uppercase text-primary fw-bold small border-bottom pb-2 mb-3">Thông tin Hợp đồng Master (Master Profile)</h6>
+        <div class="row g-2 mb-3">
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Mã hồ sơ Master</label>
+                <input type="text" name="MasterCode" class="form-control form-control-sm" value="@Model.MasterCode" placeholder="Tự sinh nếu trống" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">MST Master <span class="text-danger">*</span></label>
+                <input type="text" id="MasterTaxCode" name="MasterTaxCode" class="form-control form-control-sm" value="@Model.MasterTaxCode" placeholder="10 hoặc 13 chữ số (Mod 11)" required />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">Tên đơn vị Master <span class="text-danger">*</span></label>
+                <input type="text" id="MasterName" name="MasterName" class="form-control form-control-sm" value="@Model.MasterName" required />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Số hợp đồng (ContractNo) <span class="text-danger">*</span></label>
+                <input type="text" id="ContractNo" name="ContractNo" class="form-control form-control-sm" value="@Model.ContractNo" placeholder="VD: HD-MASTER-2026/02" required />
+            </div>
+
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Ngày ký HĐ <span class="text-danger">*</span></label>
+                <input type="date" id="ContractDate" name="ContractDate" class="form-control form-control-sm" value="@Model.ContractDate.ToString("yyyy-MM-dd")" required />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Ngày hết hạn <span class="text-danger">*</span></label>
+                <input type="date" id="ExpiryDate" name="ExpiryDate" class="form-control form-control-sm" value="@Model.ExpiryDate.ToString("yyyy-MM-dd")" required />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Tổng HĐ phân bổ <span class="text-danger">*</span></label>
+                <input type="number" id="TotalAllocatedInvoices" name="TotalAllocatedInvoices" class="form-control form-control-sm text-end" value="@Model.TotalAllocatedInvoices" min="1" oninput="recalcMaster()" required />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Đơn giá / HĐ (VNĐ)</label>
+                <input type="number" step="0.01" id="PricePerInvoice" name="PricePerInvoice" class="form-control form-control-sm text-end" value="@Model.PricePerInvoice" min="0" oninput="recalcMaster()" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Tổng tiền hợp đồng</label>
+                <input type="number" id="TotalAmountDisplay" class="form-control form-control-sm text-end fw-bold text-primary bg-light" value="@Model.TotalAmount" readonly />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Mã đại lý (DLCode)</label>
+                <input type="text" name="DlCode" class="form-control form-control-sm" value="@(Model.DlCode ?? "idocNet")" />
+            </div>
+
+            <div class="col-md-4"><label class="form-label small fw-semibold">Địa chỉ trụ sở</label><input type="text" name="Address" class="form-control form-control-sm" value="@Model.Address" /></div>
+            <div class="col-md-2"><label class="form-label small fw-semibold">Người liên hệ</label><input type="text" name="ContactName" class="form-control form-control-sm" value="@Model.ContactName" /></div>
+            <div class="col-md-2"><label class="form-label small fw-semibold">Điện thoại</label><input type="text" name="ContactPhone" class="form-control form-control-sm" value="@Model.ContactPhone" /></div>
+            <div class="col-md-2"><label class="form-label small fw-semibold">Email</label><input type="email" name="ContactEmail" class="form-control form-control-sm" value="@Model.ContactEmail" /></div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Thanh toán</label>
+                <select name="PaymentMethod" class="form-select form-select-sm">
+                    <option value="BANK" selected="@(Model.PaymentMethod == "BANK" ? "selected" : null)">Chuyển khoản</option>
+                    <option value="VNPAY" selected="@(Model.PaymentMethod == "VNPAY" ? "selected" : null)">VNPAY</option>
+                    <option value="LATER" selected="@(Model.PaymentMethod == "LATER" ? "selected" : null)">Thanh toán sau</option>
+                </select>
+            </div>
+            <div class="col-md-12"><label class="form-label small fw-semibold">Ghi chú hợp đồng</label><input type="text" name="Remark" class="form-control form-control-sm" value="@Model.Remark" /></div>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <div>
+                <h6 class="text-uppercase text-primary fw-bold small mb-0">Danh sách công ty con trực thuộc (MasterSubAccount)</h6>
+                <div class="small text-muted">Đã phân bổ: <strong id="allocatedSum">0</strong> / <strong id="masterCap">@Model.TotalAllocatedInvoices</strong> · Còn lại: <strong id="remainingQuota" class="text-success">@Model.TotalAllocatedInvoices</strong></div>
+            </div>
+            <button type="button" class="btn btn-outline-primary btn-sm" onclick="addSubRow()"><i class="bi bi-plus-lg"></i> Thêm công ty con</button>
+        </div>
+
+        <div class="table-responsive mb-3">
+            <table class="table table-sm table-bordered align-middle mb-0" id="tblSubs">
+                <thead class="table-light">
+                    <tr>
+                        <th style="width:180px">MST công ty con <span class="text-danger">*</span></th>
+                        <th>Tên công ty con <span class="text-danger">*</span></th>
+                        <th style="width:160px" class="text-end">Hạn mức phân bổ <span class="text-danger">*</span></th>
+                        <th style="width:220px">Ghi chú</th>
+                        <th style="width:45px"></th>
+                    </tr>
+                </thead>
+                <tbody id="tbodySubs"></tbody>
+            </table>
+        </div>
+
+        <div class="d-flex justify-content-end gap-2">
+            <button type="submit" class="btn btn-primary px-4"><i class="bi bi-floppy me-1"></i> Lưu gói Master</button>
+        </div>
+    </form>
+</div>
+
+<div class="card p-3">
+    <h6 class="fw-bold mb-2">Danh sách hồ sơ Master đã đăng ký</h6>
+    <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Mã Master</th>
+                    <th>MST Master</th>
+                    <th>Tên đơn vị Master</th>
+                    <th>Số HĐ</th>
+                    <th>Hiệu lực</th>
+                    <th class="text-end">Tổng quota</th>
+                    <th class="text-end">Đã chia</th>
+                    <th class="text-end">Giá trị HĐ</th>
+                    <th>Số Cty con</th>
+                    <th>Trạng thái</th>
+                </tr>
+            </thead>
+            <tbody>
+            @foreach (var m in masters)
+            {
+                var allocated = m.SubAccounts.Sum(s => s.AssignedQuota);
+                <tr style="cursor:pointer" onclick="location.href='/Register/CreateMaster/@m.Id'">
+                    <td class="small"><code>@m.MasterCode</code></td>
+                    <td class="small fw-semibold">@m.MasterTaxCode</td>
+                    <td class="small">@m.MasterName</td>
+                    <td class="small">@m.ContractNo</td>
+                    <td class="small">@m.ContractDate.ToString("yyyy-MM-dd") → @m.ExpiryDate.ToString("yyyy-MM-dd")</td>
+                    <td class="small text-end">@m.TotalAllocatedInvoices.ToString("N0")</td>
+                    <td class="small text-end">@allocated.ToString("N0")</td>
+                    <td class="small text-end fw-semibold">@m.TotalAmount.ToString("N0")đ</td>
+                    <td class="small text-center">@m.SubAccounts.Count</td>
+                    <td><span class="badge bg-success">@m.Status</span></td>
+                </tr>
+            }
+            @if (masters.Count == 0)
+            {
+                <tr><td colspan="10" class="text-center text-muted py-3">Chưa có hồ sơ Master nào.</td></tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    var initSubs = @Html.Raw(initSubsJson);
+
+    function escSub(s) {
+        return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+    }
+
+    function addSubRow(data) {
+        var r = data || {};
+        var tbody = document.getElementById('tbodySubs');
+        var idx = tbody.rows.length;
+        var tr = document.createElement('tr');
+        tr.innerHTML =
+            '<td><input type="text" name="subAccounts[' + idx + '].SubTaxCode" class="form-control form-control-sm sub-tax" value="' + escSub(r.subTaxCode || '') + '" placeholder="MST Mod 11" /></td>' +
+            '<td><input type="text" name="subAccounts[' + idx + '].SubCompanyName" class="form-control form-control-sm sub-name" value="' + escSub(r.subCompanyName || '') + '" placeholder="Tên đơn vị con" /></td>' +
+            '<td><input type="number" name="subAccounts[' + idx + '].AssignedQuota" class="form-control form-control-sm text-end sub-quota" value="' + (r.assignedQuota || 0) + '" min="1" oninput="recalcMaster()" /></td>' +
+            '<td><input type="text" name="subAccounts[' + idx + '].Remark" class="form-control form-control-sm" value="' + escSub(r.remark || '') + '" /></td>' +
+            '<td class="text-center"><button type="button" class="btn btn-sm btn-outline-danger py-0 px-1" onclick="removeSubRow(this)">&times;</button></td>';
+        tbody.appendChild(tr);
+        recalcMaster();
+    }
+
+    function removeSubRow(btn) {
+        btn.closest('tr').remove();
+        Array.from(document.querySelectorAll('#tbodySubs tr')).forEach(function (tr, idx) {
+            tr.querySelectorAll('[name]').forEach(function (el) {
+                el.name = el.name.replace(/subAccounts\[\d+\]/, 'subAccounts[' + idx + ']');
+            });
+        });
+        recalcMaster();
+    }
+
+    function recalcMaster() {
+        var cap = parseInt(document.getElementById('TotalAllocatedInvoices').value || '0', 10);
+        var price = parseFloat(document.getElementById('PricePerInvoice').value || '0');
+        document.getElementById('TotalAmountDisplay').value = Math.round(cap * price);
+        var sum = 0;
+        document.querySelectorAll('.sub-quota').forEach(function (el) {
+            sum += parseInt(el.value || '0', 10);
+        });
+        document.getElementById('allocatedSum').textContent = sum;
+        document.getElementById('masterCap').textContent = cap;
+        var rem = cap - sum;
+        var remEl = document.getElementById('remainingQuota');
+        remEl.textContent = rem;
+        remEl.className = rem < 0 ? 'text-danger fw-bold' : 'text-success fw-bold';
+    }
+
+    function checkMasterForm() {
+        var cap = parseInt(document.getElementById('TotalAllocatedInvoices').value || '0', 10);
+        var sum = 0;
+        document.querySelectorAll('.sub-quota').forEach(function (el) {
+            sum += parseInt(el.value || '0', 10);
+        });
+        if (sum > cap) {
+            alert('ERR_QUOTA_EXCEEDED: Tổng hạn mức công ty con (' + sum + ') vượt quá tổng hạn mức Master (' + cap + ')!');
+            return false;
+        }
+        var cDate = document.getElementById('ContractDate').value;
+        var eDate = document.getElementById('ExpiryDate').value;
+        if (eDate && cDate && eDate < cDate) {
+            alert('ERR_CONTRACT_EXPIRED: Ngày hết hạn phải >= ngày ký hợp đồng!');
+            return false;
+        }
+        return true;
+    }
+
+    if (initSubs && initSubs.length > 0) {
+        initSubs.forEach(function (s) { addSubRow(s); });
+    } else {
+        addSubRow({ subTaxCode: '', subCompanyName: '', assignedQuota: 1000 });
+    }
+</script>
+}

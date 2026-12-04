@@ -120,9 +120,36 @@ public class Nnt : IOrgOwned
     public string FlagActive { get; set; } = "1";    // FlagActive — Cờ hoạt động ("1"/"0")
     public DateTime? LogLuDTimeUtc { get; set; }     // LogLUDTimeUTC — Thời điểm cập nhật cuối
     public string? LogLuBy { get; set; }             // LogLUBy — Người cập nhật cuối
+
+    // Bổ sung cho Mst_NNT/Update.cshtml (Wave 3)
+    public string? TradeName { get; set; }           // TradeName — Tên giao dịch
+    public string? WardCode { get; set; }            // WardCode — Mã phường/xã
+    public string? ChiefAccountant { get; set; }     // ChiefAccountant — Kế toán trưởng
+    public string? CertificateNo { get; set; }       // CertificateNo — Số giấy chứng nhận ĐKKD
+    public DateTime? IssueDate { get; set; }         // IssueDate — Ngày cấp giấy chứng nhận ĐKKD
+    public string? IssueBy { get; set; }             // IssueBy — Nơi cấp giấy chứng nhận ĐKKD
+    public string? MstTctnOut { get; set; }          // MSTTCTN_Out — MST tổ chức truyền nhận HĐ đầu ra
+    public string? MstTctnIn { get; set; }           // MSTTCTN_In — MST tổ chức truyền nhận HĐ đầu vào
 }
 
-// Hồ sơ đăng ký mạng lưới & đơn hàng gói dịch vụ (port 1:1 CreateNetwork.cshtml — Mst_NNT + OS_Inos_Org + Inos_LicOrder)
+// Chữ ký số tổ chức — bảng nguồn Mst_OrgCKS (Mst_NNT/Update.cshtml:621-702)
+public class NntCks : IOrgOwned
+{
+    public int Id { get; set; }
+    public Guid OrgId { get; set; }
+    public int NntId { get; set; }
+    public Nnt? Nnt { get; set; }
+    public string CaNumber { get; set; } = "";        // CANumber — Số seri chứng thư số
+    public string? CaOrg { get; set; }               // CAOrg — Tổ chức cấp CTS
+    public string? Subject { get; set; }             // Subject — Chủ thể chứng thư số
+    public string? CaEffDTimeUtcStart { get; set; }  // CAEffDTimeUTCStart — Thời gian bắt đầu
+    public string? CaEffDTimeUtcEnd { get; set; }    // CAEffDTimeUTCEnd — Thời gian kết thúc
+    public string FlagActive { get; set; } = "1";    // FlagActive — Trạng thái ("1" = Active, "0" = Inactive)
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? UpdatedAt { get; set; }
+}
+
+// Hồ sơ đăng ký mạng lưới & đăng ký sử dụng dịch vụ HĐĐT (port 1:1 CreateNetwork.cshtml & Create.cshtml — Mst_NNT + OS_Inos_Org + Inos_LicOrder)
 public class NetworkRegistration : IOrgOwned
 {
     public int Id { get; set; }
@@ -134,7 +161,8 @@ public class NetworkRegistration : IOrgOwned
     public string OrgName { get; set; } = "";        // OS_Inos_Org.Name (NNTFullName)
     public string? ShortName { get; set; }           // OS_Inos_Org.ShortName
     public string? DlCode { get; set; }              // Mã đại lý (mặc định "idocNet")
-    public string SolutionCode { get; set; } = "HDDT"; // Solution đăng ký (CreateNetwork: chỉ HDDT)
+    public string SolutionCode { get; set; } = "HDDT"; // Solution đăng ký (chỉ HDDT)
+    public string RegistrationType { get; set; } = "NETWORK"; // NETWORK (CreateNetwork) / CREATE (Register/Create)
     public string? PackageIds { get; set; }          // Danh sách mã gói đã chọn (ngăn cách ';')
     public int QtyLicense { get; set; } = 1;         // Số lượng license
     public string? DiscountCode { get; set; }        // Mã giảm giá (Inos_LicOrder.DiscountCode)
@@ -143,8 +171,60 @@ public class NetworkRegistration : IOrgOwned
     public decimal TotalAmountActual { get; set; }   // Tổng tiền thanh toán thực tế (TotalCost / TotalAmountActual)
     public string PaymentCode { get; set; } = "";    // Mã thanh toán đơn hàng (Inos_LicOrder.PaymentCode)
     public string OrderStatus { get; set; } = "PENDING"; // Trạng thái đơn hàng (PENDING/PAID/CANCELLED)
+    public string? UserCode { get; set; }            // Tên đăng nhập khởi tạo (OS_Inos_User.Email)
+    public string? UserFullName { get; set; }        // Họ tên người dùng khởi tạo
+    public bool IsUseCode { get; set; } = true;      // Có mã cơ quan thuế / Không có mã
+    public string? PaymentMethod { get; set; }       // Hình thức thanh toán (VNPAY/BANK/LATER)
+    public DateTime? ContractStartDate { get; set; } // Ngày bắt đầu gói dịch vụ
+    public DateTime? ContractEndDate { get; set; }   // Ngày kết thúc gói dịch vụ
+    public string? AgencyTaxCode { get; set; }       // MST đại lý / Nhà phân phối
+    public string? PartnerCode { get; set; }         // Mã đối tác
     public string? Remark { get; set; }              // Ghi chú đơn hàng
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
+// Hồ sơ đăng ký gói Master / Khách hàng lớn (port 1:1 Register/CreateMaster.cshtml)
+public class MasterRegistration : IOrgOwned
+{
+    public int Id { get; set; }
+    public Guid OrgId { get; set; }
+    public string MasterCode { get; set; } = "";     // Mã hồ sơ Master nội bộ
+    public string MasterName { get; set; } = "";     // Tên đơn vị Master / Tập đoàn
+    public string MasterTaxCode { get; set; } = "";  // MST Master (chuẩn checksum Mod 11)
+    public string ContractNo { get; set; } = "";     // Số hợp đồng Master
+    public DateTime ContractDate { get; set; } = DateTime.Today; // Ngày ký hợp đồng
+    public DateTime ExpiryDate { get; set; } = DateTime.Today.AddYears(1); // Ngày hết hạn hợp đồng
+    public int TotalAllocatedInvoices { get; set; }  // Tổng số hóa đơn phân bổ
+    public decimal PricePerInvoice { get; set; }     // Đơn giá / hóa đơn
+    public decimal TotalAmount { get; set; }         // Tổng giá trị hợp đồng (TotalAllocatedInvoices * PricePerInvoice)
+    public string? DlCode { get; set; }              // Mã đại lý
+    public string? Address { get; set; }             // Địa chỉ trụ sở Master
+    public string? ContactName { get; set; }         // Người liên hệ
+    public string? ContactPhone { get; set; }        // Điện thoại liên hệ
+    public string? ContactEmail { get; set; }        // Email liên hệ
+    public string? PackageIds { get; set; }          // Danh sách mã gói Master
+    public string? PaymentMethod { get; set; }       // Hình thức thanh toán (VNPAY/BANK/LATER)
+    public string Status { get; set; } = "PENDING";  // PENDING / ACTIVE / EXPIRED
+    public string? Remark { get; set; }              // Ghi chú
+    public string? CreateBy { get; set; }            // Người tạo
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? UpdatedAt { get; set; }
+    public List<MasterSubAccount> SubAccounts { get; set; } = new();
+}
+
+// Công ty con trực thuộc gói Master (Register/CreateMaster.cshtml)
+public class MasterSubAccount : IOrgOwned
+{
+    public int Id { get; set; }
+    public Guid OrgId { get; set; }
+    public int MasterRegistrationId { get; set; }
+    public MasterRegistration? MasterRegistration { get; set; }
+    public string SubTaxCode { get; set; } = "";     // MST công ty con
+    public string SubCompanyName { get; set; } = ""; // Tên công ty con
+    public int AssignedQuota { get; set; }           // Hạn mức hóa đơn phân bổ
+    public int UsedQuota { get; set; }               // Số hóa đơn đã sử dụng
+    public bool IsActive { get; set; } = true;       // Trạng thái kích hoạt
+    public string? Remark { get; set; }              // Ghi chú
 }
 
 // Hóa đơn điện tử — bảng nguồn Invoice_Invoice (Const.Main.cs:507-582)
@@ -233,6 +313,9 @@ public class Invoice : IOrgOwned
     public string? CreateBy { get; set; }            // CreateBy — Người tạo hóa đơn
     public DateTime? LogLuDTimeUtc { get; set; }     // LogLUDTimeUTC — Thời gian cập nhật cuối
     public string? LogLuBy { get; set; }             // LogLUBy — Người cập nhật cuối
+    public DateTime? SendEmailDTimeUtc { get; set; } // SendEmailDTimeUTC — Thời gian gửi email cho khách hàng (Invoice_Invoice/Index.cshtml)
+    public string FlagChange { get; set; } = "1";    // FlagChange — Trạng thái in chuyển đổi ("1"=Chưa in, "0"=Đã in)
+    public bool IsLocked { get; set; }               // IsLocked — Khóa kỳ kê khai / khóa hóa đơn
 
     public List<InvoiceDtl> Details { get; set; } = new();
 
@@ -290,4 +373,59 @@ public class TranMessage : IOrgOwned
     public string? Code { get; set; }                // Mã kết quả TCT: 202/204/301...
     public string? Text { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
+// Mẫu hóa đơn & bảng kê tạm ReportBro — bảng nguồn Invoice_TempInvoice (port 1:1 CreateReportbro.cshtml)
+public class TempInvoice : IOrgOwned
+{
+    public int Id { get; set; }
+    public Guid OrgId { get; set; }
+    public int? NntId { get; set; }
+    public Nnt? Nnt { get; set; }
+    public string TInvoiceCode { get; set; } = "";   // TInvoiceCode — Mã mẫu hóa đơn / bảng kê
+    public string TInvoiceName { get; set; } = "";   // TInvoiceName — Tên mẫu hóa đơn / bảng kê
+    public string InvoiceType { get; set; } = "01GTKT"; // InvoiceType — Loại hóa đơn (01GTKT/02GTTT...)
+    public string FormNo { get; set; } = "1";        // FormNo — Ký hiệu mẫu số
+    public string Symbol { get; set; } = "1C26TAA";  // Sign — Ký hiệu hóa đơn
+    public string InvoiceTGroupCode { get; set; } = "INVOICETEMGROUP_CUSTOMIZE"; // Nhóm mẫu ReportBro
+    public string? BatchNo { get; set; }             // BatchNo — Số bảng kê / Lô tạm
+    public int StartInvoiceNo { get; set; } = 1;     // StartInvoiceNo — Số bắt đầu dải
+    public int EndInvoiceNo { get; set; } = 1000;    // EndInvoiceNo — Số kết thúc dải
+    public int LastInvoiceNo { get; set; }           // LastInvoiceNo — Số hóa đơn cuối đã dùng
+    public int QtyUsed { get; set; }                 // QtyUsed — Số lượng đã sử dụng
+    public int QtyCancel { get; set; }               // QtyCancel — Số lượng hủy
+    public int QtyRemain { get; set; } = 1000;       // QtyRemain — Số lượng còn lại
+    public string FlagCqtCode { get; set; } = "C";   // FlagCQTCode — C (Có mã CQT) / K (Không mã)
+    public string FlagStyleComma { get; set; } = "0";// FlagStyleComma — Định dạng dấu phẩy động
+    public string FlagActive { get; set; } = "1";    // FlagActive — Trạng thái kích hoạt
+    public string Status { get; set; } = "DRAFT";    // TInvoiceStatus — DRAFT / ISSUED / INACTIVE
+    public string? ReportbroJson { get; set; }       // TInvoiceBody — JSON thiết kế mẫu ReportBro
+    public decimal TotalAmountWithoutVat { get; set; } // Tổng tiền hàng chưa thuế (bảng kê tạm)
+    public decimal TotalVatAmount { get; set; }      // Tổng tiền thuế VAT (bảng kê tạm)
+    public decimal TotalAmount { get; set; }         // Tổng tiền thanh toán (bảng kê tạm)
+    public string? Note { get; set; }                // Remark / Note — Ghi chú
+    public string? CreateBy { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? UpdatedAt { get; set; }
+    public List<TempInvoiceItem> Items { get; set; } = new();
+}
+
+// Dòng chi tiết bảng kê hàng hóa/dịch vụ tạm (Invoice_TempInvoice/CreateReportbro.cshtml)
+public class TempInvoiceItem : IOrgOwned
+{
+    public int Id { get; set; }
+    public Guid OrgId { get; set; }
+    public int TempInvoiceId { get; set; }
+    public TempInvoice? TempInvoice { get; set; }
+    public int Idx { get; set; }                     // Thứ tự dòng
+    public string? ItemCode { get; set; }            // Mã hàng hóa / dịch vụ
+    public string ItemName { get; set; } = "";       // Tên hàng hóa / dịch vụ
+    public string? Unit { get; set; }                // Đơn vị tính
+    public decimal Quantity { get; set; }            // Số lượng (>= 0)
+    public decimal UnitPrice { get; set; }           // Đơn giá (>= 0)
+    public decimal AmountWithoutVat { get; set; }    // Thành tiền chưa thuế (Quantity * UnitPrice)
+    public decimal VatRate { get; set; } = 10m;      // Thuế suất (%)
+    public decimal VatAmount { get; set; }           // Tiền thuế VAT (AmountWithoutVat * VatRate / 100)
+    public decimal TotalAmount { get; set; }         // Tổng tiền sau thuế (AmountWithoutVat + VatAmount)
+    public string? Note { get; set; }                // Ghi chú dòng
 }

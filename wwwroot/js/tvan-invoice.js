@@ -95,7 +95,15 @@
             '<td><input name="details[' + idx + '].SpecCode" class="form-control form-control-sm" value="' + esc(r.specCode || (defaultType === 'DISCOUNT' ? 'CKTM0' : 'SP0') + (idx + 1)) + '" /></td>' +
             '<td><input name="details[' + idx + '].SpecName" class="form-control form-control-sm" value="' + esc(r.specName || '') + '" placeholder="Tên hàng hóa / chiết khấu..." />' +
             '<input type="hidden" name="details[' + idx + '].ProductId" value="' + esc(r.productId || '') + '" />' +
-            '<input type="hidden" name="details[' + idx + '].InvoiceDcf1" value="' + esc(r.invoiceDcf1 || '') + '" /></td>' +
+            '<input type="hidden" name="details[' + idx + '].ProductName" value="' + esc(r.productName || '') + '" />' +
+            '<input type="hidden" name="details[' + idx + '].InventoryCode" value="' + esc(r.inventoryCode || '') + '" />' +
+            '<input type="hidden" name="details[' + idx + '].UnitCode" value="' + esc(r.unitCode || '') + '" />' +
+            '<input type="hidden" name="details[' + idx + '].InvoiceDcf1" value="' + esc(r.invoiceDcf1 || '') + '" />' +
+            '<input type="hidden" name="details[' + idx + '].InvoiceDcf2" value="' + esc(r.invoiceDcf2 || '') + '" />' +
+            '<input type="hidden" name="details[' + idx + '].InvoiceDcf3" value="' + esc(r.invoiceDcf3 || '') + '" />' +
+            '<input type="hidden" name="details[' + idx + '].InvoiceDcf4" value="' + esc(r.invoiceDcf4 || '') + '" />' +
+            '<input type="hidden" name="details[' + idx + '].InvoiceDcf5" value="' + esc(r.invoiceDcf5 || '') + '" />' +
+            '<input type="hidden" name="details[' + idx + '].Remark" value="' + esc(r.remark || '') + '" /></td>' +
             '<td><input name="details[' + idx + '].UnitName" class="form-control form-control-sm" value="' + esc(r.unitName || (defaultType === 'DISCOUNT' ? 'Lần' : 'Cái')) + '" /></td>' +
             '<td><input type="number" step="0.01" name="details[' + idx + '].Qty" class="form-control form-control-sm text-end dtl-qty" value="' + (r.qty !== undefined ? r.qty : 1) + '" oninput="tvanInvoice.onLineInput(this)" /></td>' +
             '<td><input type="number" step="0.01" name="details[' + idx + '].UnitPrice" class="form-control form-control-sm text-end dtl-price" value="' + (r.unitPrice !== undefined ? r.unitPrice : 0) + '" oninput="tvanInvoice.onLineInput(this)" /></td>' +

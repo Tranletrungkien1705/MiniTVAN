@@ -607,4 +607,261 @@ public class TvanServiceTests
             Assert.Equal(InvoiceStatus.Accepted, srcReloaded.Status);
         }
     }
+
+    [Fact]
+    public async Task Wave3_InvoiceIndex_FiltersAndLockAndProvideNo_Guards()
+    {
+        var (db, svc, conn) = NewSvc(); using (conn)
+        {
+            var (_, _, nntId) = await svc.CreateNntAsync(new Nnt { Mst = "0101243150", Name = "Cty Đông Đô" });
+            await svc.RegisterNntAsync(nntId);
+            var (_, _, id1) = await svc.CreateInvoiceAsync(new Invoice
+            {
+                NntId = nntId, Symbol = "1C26TAA", No = "", FormNo = "1",
+                BuyerName = "Công ty Alpha", BuyerMst = "0312345678",
+                Amount = 2_000_000m, VatRate = 10m, IssuedDate = DateTime.Today.AddDays(-2)
+            });
+
+            // Cấp số HĐ nháp
+            var (okNo, _, provided) = await svc.ProvideInvoiceNoAsync(id1, "kien");
+            Assert.True(okNo);
+            Assert.False(string.IsNullOrEmpty(provided!.No));
+
+            // Lọc LIKE không phân biệt hoa thường trên SQLite
+            var filtered = await svc.InvoicesFilteredAsync(new InvoiceFilter
+            {
+                Mst = "0101243150",
+                CustomerNntName = "alpha",
+                FormNo = "1",
+                Sign = "1c26taa",
+                NgayHdFrom = DateTime.Today.AddDays(-3),
+                NgayHdTo = DateTime.Today,
+                InvoiceStatusText = "PENDING"
+            });
+            Assert.Single(filtered);
+            Assert.Equal(id1, filtered[0].Id);
+
+            // Khóa kỳ kê khai -> chặn ký và chặn xóa
+            var (okLock, _, locked) = await svc.SetInvoiceLockAsync(id1, true, "kien");
+            Assert.True(okLock);
+            Assert.True(locked!.IsLocked);
+
+            var (badSign, errSign, _) = await svc.SignInvoiceAsync(id1, DateTime.Today, "CA-01", "kien");
+            Assert.False(badSign);
+            Assert.Contains("ERR_INVOICE_LOCKED", errSign);
+
+            var (badDel, errDel) = await svc.DeleteDraftInvoiceAsync(id1, "kien");
+            Assert.False(badDel);
+            Assert.Contains("ERR_INVOICE_LOCKED", errDel);
+
+            // Mở khóa -> ký phát hành thành công -> sau đó xóa phải bị chặn bởi ERR_INVOICE_SIGNED
+            await svc.SetInvoiceLockAsync(id1, false, "kien");
+            var (okSign, _, signed) = await svc.SignInvoiceAsync(id1, DateTime.Today, "CA-01", "kien");
+            Assert.True(okSign);
+            Assert.Equal(InvoiceStatus.Accepted, signed!.Status);
+
+            var (badDelSigned, errDelSigned) = await svc.DeleteDraftInvoiceAsync(id1, "kien");
+            Assert.False(badDelSigned);
+            Assert.Contains("ERR_INVOICE_SIGNED", errDelSigned);
+        }
+    }
+
+    [Fact]
+    public async Task Wave3_RegisterCreate_ValidAndNegativeGuards()
+    {
+        var (db, svc, conn) = NewSvc(); using (conn)
+        {
+            var validNnt = () => new Nnt
+            {
+                Mst = "0101243150", Name = "Công ty Chuẩn", ShortName = "CHUAN_CO",
+                PresentBy = "Nguyễn A", NntPosition = "GĐ", Address = "Hà Nội",
+                ProvinceCode = "01", DistrictCode = "0101", GovTaxId = "10100",
+                ContactName = "Lan", ContactPhone = "0901234567", Email = "lan@chuan.vn",
+                DlCode = "idocNet"
+            };
+
+            // 1. Thiếu gói -> ERR_PACKAGE_REQUIRED
+            var (badPkg, errPkg, _) = await svc.CreateStandardRegistrationAsync(validNnt(), new NetworkRegistration { PackageIds = "" }, "123456", "123456");
+            Assert.False(badPkg);
+            Assert.Contains("ERR_PACKAGE_REQUIRED", errPkg);
+
+            // 2. Sai MST -> ERR_TAXCODE_INVALID
+            var nBadMst = validNnt(); nBadMst.Mst = "0101243159";
+            var (badMst, errMst, _) = await svc.CreateStandardRegistrationAsync(nBadMst, new NetworkRegistration { PackageIds = "TVAN_STD_500" }, "123456", "123456");
+            Assert.False(badMst);
+            Assert.Contains("ERR_TAXCODE_INVALID", errMst);
+
+            // 3. Mật khẩu không khớp
+            var (badPwd, _, _) = await svc.CreateStandardRegistrationAsync(validNnt(), new NetworkRegistration { PackageIds = "TVAN_STD_500" }, "123456", "654321");
+            Assert.False(badPwd);
+
+            // 4. Thành công -> tạo Nnt + NetworkRegistration (CREATE)
+            var (ok, _, reg) = await svc.CreateStandardRegistrationAsync(
+                validNnt(),
+                new NetworkRegistration
+                {
+                    PackageIds = "TVAN_STD_500", TotalAmount = 1_200_000m, DiscountAmount = 200_000m,
+                    IsUseCode = false, PaymentMethod = "BANK", AgencyTaxCode = "0100000001", PartnerCode = "PT01"
+                },
+                "secret123", "secret123", "kien");
+            Assert.True(ok);
+            Assert.Equal("CREATE", reg!.RegistrationType);
+            Assert.False(reg.IsUseCode);
+            Assert.Equal(1_000_000m, reg.TotalAmountActual);
+            Assert.Equal("lan@chuan.vn", reg.UserCode);
+            Assert.Equal("PT01", reg.PartnerCode);
+
+            // 5. Trùng MST -> ERR_TAXCODE_EXISTS
+            var (badDup, errDup, _) = await svc.CreateStandardRegistrationAsync(validNnt(), new NetworkRegistration { PackageIds = "TVAN_STD_500" }, "123456", "123456");
+            Assert.False(badDup);
+            Assert.Contains("ERR_TAXCODE_EXISTS", errDup);
+        }
+    }
+
+    [Fact]
+    public async Task Wave3_CreateMaster_QuotaAndExpiryGuards_AndPartialUpdate()
+    {
+        var (db, svc, conn) = NewSvc(); using (conn)
+        {
+            // 1. Vượt hạn mức công ty con -> ERR_QUOTA_EXCEEDED
+            var (badQuota, errQuota, _) = await svc.CreateMasterAsync(new MasterRegistration
+            {
+                MasterName = "Tập đoàn X", MasterTaxCode = "0101243150", ContractNo = "HD-01",
+                ContractDate = DateTime.Today, ExpiryDate = DateTime.Today.AddYears(1),
+                TotalAllocatedInvoices = 1000, PricePerInvoice = 300m
+            }, new List<MasterSubAccount>
+            {
+                new() { SubTaxCode = "0312345673", SubCompanyName = "Con 1", AssignedQuota = 700 },
+                new() { SubTaxCode = "0100100008", SubCompanyName = "Con 2", AssignedQuota = 500 }
+            });
+            Assert.False(badQuota);
+            Assert.Contains("ERR_QUOTA_EXCEEDED", errQuota);
+
+            // 2. Hợp đồng hết hạn -> ERR_CONTRACT_EXPIRED
+            var (badExp, errExp, _) = await svc.CreateMasterAsync(new MasterRegistration
+            {
+                MasterName = "Tập đoàn X", MasterTaxCode = "0101243150", ContractNo = "HD-01",
+                ContractDate = DateTime.Today.AddYears(-2), ExpiryDate = DateTime.Today.AddDays(-1),
+                TotalAllocatedInvoices = 1000, PricePerInvoice = 300m
+            }, null);
+            Assert.False(badExp);
+            Assert.Contains("ERR_CONTRACT_EXPIRED", errExp);
+
+            // 3. Tạo thành công + Partial PUT không wipe SubAccounts & trường không gửi
+            var (ok, _, created) = await svc.CreateMasterAsync(new MasterRegistration
+            {
+                MasterCode = "MST-TEST-01", MasterName = "Tập đoàn X", MasterTaxCode = "0101243150", ContractNo = "HD-01",
+                ContractDate = DateTime.Today, ExpiryDate = DateTime.Today.AddYears(1),
+                TotalAllocatedInvoices = 1000, PricePerInvoice = 350m, ContactEmail = "m@x.vn"
+            }, new List<MasterSubAccount>
+            {
+                new() { SubTaxCode = "0312345673", SubCompanyName = "Con 1", AssignedQuota = 400 }
+            }, "kien");
+            Assert.True(ok);
+            Assert.Equal(350_000m, created!.TotalAmount);
+            Assert.Single(created.SubAccounts);
+
+            var (okUpd, _, upd) = await svc.UpdateMasterAsync(created.Id, new MasterUpdateInput { Status = "ACTIVE", Remark = "Đã kích hoạt" }, "kien");
+            Assert.True(okUpd);
+            Assert.Equal("ACTIVE", upd!.Status);
+            Assert.Equal("Tập đoàn X", upd.MasterName);
+            Assert.Equal("m@x.vn", upd.ContactEmail);
+            Assert.Equal(1000, upd.TotalAllocatedInvoices);
+            Assert.Single(upd.SubAccounts);
+        }
+    }
+
+    [Fact]
+    public async Task Wave3_MstNntUpdate_PartialNoWipe_MstImmutable_LiveGuards_AndCks()
+    {
+        var (db, svc, conn) = NewSvc(); using (conn)
+        {
+            var (_, _, nntId) = await svc.CreateNntAsync(new Nnt
+            {
+                Mst = "0101243150", Name = "Cty Gốc", Address = "Hà Nội", Email = "goc@cty.vn",
+                PresentBy = "Ông A", Gender = "1", PackageCode = "PRO_1000", NntType = "DN", QtyLicense = 5, AccNo = "123456"
+            });
+
+            // 1. Đổi MST -> ERR_UNAUTHORIZED_UPDATE
+            var (badMst, errMst, _) = await svc.UpdateNntProfileAsync(nntId, new NntProfileInput { Mst = "0312345678" });
+            Assert.False(badMst);
+            Assert.Contains("ERR_UNAUTHORIZED_UPDATE", errMst);
+
+            // 2. DateOfBirth > Now -> Mst_NNT_Update_InvalidDateOfBirth
+            var (badDob, errDob, _) = await svc.UpdateNntProfileAsync(nntId, new NntProfileInput { DateOfBirth = DateTime.Now.AddDays(3) });
+            Assert.False(badDob);
+            Assert.Contains("Mst_NNT_Update_InvalidDateOfBirth", errDob);
+
+            // 3. Partial PUT chỉ cập nhật TradeName, ChiefAccountant, WardCode -> không wipe các cột khác!
+            var (okUpd, _, upd) = await svc.UpdateNntProfileAsync(nntId, new NntProfileInput
+            {
+                TradeName = "GOC TRADING",
+                ChiefAccountant = "Bà B",
+                WardCode = "00001"
+            }, requireFullFields: false, "kien");
+            Assert.True(okUpd);
+            Assert.Equal("GOC TRADING", upd!.TradeName);
+            Assert.Equal("Bà B", upd.ChiefAccountant);
+            Assert.Equal("00001", upd.WardCode);
+            Assert.Equal("PRO_1000", upd.PackageCode);
+            Assert.Equal("123456", upd.AccNo);
+            Assert.Equal("Ông A", upd.PresentBy);
+            Assert.Equal("goc@cty.vn", upd.Email);
+
+            // 4. CKS CRUD + Lock tài khoản
+            var (okCks, _, cks) = await svc.AddNntCksAsync(nntId, new NntCks { CaNumber = "SERI-999", CaOrg = "VNPT-CA" });
+            Assert.True(okCks);
+            Assert.Single(await svc.GetNntCksAsync(nntId));
+            var (okLock, _, locked) = await svc.LockNntAsync(nntId, true, "kien");
+            Assert.True(okLock);
+            Assert.Equal("0", locked!.FlagActive);
+        }
+    }
+
+    [Fact]
+    public async Task Wave3_TempInvoiceCreateReportbro_GuardsAutoCalc_AndPartialUpdate()
+    {
+        var (db, svc, conn) = NewSvc(); using (conn)
+        {
+            // 1. Quantity âm -> ERR_INVALID_QUANTITY
+            var (badQ, errQ, _) = await svc.CreateTempInvoiceAsync(
+                new TempInvoice { TInvoiceCode = "RB-BAD-Q", TInvoiceName = "Mẫu lỗi" },
+                new List<TempInvoiceItem> { new() { ItemName = "SP1", Quantity = -1, UnitPrice = 1000, VatRate = 10 } });
+            Assert.False(badQ);
+            Assert.Contains("ERR_INVALID_QUANTITY", errQ);
+
+            // 2. UnitPrice âm -> ERR_INVALID_UNITPRICE
+            var (badP, errP, _) = await svc.CreateTempInvoiceAsync(
+                new TempInvoice { TInvoiceCode = "RB-BAD-P", TInvoiceName = "Mẫu lỗi" },
+                new List<TempInvoiceItem> { new() { ItemName = "SP1", Quantity = 2, UnitPrice = -500, VatRate = 10 } });
+            Assert.False(badP);
+            Assert.Contains("ERR_INVALID_UNITPRICE", errP);
+
+            // 3. Tạo hợp lệ -> tự tính AmountWithoutVat, VatAmount, TotalAmount
+            var (ok, _, created) = await svc.CreateTempInvoiceAsync(
+                new TempInvoice
+                {
+                    TInvoiceCode = "RB-W3-01", TInvoiceName = "Bảng kê mẫu W3", BatchNo = "BK-W3-01",
+                    ReportbroJson = "{\"version\":2}"
+                },
+                new List<TempInvoiceItem>
+                {
+                    new() { ItemCode = "A1", ItemName = "Hàng A", Unit = "Cái", Quantity = 3, UnitPrice = 100_000m, VatRate = 10m },
+                    new() { ItemCode = "B1", ItemName = "Hàng B", Unit = "Bộ", Quantity = 2, UnitPrice = 250_000m, VatRate = 8m }
+                }, "kien");
+            Assert.True(ok);
+            Assert.Equal(800_000m, created!.TotalAmountWithoutVat);
+            Assert.Equal(70_000m, created.TotalVatAmount);
+            Assert.Equal(870_000m, created.TotalAmount);
+            Assert.Equal(2, created.Items.Count);
+
+            // 4. Partial PUT chỉ sửa Note -> không wipe ReportbroJson & Items
+            var (okUpd, _, upd) = await svc.UpdateTempInvoiceAsync(created.Id, new TempInvoiceUpdateInput { Note = "Đã duyệt" }, "kien");
+            Assert.True(okUpd);
+            Assert.Equal("Đã duyệt", upd!.Note);
+            Assert.Equal("{\"version\":2}", upd.ReportbroJson);
+            Assert.Equal(2, upd.Items.Count);
+            Assert.Equal(870_000m, upd.TotalAmount);
+        }
+    }
 }

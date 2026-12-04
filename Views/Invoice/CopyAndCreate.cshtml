@@ -12,6 +12,9 @@
             specCode = d.SpecCode,
             specName = d.SpecName,
             productId = d.ProductId,
+            productName = d.ProductName,
+            inventoryCode = d.InventoryCode,
+            unitCode = d.UnitCode,
             unitName = d.UnitName,
             qty = d.Qty,
             unitPrice = d.UnitPrice,
@@ -21,7 +24,12 @@
             vatRate = d.VatRate,
             valInvoice = d.ValInvoice,
             valTax = d.ValTax,
-            invoiceDcf1 = d.InvoiceDcf1
+            invoiceDcf1 = d.InvoiceDcf1,
+            invoiceDcf2 = d.InvoiceDcf2,
+            invoiceDcf3 = d.InvoiceDcf3,
+            invoiceDcf4 = d.InvoiceDcf4,
+            invoiceDcf5 = d.InvoiceDcf5,
+            remark = d.Remark
         })
     );
 }
@@ -216,6 +224,19 @@ else
                 <div class="col-md-2"><label class="form-label small fw-semibold text-primary">Tổng thanh toán</label><input type="number" step="0.01" id="TotalValPmt" name="TotalValPmt" class="form-control form-control-sm text-end fw-bold text-primary bg-light" value="@Model.Total" readonly /></div>
                 <div class="col-md-8"><label class="form-label small fw-semibold">Số tiền viết bằng chữ</label><input type="text" id="AmountInWords" name="AmountInWords" class="form-control form-control-sm" value="@Model.AmountInWords" /></div>
                 <div class="col-md-4"><label class="form-label small fw-semibold">Ghi chú</label><input type="text" id="Remark" name="Remark" class="form-control form-control-sm" value="@Model.Remark" /></div>
+            </div>
+
+            <div class="row g-2 mb-3 bg-light p-2 rounded border">
+                <div class="col-12 small fw-bold text-muted text-uppercase">Trường tùy chỉnh hóa đơn (InvoiceCF1..8, InvoiceCF10)</div>
+                <div class="col-md-2"><label class="form-label small mb-0">InvoiceCF1</label><input type="text" name="InvoiceCf1" class="form-control form-control-sm" value="@Model.InvoiceCf1" /></div>
+                <div class="col-md-2"><label class="form-label small mb-0">InvoiceCF2</label><input type="text" name="InvoiceCf2" class="form-control form-control-sm" value="@Model.InvoiceCf2" /></div>
+                <div class="col-md-2"><label class="form-label small mb-0">InvoiceCF3</label><input type="text" name="InvoiceCf3" class="form-control form-control-sm" value="@Model.InvoiceCf3" /></div>
+                <div class="col-md-2"><label class="form-label small mb-0">InvoiceCF4</label><input type="text" name="InvoiceCf4" class="form-control form-control-sm" value="@Model.InvoiceCf4" /></div>
+                <div class="col-md-2"><label class="form-label small mb-0">InvoiceCF5</label><input type="text" name="InvoiceCf5" class="form-control form-control-sm" value="@Model.InvoiceCf5" /></div>
+                <div class="col-md-2"><label class="form-label small mb-0">InvoiceCF6</label><input type="text" name="InvoiceCf6" class="form-control form-control-sm" value="@Model.InvoiceCf6" /></div>
+                <div class="col-md-4"><label class="form-label small mb-0">InvoiceCF7</label><input type="text" name="InvoiceCf7" class="form-control form-control-sm" value="@Model.InvoiceCf7" /></div>
+                <div class="col-md-4"><label class="form-label small mb-0">InvoiceCF8</label><input type="text" name="InvoiceCf8" class="form-control form-control-sm" value="@Model.InvoiceCf8" /></div>
+                <div class="col-md-4"><label class="form-label small mb-0">InvoiceCF10</label><input type="text" name="InvoiceCf10" class="form-control form-control-sm" value="@Model.InvoiceCf10" /></div>
             </div>
 
             <div class="d-flex justify-content-end gap-2">

@@ -51,7 +51,6 @@ public class ApiV1Controller(ITvanService svc, ICache cache, ITenantContext tena
 
     // Port 1:1 UpdateidnAdmin.cshtml — Mst_NNT + Biz LIVE WAS_Mst_NNT_Update_New20250527
     [HttpPut("nnts/{id:int}/admin")]
-    [HttpPut("nnts/{id:int}")]
     public async Task<IActionResult> UpdateNntAdmin(int id, [FromBody] NntAdminReq r)
     {
         var existing = await svc.GetNntAsync(id);
@@ -60,6 +59,116 @@ public class ApiV1Controller(ITvanService svc, ICache cache, ITenantContext tena
         var actor = User?.Identity?.Name ?? Request.Headers["X-User"].FirstOrDefault() ?? "admin";
         var (ok, msg, nnt) = await svc.UpdateNntAdminAsync(id, input, actor);
         return ok ? Ok(new { ok, msg, nnt = ToNntDto(nnt!) }) : BadRequest(new { ok, error = msg });
+    }
+
+    // Port 1:1 Mst_NNT/Update.cshtml — Partial-safe (không wipe cột khi omit) + Guard LIVE DateOfBirth/Gender + khóa MST
+    [HttpPut("nnts/{id:int}")]
+    [HttpPut("nnts/{id:int}/profile")]
+    public async Task<IActionResult> UpdateNntProfile(int id, [FromBody] NntProfileUpdateReq r)
+    {
+        var existing = await svc.GetNntAsync(id);
+        if (existing == null) return NotFound(new { ok = false, error = "ERR_NNT_NOT_FOUND: Không tìm thấy đơn vị (Mst_NNT)." });
+        var actor = User?.Identity?.Name ?? Request.Headers["X-User"].FirstOrDefault() ?? "admin";
+        var input = new NntProfileInput
+        {
+            Mst = r.Mst,
+            Name = r.Name,
+            ShortName = r.ShortName,
+            TradeName = r.TradeName,
+            Address = r.Address,
+            ProvinceCode = r.ProvinceCode,
+            DistrictCode = r.DistrictCode,
+            WardCode = r.WardCode,
+            GovTaxId = r.GovTaxId,
+            PresentBy = r.PresentBy,
+            DirectorName = r.DirectorName,
+            NntPosition = r.NntPosition,
+            ChiefAccountant = r.ChiefAccountant,
+            PresentIdNo = r.PresentIdNo,
+            PresentIdType = r.PresentIdType,
+            DateOfBirth = r.DateOfBirth,
+            Gender = r.Gender,
+            BusinessRegNo = r.BusinessRegNo,
+            CertificateNo = r.CertificateNo,
+            IssueDate = r.IssueDate,
+            IssueBy = r.IssueBy,
+            NntMobile = r.NntMobile,
+            NntPhone = r.NntPhone,
+            NntFax = r.NntFax,
+            ContactName = r.ContactName,
+            ContactPhone = r.ContactPhone,
+            Email = r.Email,
+            Website = r.Website,
+            AccNo = r.AccNo,
+            AccHolder = r.AccHolder,
+            BankName = r.BankName,
+            BizType = r.BizType,
+            BizFieldCode = r.BizFieldCode,
+            BizSizeCode = r.BizSizeCode,
+            DlCode = r.DlCode,
+            MstTctnOut = r.MstTctnOut,
+            MstTctnIn = r.MstTctnIn,
+            Remark = r.Remark,
+            FlagActive = r.FlagActive
+        };
+        var (ok, msg, nnt) = await svc.UpdateNntProfileAsync(id, input, requireFullFields: false, actor);
+        return ok ? Ok(new { ok, msg, nnt = ToNntDto(nnt!) }) : BadRequest(new { ok, error = msg });
+    }
+
+    [HttpPost("nnts/{id:int}/lock")]
+    public async Task<IActionResult> LockNnt(int id, [FromBody] LockReq? r = null)
+    {
+        var actor = User?.Identity?.Name ?? Request.Headers["X-User"].FirstOrDefault() ?? "admin";
+        var (ok, msg, nnt) = await svc.LockNntAsync(id, r?.Locked ?? true, actor);
+        if (!ok && msg.Contains("ERR_NNT_NOT_FOUND")) return NotFound(new { ok = false, error = msg });
+        return ok ? Ok(new { ok, msg, nnt = ToNntDto(nnt!) }) : BadRequest(new { ok, error = msg });
+    }
+
+    [HttpGet("nnts/{id:int}/cks")]
+    public async Task<IActionResult> GetNntCks(int id)
+    {
+        var existing = await svc.GetNntAsync(id);
+        if (existing == null) return NotFound(new { error = "ERR_NNT_NOT_FOUND: Không tìm thấy NNT." });
+        var list = await svc.GetNntCksAsync(id);
+        return Ok(list.Select(c => new { c.Id, c.NntId, c.CaNumber, c.CaOrg, c.Subject, c.CaEffDTimeUtcStart, c.CaEffDTimeUtcEnd, c.FlagActive, c.CreatedAt, c.UpdatedAt }));
+    }
+
+    [HttpPost("nnts/{id:int}/cks")]
+    public async Task<IActionResult> AddNntCks(int id, [FromBody] NntCksReq r)
+    {
+        var (ok, msg, cks) = await svc.AddNntCksAsync(id, new NntCks
+        {
+            CaNumber = r.CaNumber ?? "",
+            CaOrg = r.CaOrg,
+            Subject = r.Subject,
+            CaEffDTimeUtcStart = r.CaEffDTimeUtcStart,
+            CaEffDTimeUtcEnd = r.CaEffDTimeUtcEnd,
+            FlagActive = r.FlagActive ?? "1"
+        });
+        if (!ok && msg.Contains("ERR_NNT_NOT_FOUND")) return NotFound(new { ok = false, error = msg });
+        return ok ? Ok(new { ok, msg, cks = new { cks!.Id, cks.NntId, cks.CaNumber, cks.CaOrg, cks.Subject, cks.CaEffDTimeUtcStart, cks.CaEffDTimeUtcEnd, cks.FlagActive } }) : BadRequest(new { ok, error = msg });
+    }
+
+    [HttpPut("nnts/{id:int}/cks/{cksId:int}")]
+    public async Task<IActionResult> UpdateNntCks(int id, int cksId, [FromBody] NntCksReq r)
+    {
+        var (ok, msg, cks) = await svc.UpdateNntCksAsync(id, cksId, new NntCks
+        {
+            CaNumber = r.CaNumber ?? "",
+            CaOrg = r.CaOrg,
+            Subject = r.Subject,
+            CaEffDTimeUtcStart = r.CaEffDTimeUtcStart,
+            CaEffDTimeUtcEnd = r.CaEffDTimeUtcEnd,
+            FlagActive = r.FlagActive ?? ""
+        });
+        return ok ? Ok(new { ok, msg, cks = new { cks!.Id, cks.NntId, cks.CaNumber, cks.CaOrg, cks.Subject, cks.CaEffDTimeUtcStart, cks.CaEffDTimeUtcEnd, cks.FlagActive } }) : NotFound(new { ok, error = msg });
+    }
+
+    [HttpDelete("nnts/{id:int}/cks/{cksId:int}")]
+    public async Task<IActionResult> DeleteNntCks(int id, int cksId)
+    {
+        var (ok, msg) = await svc.DeleteNntCksAsync(id, cksId);
+        return ok ? Ok(new { ok, msg }) : NotFound(new { ok, error = msg });
     }
 
     [HttpPost("nnts/{id:int}/register")]
@@ -106,15 +215,303 @@ public class ApiV1Controller(ITvanService svc, ICache cache, ITenantContext tena
         return ok ? Ok(new { ok, msg, id = created!.Id, network = ToNetworkDto(created) }) : BadRequest(new { ok, error = msg });
     }
 
-    // ===== Invoice_Invoice (Wave 1 + Wave 2) =====
+    // ===== Register/Create.cshtml (Đăng ký chuẩn NNT + tài khoản HĐĐT) =====
+    [HttpGet("register")]
+    public async Task<IActionResult> Registrations([FromQuery] string? q = null)
+        => Ok((await svc.NetworksAsync(q)).Where(r => r.RegistrationType == "CREATE").Select(ToNetworkDto));
+
+    [HttpGet("register/{id:int}")]
+    public async Task<IActionResult> Registration(int id)
+    {
+        var r = await svc.GetNetworkAsync(id);
+        return r == null ? NotFound(new { error = "Không tìm thấy hồ sơ đăng ký." }) : Ok(ToNetworkDto(r));
+    }
+
+    [HttpPost("register")]
+    public async Task<IActionResult> CreateRegistration([FromBody] CreateStandardRegReq r)
+    {
+        var nnt = MapNnt(r);
+        var reg = new NetworkRegistration
+        {
+            Mst = r.Mst ?? "",
+            OrgName = r.Name ?? "",
+            ShortName = r.ShortName,
+            DlCode = r.DlCode,
+            PackageIds = r.PackageIds,
+            QtyLicense = r.QtyLicense > 0 ? r.QtyLicense : 1,
+            DiscountCode = r.DiscountCode,
+            DiscountAmount = r.DiscountAmount,
+            TotalAmount = r.TotalAmount,
+            TotalAmountActual = r.TotalAmountActual,
+            PaymentCode = r.PaymentCode ?? "",
+            OrderStatus = r.OrderStatus ?? "PENDING",
+            UserCode = r.UserCode,
+            UserFullName = r.UserFullName,
+            IsUseCode = r.IsUseCode,
+            PaymentMethod = r.PaymentMethod,
+            ContractStartDate = r.ContractStartDate,
+            ContractEndDate = r.ContractEndDate,
+            AgencyTaxCode = r.AgencyTaxCode,
+            PartnerCode = r.PartnerCode,
+            Remark = r.Remark
+        };
+        var actor = User?.Identity?.Name ?? Request.Headers["X-User"].FirstOrDefault() ?? "register";
+        var (ok, msg, created) = await svc.CreateStandardRegistrationAsync(nnt, reg, r.Password, r.ConfirmPassword, actor);
+        return ok ? Ok(new { ok, msg, id = created!.Id, registration = ToNetworkDto(created) }) : BadRequest(new { ok, error = msg });
+    }
+
+    // ===== Register/CreateMaster.cshtml (Đăng ký gói Master + công ty con) =====
+    [HttpGet("masters")]
+    public async Task<IActionResult> Masters([FromQuery] string? q = null)
+        => Ok((await svc.MastersAsync(q)).Select(ToMasterDto));
+
+    [HttpGet("masters/{id:int}")]
+    public async Task<IActionResult> Master(int id)
+    {
+        var m = await svc.GetMasterAsync(id);
+        return m == null ? NotFound(new { error = "Không tìm thấy hồ sơ Master." }) : Ok(ToMasterDto(m));
+    }
+
+    [HttpPost("masters")]
+    public async Task<IActionResult> CreateMaster([FromBody] CreateMasterReq r)
+    {
+        var entity = new MasterRegistration
+        {
+            MasterCode = r.MasterCode ?? "",
+            MasterName = r.MasterName ?? "",
+            MasterTaxCode = r.MasterTaxCode ?? "",
+            ContractNo = r.ContractNo ?? "",
+            ContractDate = r.ContractDate ?? DateTime.Today,
+            ExpiryDate = r.ExpiryDate ?? DateTime.Today.AddYears(1),
+            TotalAllocatedInvoices = r.TotalAllocatedInvoices,
+            PricePerInvoice = r.PricePerInvoice,
+            DlCode = r.DlCode,
+            Address = r.Address,
+            ContactName = r.ContactName,
+            ContactPhone = r.ContactPhone,
+            ContactEmail = r.ContactEmail,
+            PackageIds = r.PackageIds,
+            PaymentMethod = r.PaymentMethod,
+            Status = r.Status ?? "PENDING",
+            Remark = r.Remark
+        };
+        var subs = r.SubAccounts?.Select(s => new MasterSubAccount
+        {
+            SubTaxCode = s.SubTaxCode ?? "",
+            SubCompanyName = s.SubCompanyName ?? "",
+            AssignedQuota = s.AssignedQuota,
+            UsedQuota = s.UsedQuota,
+            IsActive = s.IsActive ?? true,
+            Remark = s.Remark
+        }).ToList();
+        var actor = User?.Identity?.Name ?? Request.Headers["X-User"].FirstOrDefault() ?? "admin";
+        var (ok, msg, created) = await svc.CreateMasterAsync(entity, subs, actor);
+        return ok ? Ok(new { ok, msg, id = created!.Id, master = ToMasterDto(created) }) : BadRequest(new { ok, error = msg });
+    }
+
+    [HttpPut("masters/{id:int}")]
+    public async Task<IActionResult> UpdateMaster(int id, [FromBody] UpdateMasterReq r)
+    {
+        var existing = await svc.GetMasterAsync(id);
+        if (existing == null) return NotFound(new { ok = false, error = "Không tìm thấy hồ sơ Master." });
+        var upd = new MasterUpdateInput
+        {
+            MasterName = r.MasterName,
+            ContractNo = r.ContractNo,
+            ContractDate = r.ContractDate,
+            ExpiryDate = r.ExpiryDate,
+            TotalAllocatedInvoices = r.TotalAllocatedInvoices,
+            PricePerInvoice = r.PricePerInvoice,
+            DlCode = r.DlCode,
+            Address = r.Address,
+            ContactName = r.ContactName,
+            ContactPhone = r.ContactPhone,
+            ContactEmail = r.ContactEmail,
+            PackageIds = r.PackageIds,
+            PaymentMethod = r.PaymentMethod,
+            Status = r.Status,
+            Remark = r.Remark,
+            SubAccounts = r.SubAccounts?.Select(s => new MasterSubAccount
+            {
+                SubTaxCode = s.SubTaxCode ?? "",
+                SubCompanyName = s.SubCompanyName ?? "",
+                AssignedQuota = s.AssignedQuota,
+                UsedQuota = s.UsedQuota,
+                IsActive = s.IsActive ?? true,
+                Remark = s.Remark
+            }).ToList()
+        };
+        var actor = User?.Identity?.Name ?? Request.Headers["X-User"].FirstOrDefault() ?? "admin";
+        var (ok, msg, updated) = await svc.UpdateMasterAsync(id, upd, actor);
+        return ok ? Ok(new { ok, msg, master = ToMasterDto(updated!) }) : BadRequest(new { ok, error = msg });
+    }
+
+    // ===== Invoice_Invoice (Wave 1 + Wave 2 + Wave 3 Index filters) =====
     [HttpGet("invoices")]
     public async Task<IActionResult> Invoices(
         [FromQuery] InvoiceStatus? status,
         [FromQuery] int? nntId,
+        [FromQuery] string? mst = null,
+        [FromQuery] DateTime? fromdate = null,
+        [FromQuery] DateTime? todate = null,
+        [FromQuery] DateTime? ngayhdfrom = null,
+        [FromQuery] DateTime? ngayhdto = null,
+        [FromQuery] string? formno = null,
+        [FromQuery] string? sign = null,
+        [FromQuery] string? invoiceNo = null,
+        [FromQuery] string? customerNntName = null,
+        [FromQuery] string? customerMst = null,
+        [FromQuery] string? customerNntBuyerName = null,
+        [FromQuery] string? govId = null,
         [FromQuery] string? sourceInvoiceCode = null,
+        [FromQuery] string? invoiceStatus = null,
+        [FromQuery] string? invoiceCode = null,
         [FromQuery] string? flagCktm = null,
         [FromQuery] string? q = null)
-        => Ok((await svc.InvoicesAsync(status, nntId, sourceInvoiceCode, flagCktm, q)).Select(ToDto));
+        => Ok((await svc.InvoicesFilteredAsync(new InvoiceFilter
+        {
+            Status = status,
+            NntId = nntId,
+            Mst = mst,
+            FromDate = fromdate,
+            ToDate = todate,
+            NgayHdFrom = ngayhdfrom,
+            NgayHdTo = ngayhdto,
+            FormNo = formno,
+            Sign = sign,
+            InvoiceNo = invoiceNo,
+            CustomerNntName = customerNntName,
+            CustomerMst = customerMst,
+            CustomerNntBuyerName = customerNntBuyerName,
+            GovId = govId,
+            SourceInvoiceCode = sourceInvoiceCode,
+            InvoiceStatusText = invoiceStatus,
+            InvoiceCode = invoiceCode,
+            FlagCktm = flagCktm,
+            Q = q
+        })).Select(ToDto));
+
+    [HttpPost("invoices/{id:int}/provide-no")]
+    public async Task<IActionResult> ProvideInvoiceNo(int id)
+    {
+        var actor = User?.Identity?.Name ?? Request.Headers["X-User"].FirstOrDefault() ?? "admin";
+        var (ok, msg, inv) = await svc.ProvideInvoiceNoAsync(id, actor);
+        if (!ok && msg.Contains("Không tìm thấy")) return NotFound(new { ok = false, error = msg });
+        return ok ? Ok(new { ok, msg, invoice = ToDto(inv!) }) : BadRequest(new { ok, error = msg });
+    }
+
+    [HttpDelete("invoices/{id:int}")]
+    public async Task<IActionResult> DeleteDraftInvoice(int id)
+    {
+        var actor = User?.Identity?.Name ?? Request.Headers["X-User"].FirstOrDefault() ?? "admin";
+        var (ok, msg) = await svc.DeleteDraftInvoiceAsync(id, actor);
+        if (!ok && msg.Contains("Không tìm thấy")) return NotFound(new { ok = false, error = msg });
+        return ok ? Ok(new { ok, msg }) : BadRequest(new { ok, error = msg });
+    }
+
+    [HttpPost("invoices/{id:int}/lock")]
+    public async Task<IActionResult> LockInvoice(int id, [FromBody] LockReq? r = null)
+    {
+        var actor = User?.Identity?.Name ?? Request.Headers["X-User"].FirstOrDefault() ?? "admin";
+        var (ok, msg, inv) = await svc.SetInvoiceLockAsync(id, r?.Locked ?? true, actor);
+        if (!ok) return NotFound(new { ok = false, error = msg });
+        return Ok(new { ok, msg, invoice = ToDto(inv!) });
+    }
+
+    // ===== Invoice_TempInvoice (CreateReportbro.cshtml) =====
+    [HttpGet("temp-invoices")]
+    public async Task<IActionResult> TempInvoices([FromQuery] string? q = null)
+        => Ok((await svc.TempInvoicesAsync(q)).Select(ToTempInvoiceDto));
+
+    [HttpGet("temp-invoices/{id:int}")]
+    public async Task<IActionResult> TempInvoice(int id)
+    {
+        var t = await svc.GetTempInvoiceAsync(id);
+        return t == null ? NotFound(new { error = "Không tìm thấy mẫu hóa đơn / bảng kê tạm." }) : Ok(ToTempInvoiceDto(t));
+    }
+
+    [HttpGet("temp-invoices/reportbro-template")]
+    public IActionResult ReportbroTemplate()
+        => Ok(new
+        {
+            invoiceTGroupCode = "INVOICETEMGROUP_CUSTOMIZE",
+            reportbroJson = "{\"version\":2,\"documentProperties\":{\"pageFormat\":\"A4\",\"unit\":\"mm\",\"orientation\":\"portrait\"},\"docElements\":[{\"elementType\":\"text\",\"id\":1,\"x\":10,\"y\":10,\"width\":190,\"height\":20,\"content\":\"HÓA ĐƠN GIÁ TRỊ GIA TĂNG (REPORTBRO)\"}],\"parameters\":[{\"id\":1,\"name\":\"Items\",\"type\":\"array\"}]}"
+        });
+
+    [HttpPost("temp-invoices")]
+    public async Task<IActionResult> CreateTempInvoice([FromBody] CreateTempInvoiceReq r)
+    {
+        var entity = new TempInvoice
+        {
+            NntId = r.NntId,
+            TInvoiceCode = r.TInvoiceCode ?? "",
+            TInvoiceName = r.TInvoiceName ?? "",
+            InvoiceType = r.InvoiceType ?? "01GTKT",
+            FormNo = r.FormNo ?? "1",
+            Symbol = r.Symbol ?? "",
+            InvoiceTGroupCode = r.InvoiceTGroupCode ?? "INVOICETEMGROUP_CUSTOMIZE",
+            BatchNo = r.BatchNo,
+            StartInvoiceNo = r.StartInvoiceNo ?? 1,
+            EndInvoiceNo = r.EndInvoiceNo ?? 1000,
+            FlagCqtCode = r.FlagCqtCode ?? "C",
+            FlagStyleComma = r.FlagStyleComma ?? "0",
+            FlagActive = r.FlagActive ?? "1",
+            Status = r.Status ?? "DRAFT",
+            ReportbroJson = r.ReportbroJson,
+            Note = r.Note
+        };
+        var items = r.Items?.Select(it => new TempInvoiceItem
+        {
+            ItemCode = it.ItemCode,
+            ItemName = it.ItemName ?? "",
+            Unit = it.Unit,
+            Quantity = it.Quantity,
+            UnitPrice = it.UnitPrice,
+            VatRate = it.VatRate,
+            Note = it.Note
+        }).ToList();
+        var actor = User?.Identity?.Name ?? Request.Headers["X-User"].FirstOrDefault() ?? "admin";
+        var (ok, msg, created) = await svc.CreateTempInvoiceAsync(entity, items, actor);
+        return ok ? Ok(new { ok, msg, id = created!.Id, tempInvoice = ToTempInvoiceDto(created) }) : BadRequest(new { ok, error = msg });
+    }
+
+    [HttpPut("temp-invoices/{id:int}")]
+    public async Task<IActionResult> UpdateTempInvoice(int id, [FromBody] UpdateTempInvoiceReq r)
+    {
+        var existing = await svc.GetTempInvoiceAsync(id);
+        if (existing == null) return NotFound(new { ok = false, error = "Không tìm thấy mẫu hóa đơn / bảng kê tạm." });
+        var upd = new TempInvoiceUpdateInput
+        {
+            NntId = r.NntId,
+            TInvoiceName = r.TInvoiceName,
+            InvoiceType = r.InvoiceType,
+            FormNo = r.FormNo,
+            Symbol = r.Symbol,
+            InvoiceTGroupCode = r.InvoiceTGroupCode,
+            BatchNo = r.BatchNo,
+            StartInvoiceNo = r.StartInvoiceNo,
+            EndInvoiceNo = r.EndInvoiceNo,
+            FlagCqtCode = r.FlagCqtCode,
+            FlagStyleComma = r.FlagStyleComma,
+            FlagActive = r.FlagActive,
+            Status = r.Status,
+            ReportbroJson = r.ReportbroJson,
+            Note = r.Note,
+            Items = r.Items?.Select(it => new TempInvoiceItem
+            {
+                ItemCode = it.ItemCode,
+                ItemName = it.ItemName ?? "",
+                Unit = it.Unit,
+                Quantity = it.Quantity,
+                UnitPrice = it.UnitPrice,
+                VatRate = it.VatRate,
+                Note = it.Note
+            }).ToList()
+        };
+        var actor = User?.Identity?.Name ?? Request.Headers["X-User"].FirstOrDefault() ?? "admin";
+        var (ok, msg, updated) = await svc.UpdateTempInvoiceAsync(id, upd, actor);
+        return ok ? Ok(new { ok, msg, tempInvoice = ToTempInvoiceDto(updated!) }) : BadRequest(new { ok, error = msg });
+    }
 
     [HttpGet("invoices/{id:int}")]
     public async Task<IActionResult> Invoice(int id)
@@ -390,16 +787,50 @@ public class ApiV1Controller(ITvanService svc, ICache cache, ITenantContext tena
         n.ContactName, n.ContactPhone, n.Website,
         n.BizType, n.BizFieldCode, n.BizSizeCode,
         n.DlCode, n.PackageCode, n.NntType, n.QtyLicense, n.FlagActive,
+        n.TradeName, n.WardCode, n.ChiefAccountant, n.CertificateNo, n.IssueDate, n.IssueBy, n.MstTctnOut, n.MstTctnIn,
         n.LogLuDTimeUtc, n.LogLuBy
     };
 
     private static object ToNetworkDto(NetworkRegistration r) => new
     {
         r.Id, r.NntId, r.CreatedOrgId, r.Mst, r.OrgName, r.ShortName,
-        r.DlCode, r.SolutionCode, r.PackageIds, r.QtyLicense,
+        r.DlCode, r.SolutionCode, r.RegistrationType, r.PackageIds, r.QtyLicense,
         r.DiscountCode, r.DiscountAmount, r.TotalAmount, r.TotalAmountActual,
-        r.PaymentCode, r.OrderStatus, r.Remark, r.CreatedAt,
+        r.PaymentCode, r.OrderStatus, r.UserCode, r.UserFullName, r.IsUseCode,
+        r.PaymentMethod, r.ContractStartDate, r.ContractEndDate, r.AgencyTaxCode, r.PartnerCode,
+        r.Remark, r.CreatedAt,
         nnt = r.Nnt == null ? null : ToNntDto(r.Nnt)
+    };
+
+    private static object ToMasterDto(MasterRegistration m) => new
+    {
+        m.Id, m.MasterCode, m.MasterName, m.MasterTaxCode, m.ContractNo,
+        m.ContractDate, m.ExpiryDate, m.TotalAllocatedInvoices, m.PricePerInvoice, m.TotalAmount,
+        allocatedToSubs = m.SubAccounts.Sum(s => s.AssignedQuota),
+        remainingQuota = m.TotalAllocatedInvoices - m.SubAccounts.Sum(s => s.AssignedQuota),
+        m.DlCode, m.Address, m.ContactName, m.ContactPhone, m.ContactEmail,
+        m.PackageIds, m.PaymentMethod, m.Status, m.Remark, m.CreateBy, m.CreatedAt, m.UpdatedAt,
+        subAccounts = m.SubAccounts.Select(s => new
+        {
+            s.Id, s.MasterRegistrationId, s.SubTaxCode, s.SubCompanyName,
+            s.AssignedQuota, s.UsedQuota, s.IsActive, s.Remark
+        })
+    };
+
+    private static object ToTempInvoiceDto(TempInvoice t) => new
+    {
+        t.Id, t.NntId, nnt = t.Nnt?.Name, nntMst = t.Nnt?.Mst,
+        t.TInvoiceCode, t.TInvoiceName, t.InvoiceType, t.FormNo, t.Symbol, t.InvoiceTGroupCode,
+        t.BatchNo, t.StartInvoiceNo, t.EndInvoiceNo, t.LastInvoiceNo,
+        t.QtyUsed, t.QtyCancel, t.QtyRemain,
+        t.FlagCqtCode, t.FlagStyleComma, t.FlagActive, t.Status,
+        t.ReportbroJson, t.TotalAmountWithoutVat, t.TotalVatAmount, t.TotalAmount,
+        t.Note, t.CreateBy, t.CreatedAt, t.UpdatedAt,
+        items = t.Items.OrderBy(i => i.Idx).Select(it => new
+        {
+            it.Id, it.Idx, it.ItemCode, it.ItemName, it.Unit,
+            it.Quantity, it.UnitPrice, it.AmountWithoutVat, it.VatRate, it.VatAmount, it.TotalAmount, it.Note
+        })
     };
 
     private static object ToDto(Invoice i) => new
@@ -414,7 +845,8 @@ public class ApiV1Controller(ITvanService svc, ICache cache, ITenantContext tena
         i.CustomerNntPhone, i.CustomerNntEmail, i.EmailSend, i.CustomerNntAccNo, i.CustomerNntBankName,
         i.GovIdType, i.GovId,
         i.PaymentMethodCode, i.CurrencyCode, i.CurrencyRate,
-        i.Amount, i.VatRate, vat = i.VatAmount, i.TotalValFees, i.TotalValDiscount, i.TotalValPmt, total = i.Total,
+        i.Amount, totalAmountWithoutVat = i.Amount, i.VatRate, vat = i.VatAmount, totalVatAmount = i.VatAmount,
+        i.TotalValFees, i.TotalValDiscount, i.TotalValPmt, total = i.Total, totalAmount = i.Total,
         i.ValGoodsNotDeclareTax, i.ValGoodsNotTaxable, i.ValGoodsNotChargeTax,
         i.ValGoodsVat5, i.ValVat5, i.ValGoodsVat8, i.ValVat8, i.ValGoodsVat10, i.ValVat10,
         i.AmountInWords,
@@ -422,6 +854,7 @@ public class ApiV1Controller(ITvanService svc, ICache cache, ITenantContext tena
         i.InvoiceCf6, i.InvoiceCf7, i.InvoiceCf8, i.InvoiceCf9, i.InvoiceCf10,
         i.AttachedFileName, i.AttachedFilePath, i.Remark,
         i.SignedDate, i.SerialNumberCa, i.CreateBy,
+        i.SendEmailDTimeUtc, i.FlagChange, i.IsLocked,
         status = (int)i.Status, statusText = Ui.Inv(i.Status).text, statusCss = Ui.Inv(i.Status).css,
         i.TctCode, i.RejectReason, i.IssuedDate, i.SentAt, i.CreatedAt, i.LogLuDTimeUtc, i.LogLuBy,
         details = i.Details.OrderBy(d => d.Idx).Select(d => new
@@ -592,4 +1025,177 @@ public class InvoiceDtlReq
     public string? InvoiceDcf4 { get; set; }
     public string? InvoiceDcf5 { get; set; }
     public string? Remark { get; set; }
+}
+
+public class NntProfileUpdateReq
+{
+    public string? Mst { get; set; }
+    public string? Name { get; set; }
+    public string? ShortName { get; set; }
+    public string? TradeName { get; set; }
+    public string? Address { get; set; }
+    public string? ProvinceCode { get; set; }
+    public string? DistrictCode { get; set; }
+    public string? WardCode { get; set; }
+    public string? GovTaxId { get; set; }
+    public string? PresentBy { get; set; }
+    public string? DirectorName { get; set; }
+    public string? NntPosition { get; set; }
+    public string? ChiefAccountant { get; set; }
+    public string? PresentIdNo { get; set; }
+    public string? PresentIdType { get; set; }
+    public DateTime? DateOfBirth { get; set; }
+    public string? Gender { get; set; }
+    public string? BusinessRegNo { get; set; }
+    public string? CertificateNo { get; set; }
+    public DateTime? IssueDate { get; set; }
+    public string? IssueBy { get; set; }
+    public string? NntMobile { get; set; }
+    public string? NntPhone { get; set; }
+    public string? NntFax { get; set; }
+    public string? ContactName { get; set; }
+    public string? ContactPhone { get; set; }
+    public string? Email { get; set; }
+    public string? Website { get; set; }
+    public string? AccNo { get; set; }
+    public string? AccHolder { get; set; }
+    public string? BankName { get; set; }
+    public string? BizType { get; set; }
+    public string? BizFieldCode { get; set; }
+    public string? BizSizeCode { get; set; }
+    public string? DlCode { get; set; }
+    public string? MstTctnOut { get; set; }
+    public string? MstTctnIn { get; set; }
+    public string? Remark { get; set; }
+    public string? FlagActive { get; set; }
+}
+
+public class LockReq { public bool Locked { get; set; } = true; }
+
+public class NntCksReq
+{
+    public string? CaNumber { get; set; }
+    public string? CaOrg { get; set; }
+    public string? Subject { get; set; }
+    public string? CaEffDTimeUtcStart { get; set; }
+    public string? CaEffDTimeUtcEnd { get; set; }
+    public string? FlagActive { get; set; }
+}
+
+public class CreateStandardRegReq : CreateNetworkReq
+{
+    public string? UserCode { get; set; }
+    public string? UserFullName { get; set; }
+    public string? Password { get; set; }
+    public string? ConfirmPassword { get; set; }
+    public bool IsUseCode { get; set; } = true;
+    public string? PaymentMethod { get; set; }
+    public DateTime? ContractStartDate { get; set; }
+    public DateTime? ContractEndDate { get; set; }
+    public string? AgencyTaxCode { get; set; }
+    public string? PartnerCode { get; set; }
+}
+
+public class MasterSubReq
+{
+    public string? SubTaxCode { get; set; }
+    public string? SubCompanyName { get; set; }
+    public int AssignedQuota { get; set; }
+    public int UsedQuota { get; set; }
+    public bool? IsActive { get; set; }
+    public string? Remark { get; set; }
+}
+
+public class CreateMasterReq
+{
+    public string? MasterCode { get; set; }
+    public string? MasterName { get; set; }
+    public string? MasterTaxCode { get; set; }
+    public string? ContractNo { get; set; }
+    public DateTime? ContractDate { get; set; }
+    public DateTime? ExpiryDate { get; set; }
+    public int TotalAllocatedInvoices { get; set; }
+    public decimal PricePerInvoice { get; set; }
+    public string? DlCode { get; set; }
+    public string? Address { get; set; }
+    public string? ContactName { get; set; }
+    public string? ContactPhone { get; set; }
+    public string? ContactEmail { get; set; }
+    public string? PackageIds { get; set; }
+    public string? PaymentMethod { get; set; }
+    public string? Status { get; set; }
+    public string? Remark { get; set; }
+    public List<MasterSubReq>? SubAccounts { get; set; }
+}
+
+public class UpdateMasterReq
+{
+    public string? MasterName { get; set; }
+    public string? ContractNo { get; set; }
+    public DateTime? ContractDate { get; set; }
+    public DateTime? ExpiryDate { get; set; }
+    public int? TotalAllocatedInvoices { get; set; }
+    public decimal? PricePerInvoice { get; set; }
+    public string? DlCode { get; set; }
+    public string? Address { get; set; }
+    public string? ContactName { get; set; }
+    public string? ContactPhone { get; set; }
+    public string? ContactEmail { get; set; }
+    public string? PackageIds { get; set; }
+    public string? PaymentMethod { get; set; }
+    public string? Status { get; set; }
+    public string? Remark { get; set; }
+    public List<MasterSubReq>? SubAccounts { get; set; }
+}
+
+public class TempInvoiceItemReq
+{
+    public string? ItemCode { get; set; }
+    public string? ItemName { get; set; }
+    public string? Unit { get; set; }
+    public decimal Quantity { get; set; }
+    public decimal UnitPrice { get; set; }
+    public decimal VatRate { get; set; } = 10m;
+    public string? Note { get; set; }
+}
+
+public class CreateTempInvoiceReq
+{
+    public int? NntId { get; set; }
+    public string? TInvoiceCode { get; set; }
+    public string? TInvoiceName { get; set; }
+    public string? InvoiceType { get; set; }
+    public string? FormNo { get; set; }
+    public string? Symbol { get; set; }
+    public string? InvoiceTGroupCode { get; set; }
+    public string? BatchNo { get; set; }
+    public int? StartInvoiceNo { get; set; }
+    public int? EndInvoiceNo { get; set; }
+    public string? FlagCqtCode { get; set; }
+    public string? FlagStyleComma { get; set; }
+    public string? FlagActive { get; set; }
+    public string? Status { get; set; }
+    public string? ReportbroJson { get; set; }
+    public string? Note { get; set; }
+    public List<TempInvoiceItemReq>? Items { get; set; }
+}
+
+public class UpdateTempInvoiceReq
+{
+    public int? NntId { get; set; }
+    public string? TInvoiceName { get; set; }
+    public string? InvoiceType { get; set; }
+    public string? FormNo { get; set; }
+    public string? Symbol { get; set; }
+    public string? InvoiceTGroupCode { get; set; }
+    public string? BatchNo { get; set; }
+    public int? StartInvoiceNo { get; set; }
+    public int? EndInvoiceNo { get; set; }
+    public string? FlagCqtCode { get; set; }
+    public string? FlagStyleComma { get; set; }
+    public string? FlagActive { get; set; }
+    public string? Status { get; set; }
+    public string? ReportbroJson { get; set; }
+    public string? Note { get; set; }
+    public List<TempInvoiceItemReq>? Items { get; set; }
 }
