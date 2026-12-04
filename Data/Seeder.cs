@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using MiniTVAN.Models;
 namespace MiniTVAN.Data;
 
-public static class Seeder
+public static partial class Seeder
 {
     public static async Task SeedAsync(AppDbContext db)
     {
@@ -487,6 +487,7 @@ public static class Seeder
             );
             await db.SaveChangesAsync();
         }
+        await SeedTurboBAsync(db);
     }
 
     // Bẫy #28: EnsureCreated() là NO-OP khi file SQLite cũ đã tồn tại → tự thêm bảng/cột idempotent

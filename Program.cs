@@ -20,6 +20,7 @@ builder.Services.AddDbContext<AppDbContext>(o =>
 });
 builder.Services.AddScoped<ITenantContext, TenantContext>();
 builder.Services.AddScoped<ITvanService, TvanService>();
+builder.Services.AddScoped<ITurboBService, TurboBService>();
 builder.Services.AddFleetObs();   // Redis cache + Swagger + endpoints explorer
 builder.Services.AddControllersWithViews();
 

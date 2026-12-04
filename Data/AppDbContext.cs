@@ -3,7 +3,7 @@ using MiniTVAN.Models;
 
 namespace MiniTVAN.Data;
 
-public class AppDbContext : DbContext
+public partial class AppDbContext : DbContext
 {
     private readonly Guid _orgId;
     public AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext tenant) : base(options) => _orgId = tenant.OrgId;
@@ -152,6 +152,7 @@ public class AppDbContext : DbContext
             e.HasOne(x => x.Nnt).WithMany().HasForeignKey(x => x.NntId);
             e.HasQueryFilter(x => x.OrgId == _orgId);
         });
+        OnModelCreatingTurboB(b);
     }
 
     public override int SaveChanges() { StampOrg(); return base.SaveChanges(); }
