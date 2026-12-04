@@ -1,0 +1,171 @@
+@model List<MiniTVAN.Services.NntListRow>
+@{
+    ViewData["Title"] = "Danh sách khách hàng (NNT)";
+    var dealers = ViewBag.Dealers as List<MiniTVAN.Models.MstDealer> ?? new();
+    string dlcode = ViewBag.DLCode ?? "";
+    string mst = ViewBag.MST ?? "";
+    string nntfullname = ViewBag.NNTFullName ?? "";
+    string contactemail = ViewBag.ContactEmail ?? "";
+    string contactphone = ViewBag.ContactPhone ?? "";
+    string flagactive = ViewBag.FlagActive ?? "";
+    int page = ViewBag.Page ?? 1;
+    int pageSize = ViewBag.PageSize ?? 15;
+    int totalPages = ViewBag.TotalPages ?? 1;
+    int itemsCount = ViewBag.ItemsCount ?? 0;
+}
+<!-- port 1:1 ListNNT.cshtml — Mst_NNT -->
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h1 class="h4 fw-bold mb-1">Danh sách khách hàng (NNT) <small class="text-muted fw-normal fs-6">port 1:1 ListNNT.cshtml — Mst_NNT</small></h1>
+        <div class="text-muted small">Tra cứu người nộp thuế theo Đại lý, Mã khách hàng (MST), Tên, Email, ĐT, Trạng thái</div>
+    </div>
+    <div class="d-flex gap-2">
+        <a class="btn btn-outline-success btn-sm"
+           href="/Mst_NNT/ExportidnAdmin?dlcode=@Uri.EscapeDataString(dlcode)&mst=@Uri.EscapeDataString(mst)&nntfullname=@Uri.EscapeDataString(nntfullname)&contactemail=@Uri.EscapeDataString(contactemail)&contactphone=@Uri.EscapeDataString(contactphone)&flagactive=@Uri.EscapeDataString(flagactive)">
+            <i class="bi bi-file-earmark-excel me-1"></i>Export CSV
+        </a>
+        <a class="btn btn-primary btn-sm" href="/Nnt/UpdateidnAdmin"><i class="bi bi-plus-circle me-1"></i>Cập nhật ĐVTV</a>
+    </div>
+</div>
+
+<div class="card mb-3">
+    <div class="card-body">
+        <form method="get" action="/Mst_NNT/ListNNT" class="row g-2 align-items-end">
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Mã đại lý</label>
+                <select name="dlcode" class="form-select form-select-sm">
+                    <option value="">-- Tất cả --</option>
+                    @foreach (var d in dealers)
+                    {
+                        <option value="@d.DLCode" selected="@(dlcode == d.DLCode)">@d.DLCode - @d.DLName</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Mã khách hàng (MST)</label>
+                <input name="mst" value="@mst" class="form-control form-control-sm" placeholder="0101243150" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Tên khách hàng</label>
+                <input name="nntfullname" value="@nntfullname" class="form-control form-control-sm" placeholder="Tên doanh nghiệp" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Email liên hệ</label>
+                <input name="contactemail" value="@contactemail" class="form-control form-control-sm" placeholder="kt@@..." />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Điện thoại liên hệ</label>
+                <input name="contactphone" value="@contactphone" class="form-control form-control-sm" placeholder="09..." />
+            </div>
+            <div class="col-md-1">
+                <label class="form-label small fw-semibold">Trạng thái</label>
+                <select name="flagactive" class="form-select form-select-sm">
+                    <option value="" selected="@(string.IsNullOrEmpty(flagactive))">Tất cả</option>
+                    <option value="1" selected="@(flagactive == "1")">Active</option>
+                    <option value="0" selected="@(flagactive == "0")">Inactive</option>
+                </select>
+            </div>
+            <div class="col-md-1">
+                <button type="submit" class="btn btn-primary btn-sm w-100"><i class="bi bi-search"></i></button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <span class="fw-semibold">Kết quả (@itemsCount NNT)</span>
+        <span class="text-muted small">Trang @(page) / @totalPages</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover table-sm align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th class="text-center">STT</th>
+                    <th>Thao tác</th>
+                    <th>Mã khách hàng</th>
+                    <th>Tên khách hàng</th>
+                    <th>Địa chỉ</th>
+                    <th>Xã/Phường/Quận</th>
+                    <th>Tỉnh/Thành phố</th>
+                    <th>Người liên hệ</th>
+                    <th>Email liên hệ</th>
+                    <th>ĐT liên hệ</th>
+                    <th class="text-center">Trạng thái</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Count == 0)
+                {
+                    <tr><td colspan="11" class="text-center text-muted py-4">Không tìm thấy khách hàng phù hợp.</td></tr>
+                }
+                else
+                {
+                    var idx = (page - 1) * pageSize;
+                    foreach (var item in Model)
+                    {
+                        idx++;
+                        <tr>
+                            <td class="text-center">@idx</td>
+                            <td>
+                                <div class="d-flex gap-1">
+                                    <a class="btn btn-outline-primary btn-sm py-0 px-1" href="/Nnt/UpdateidnAdmin/@item.Id" title="Sửa"><i class="bi bi-pencil"></i></a>
+                                    <form method="post" action="/Mst_NNT/DeleteNNT" class="d-inline js-delete-nnt-form">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="mst" value="@item.MST" />
+                                        <button type="button" class="btn btn-outline-danger btn-sm py-0 px-1 js-btn-delete-nnt" data-mst="@item.MST" title="Ngừng kích hoạt"><i class="bi bi-trash"></i></button>
+                                    </form>
+                                </div>
+                            </td>
+                            <td class="fw-semibold">@item.MST</td>
+                            <td>@item.NNTFullName</td>
+                            <td>@item.NNTAddress</td>
+                            <td>@item.DistrictName</td>
+                            <td>@item.ProvinceName</td>
+                            <td>@item.ContactName</td>
+                            <td>@item.ContactEmail</td>
+                            <td>@item.ContactPhone</td>
+                            <td class="text-center">
+                                @if (item.FlagActive == "1")
+                                {
+                                    <span class="badge bg-success">Active</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-danger">Inactive</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+    @if (totalPages > 1)
+    {
+        <div class="card-footer bg-white d-flex justify-content-between align-items-center">
+            <div class="small text-muted">Hiển thị @Model.Count / @itemsCount</div>
+            <ul class="pagination pagination-sm mb-0">
+                @for (int p = 1; p <= totalPages; p++)
+                {
+                    var href = $"/Mst_NNT/ListNNT?dlcode={Uri.EscapeDataString(dlcode)}&mst={Uri.EscapeDataString(mst)}&nntfullname={Uri.EscapeDataString(nntfullname)}&contactemail={Uri.EscapeDataString(contactemail)}&contactphone={Uri.EscapeDataString(contactphone)}&flagactive={Uri.EscapeDataString(flagactive)}&page={p}&pageSize={pageSize}";
+                    <li class="page-item @(p == page ? "active" : "")"><a class="page-link" href="@href">@p</a></li>
+                }
+            </ul>
+        </div>
+    }
+</div>
+
+@section Scripts {
+<script>
+document.querySelectorAll('.js-btn-delete-nnt').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+        var mst = btn.getAttribute('data-mst') || '';
+        if (confirm('Đồng ý ngừng kích hoạt NNT "' + mst + '" ?')) {
+            var form = btn.closest('form');
+            if (form) form.submit();
+        }
+    });
+});
+</script>
+}

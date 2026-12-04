@@ -81,7 +81,7 @@ public partial class AppDbContext
 
         b.Entity<RptSvInvoiceSummary01>(e =>
         {
-            e.HasIndex(x => new { x.OrgId, x.Month, x.MST, x.FormNo, x.Sign });
+            e.HasIndex(x => new { x.OrgId, x.Month, x.MST, x.FormNo, x.Sign }).IsUnique();
             e.HasQueryFilter(x => x.OrgId == _orgId);
         });
     }

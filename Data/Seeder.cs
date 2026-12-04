@@ -488,6 +488,7 @@ public static partial class Seeder
             await db.SaveChangesAsync();
         }
         await SeedTurboBAsync(db);
+        await SeedTurboBWave2Async(db);
     }
 
     // Bẫy #28: EnsureCreated() là NO-OP khi file SQLite cũ đã tồn tại → tự thêm bảng/cột idempotent

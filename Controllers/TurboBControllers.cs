@@ -240,7 +240,7 @@ public class LoadDataController(ITurboBService tb) : Controller
     [HttpPost("/LoadData/LoadMst_District")]
     public async Task<IActionResult> LoadMst_District(string? provincecode = "01", string? format = null)
     {
-        var items = await tb.LoadMstDistrictAsync(provincecode, inSolution: false, requireProvince: !string.IsNullOrEmpty(provincecode));
+        var items = await tb.LoadMstDistrictAsync(provincecode, inSolution: false, requireProvince: true);
         if (string.Equals(format, "fragment", StringComparison.OrdinalIgnoreCase))
         {
             ViewBag.FragmentOnly = true;
@@ -291,7 +291,7 @@ public class AdminBaseController(ITurboBService tb) : Controller
     [HttpPost("/AdminBase/LoadMst_DistrictInSolution")]
     public async Task<IActionResult> LoadMst_DistrictInSolution(string? provincecode = "01", string? format = null)
     {
-        var items = await tb.LoadMstDistrictAsync(provincecode, inSolution: true, requireProvince: !string.IsNullOrEmpty(provincecode));
+        var items = await tb.LoadMstDistrictAsync(provincecode, inSolution: true, requireProvince: true);
         if (string.Equals(format, "fragment", StringComparison.OrdinalIgnoreCase))
         {
             ViewBag.FragmentOnly = true;

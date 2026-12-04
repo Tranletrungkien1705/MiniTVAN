@@ -48,14 +48,24 @@ public class SysUserPatch
     public string? OrganCode { get; set; }
     public string? DepartmentCode { get; set; }
     public string? Position { get; set; }
+    public string? UUID { get; set; }
     public string? FlagDLAdmin { get; set; }
     public string? FlagSysAdmin { get; set; }
     public string? FlagNNTAdmin { get; set; }
     public string? FlagActive { get; set; }
     public string? FlagBG { get; set; }
+    public string? ACId { get; set; }
+    public string? ACAvatar { get; set; }
+    public string? ACEmail { get; set; }
     public string? ACLanguage { get; set; }
+    public string? ACName { get; set; }
+    public string? ACPhone { get; set; }
     public string? ACTimeZone { get; set; }
+    public string? MoOrganCode { get; set; }
+    public string? MoOrganName { get; set; }
+    public string? MdeptDepartmentCode { get; set; }
     public string? MdeptDepartmentName { get; set; }
+    public string? MnntOrgID { get; set; }
     public string? CustomerCodeSys { get; set; }
 }
 
@@ -364,14 +374,24 @@ public class TurboBService(AppDbContext db) : ITurboBService
         if (p.OrganCode != null) user.OrganCode = p.OrganCode.Trim();
         if (p.DepartmentCode != null) user.DepartmentCode = p.DepartmentCode.Trim();
         if (p.Position != null) user.Position = p.Position.Trim();
+        if (p.UUID != null) user.UUID = p.UUID.Trim();
         if (p.FlagDLAdmin != null) user.FlagDLAdmin = p.FlagDLAdmin.Trim();
         if (p.FlagSysAdmin != null) user.FlagSysAdmin = p.FlagSysAdmin.Trim();
         if (p.FlagNNTAdmin != null) user.FlagNNTAdmin = p.FlagNNTAdmin.Trim();
         if (p.FlagActive != null) user.FlagActive = p.FlagActive.Trim();
         if (p.FlagBG != null) user.FlagBG = p.FlagBG.Trim();
+        if (p.ACId != null) user.ACId = p.ACId.Trim();
+        if (p.ACAvatar != null) user.ACAvatar = p.ACAvatar.Trim();
+        if (p.ACEmail != null) user.ACEmail = p.ACEmail.Trim();
         if (p.ACLanguage != null) user.ACLanguage = p.ACLanguage.Trim();
+        if (p.ACName != null) user.ACName = p.ACName.Trim();
+        if (p.ACPhone != null) user.ACPhone = p.ACPhone.Trim();
         if (p.ACTimeZone != null) user.ACTimeZone = p.ACTimeZone.Trim();
+        if (p.MoOrganCode != null) user.MoOrganCode = p.MoOrganCode.Trim();
+        if (p.MoOrganName != null) user.MoOrganName = p.MoOrganName.Trim();
+        if (p.MdeptDepartmentCode != null) user.MdeptDepartmentCode = p.MdeptDepartmentCode.Trim();
         if (p.MdeptDepartmentName != null) user.MdeptDepartmentName = p.MdeptDepartmentName.Trim();
+        if (p.MnntOrgID != null) user.MnntOrgID = p.MnntOrgID.Trim();
         if (p.CustomerCodeSys != null) user.CustomerCodeSys = p.CustomerCodeSys.Trim();
         user.LogLUDTimeUTC = DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss");
         user.LogLUBy = actor;
@@ -387,29 +407,29 @@ public class TurboBService(AppDbContext db) : ITurboBService
             return (false, "Mã người dùng trống!");
 
         if (string.IsNullOrWhiteSpace(oldPassword))
-            return (false, "Mật khẩu cũ không được trống!");
+            return (false, $"{TurboBErrors.SysUserInvalidPasswordOld}: Mật khẩu cũ không được trống!");
         oldPassword = oldPassword.Trim();
         if (oldPassword.Length < 6)
-            return (false, "Mật khẩu cũ từ 6 ký tự trở lên!");
+            return (false, $"{TurboBErrors.SysUserInvalidPasswordOld}: Mật khẩu cũ từ 6 ký tự trở lên!");
 
         if (string.IsNullOrWhiteSpace(newPassword))
-            return (false, "Mật khẩu mới trống!");
+            return (false, $"{TurboBErrors.SysUserInvalidPasswordNew}: Mật khẩu mới trống!");
         newPassword = newPassword.Trim();
         if (newPassword.Length < 6)
-            return (false, "Mật khẩu mới từ 6 ký tự trở lên!");
+            return (false, $"{TurboBErrors.SysUserInvalidPasswordNew}: Mật khẩu mới từ 6 ký tự trở lên!");
 
         if (string.IsNullOrWhiteSpace(confirmPassword))
-            return (false, "Nhập lại khẩu mới trống!");
+            return (false, $"{TurboBErrors.SysUserInvalidPasswordNew}: Nhập lại khẩu mới trống!");
         confirmPassword = confirmPassword.Trim();
         if (!string.Equals(newPassword, confirmPassword, StringComparison.Ordinal))
-            return (false, "Nhập lại mật khẩu mới không đúng, vui lòng nhập lại!");
+            return (false, $"{TurboBErrors.SysUserInvalidPasswordNew}: Nhập lại mật khẩu mới không đúng, vui lòng nhập lại!");
 
         var user = await db.SysUserAccounts.FirstOrDefaultAsync(u => u.UserCode == uc && u.FlagActive == "1");
         if (user == null)
             return (false, $"Mã người dùng '{uc}' không có trong hệ thống!");
 
         if (!VerifyPassword(oldPassword, user.UserPasswordHash))
-            return (false, "Mật khẩu cũ không đúng!");
+            return (false, $"{TurboBErrors.SysUserInvalidPasswordOld}: Mật khẩu cũ không đúng!");
 
         user.UserPasswordHash = HashPassword(newPassword);
         user.LogLUDTimeUTC = DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss");
@@ -581,7 +601,9 @@ public class TurboBService(AppDbContext db) : ITurboBService
 
     public async Task<(List<SysObject> objects, List<string> selectedObjectCodes)> GetSysObjectsForGroupAsync(string? groupCode)
     {
-        var objs = await GetSysObjectsAsync(null, "1");
+        var objs = (await GetSysObjectsAsync(null, "1"))
+            .Where(o => !string.Equals(o.ObjectType, "FUNC", StringComparison.OrdinalIgnoreCase))
+            .ToList();
         if (string.IsNullOrWhiteSpace(groupCode))
             return (objs, new List<string>());
 
@@ -598,6 +620,9 @@ public class TurboBService(AppDbContext db) : ITurboBService
         var gc = (groupCode ?? "").Trim();
         if (string.IsNullOrWhiteSpace(gc))
             return (false, "Mã nhóm người dùng trống!");
+
+        if (!await db.SysGroups.AnyAsync(g => g.GroupCode == gc))
+            return (false, $"Nhóm người dùng '{gc}' không tồn tại trong hệ thống!");
 
         var cleanCodes = (objectCodes ?? new List<string>())
             .Where(x => !string.IsNullOrWhiteSpace(x))
@@ -664,6 +689,9 @@ public class TurboBService(AppDbContext db) : ITurboBService
         var gc = (groupCode ?? "").Trim();
         if (string.IsNullOrWhiteSpace(gc))
             return (false, "Mã nhóm người dùng trống!");
+
+        if (!await db.SysGroups.AnyAsync(g => g.GroupCode == gc))
+            return (false, $"Nhóm người dùng '{gc}' không tồn tại trong hệ thống!");
 
         var cleanUsers = (userCodes ?? new List<string>())
             .Where(x => !string.IsNullOrWhiteSpace(x))
@@ -848,12 +876,19 @@ public class TurboBService(AppDbContext db) : ITurboBService
             return (false, $"{TurboBErrors.RptSummaryInvalidMonth}: Tháng/Ngày báo cáo không được trống.", null);
         if (string.IsNullOrWhiteSpace(row.MST))
             return (false, $"{TurboBErrors.RptSummaryInvalidMst}: Mã số thuế không được trống.", null);
+        if (string.IsNullOrWhiteSpace(row.FormNo))
+            return (false, $"{TurboBErrors.RptSummaryInvalidFormNo}: Mẫu số hóa đơn không được trống.", null);
+        if (string.IsNullOrWhiteSpace(row.Sign))
+            return (false, $"{TurboBErrors.RptSummaryInvalidSign}: Ký hiệu hóa đơn không được trống.", null);
 
         row.Month = row.Month.Trim();
         row.MST = row.MST.Trim();
-        row.FormNo = string.IsNullOrWhiteSpace(row.FormNo) ? "1" : row.FormNo.Trim();
-        row.Sign = string.IsNullOrWhiteSpace(row.Sign) ? "1C26TAA" : row.Sign.Trim();
+        row.FormNo = row.FormNo.Trim();
+        row.Sign = row.Sign.Trim();
         row.InvoiceType = string.IsNullOrWhiteSpace(row.InvoiceType) ? "01GTKT" : row.InvoiceType.Trim();
+        if (await db.RptSvInvoiceSummary01s.AnyAsync(x => x.Month == row.Month && x.MST == row.MST && x.FormNo == row.FormNo && x.Sign == row.Sign))
+            return (false, $"{TurboBErrors.RptSummaryMonthExist}: Đã tồn tại báo cáo kỳ '{row.Month}' cho MST '{row.MST}' ({row.FormNo}/{row.Sign}).", null);
+
         if (row.TotalIssued <= 0 && row.EndInvoiceNo >= row.StartInvoiceNo && row.EndInvoiceNo > 0)
             row.TotalIssued = row.EndInvoiceNo - row.StartInvoiceNo + 1;
         row.LogLUDTimeUTC = DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss");
@@ -866,7 +901,7 @@ public class TurboBService(AppDbContext db) : ITurboBService
     public async Task<(bool ok, string msg, RptSvInvoiceSummary01? row)> UpdateRptInvoiceSummary01Async(int id, RptSummary01Patch p, string actor = "admin")
     {
         var row = await db.RptSvInvoiceSummary01s.FirstOrDefaultAsync(x => x.Id == id);
-        if (row == null) return (false, $"Không tìm thấy bản ghi báo cáo #{id}.", null);
+        if (row == null) return (false, $"{TurboBErrors.RptSummaryMonthNotFound}: Không tìm thấy bản ghi báo cáo #{id}.", null);
 
         if (p.Month != null) row.Month = p.Month.Trim();
         if (p.MST != null) row.MST = p.MST.Trim();

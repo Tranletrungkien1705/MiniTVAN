@@ -1,0 +1,123 @@
+@model List<MiniTVAN.Models.MapUserInNotifyType>
+@{
+    ViewData["Title"] = "Phân quyền nhận thông báo";
+    var notifyTypes = ViewBag.NotifyTypes as List<MiniTVAN.Models.MstNotifyType> ?? new();
+    var users = ViewBag.Users as List<MiniTVAN.Models.MstManageNotify> ?? new();
+    string q = ViewBag.Q ?? "";
+    string notifyTypeFilter = ViewBag.NotifyType ?? "";
+}
+<!-- port 1:1 BindDataMap_UserInNotifyType.cshtml — Map_UserInNotifyType -->
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h1 class="h4 fw-bold mb-1">Phân quyền người dùng nhận thông báo <small class="text-muted fw-normal fs-6">port 1:1 BindDataMap_UserInNotifyType.cshtml — Map_UserInNotifyType</small></h1>
+        <div class="text-muted small">Ma trận cấu hình FlagNotify (1 = Có, 0 = Không) theo UserCode × NotifyType</div>
+    </div>
+    <a class="btn btn-outline-primary btn-sm" href="/Notification/Setting"><i class="bi bi-sliders me-1"></i>Cài đặt thông báo</a>
+</div>
+
+<div class="card mb-3">
+    <div class="card-body">
+        <form method="get" action="/Map_UserInNotifyType/BindDataMap_UserInNotifyType" class="row g-2 align-items-end">
+            <div class="col-md-5">
+                <label class="form-label small fw-semibold">Tìm người dùng (UserCode / UserName)</label>
+                <input name="q" value="@q" class="form-control form-control-sm" placeholder="admin@@..." />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">Loại thông báo</label>
+                <select name="notifyType" class="form-select form-select-sm">
+                    <option value="">-- Tất cả --</option>
+                    @foreach (var nt in notifyTypes)
+                    {
+                        <option value="@nt.NotifyType" selected="@(notifyTypeFilter == nt.NotifyType)">@nt.NotifyType — @nt.NotifyDesc</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3">
+                <button type="submit" class="btn btn-primary btn-sm w-100"><i class="bi bi-search me-1"></i>Tìm kiếm</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<form method="post" action="/Map_UserInNotifyType/Save" id="mapNotifyForm">
+    @Html.AntiForgeryToken()
+    <div class="card">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center">
+            <span class="fw-semibold">Ma trận phân quyền (@users.Count người dùng × @notifyTypes.Count loại thông báo)</span>
+            <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-save me-1"></i>Lưu phân quyền</button>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-bordered table-hover table-sm align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th class="text-center" style="width:50px">STT</th>
+                        <th>Mã người dùng</th>
+                        <th>Tên người dùng</th>
+                        @foreach (var nt in notifyTypes)
+                        {
+                            <th class="text-center">
+                                <div>@nt.NotifyDesc</div>
+                                <div class="small text-muted fw-normal">@nt.NotifyType</div>
+                                <div class="form-check form-check-inline mt-1">
+                                    <input class="form-check-input js-check-all-col" type="checkbox" data-notifytype="@nt.NotifyType" id="colAll_@nt.NotifyType" />
+                                    <label class="form-check-label small" for="colAll_@nt.NotifyType">Tất cả</label>
+                                </div>
+                            </th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @{
+                        var idx = 0;
+                        foreach (var u in users)
+                        {
+                            idx++;
+                            <tr>
+                                <td class="text-center">@idx</td>
+                                <td class="fw-semibold">@u.UserCode</td>
+                                <td>@u.UserName</td>
+                                @foreach (var nt in notifyTypes)
+                                {
+                                    var map = Model.FirstOrDefault(m => m.UserCode == u.UserCode && m.NotifyType == nt.NotifyType);
+                                    bool isOn = map != null && map.FlagNotify == "1";
+                                    var pairVal = $"{u.UserCode}|{nt.NotifyType}";
+                                    <td class="text-center">
+                                        <label class="d-inline-flex align-items-center gap-1 mb-0">
+                                            <input type="checkbox" name="pairs" value="@pairVal" class="form-check-input js-notify-cell" data-notifytype="@nt.NotifyType" @(isOn ? "checked" : null) />
+                                            <span class="small js-notify-lbl">@(isOn ? "Có" : "Không")</span>
+                                        </label>
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</form>
+
+@section Scripts {
+<script>
+(function () {
+    document.querySelectorAll('.js-notify-cell').forEach(function (chk) {
+        chk.addEventListener('change', function () {
+            var lbl = chk.closest('label')?.querySelector('.js-notify-lbl');
+            if (lbl) lbl.textContent = chk.checked ? 'Có' : 'Không';
+        });
+    });
+    document.querySelectorAll('.js-check-all-col').forEach(function (allChk) {
+        allChk.addEventListener('change', function () {
+            var nt = allChk.getAttribute('data-notifytype');
+            document.querySelectorAll('.js-notify-cell').forEach(function (cell) {
+                if (cell.getAttribute('data-notifytype') === nt) {
+                    cell.checked = allChk.checked;
+                    var lbl = cell.closest('label')?.querySelector('.js-notify-lbl');
+                    if (lbl) lbl.textContent = allChk.checked ? 'Có' : 'Không';
+                }
+            });
+        });
+    });
+})();
+</script>
+}

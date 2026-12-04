@@ -464,7 +464,7 @@ public static partial class Seeder
                 ""LogLUDTimeUTC"" TEXT NULL,
                 ""LogLUBy"" TEXT NULL
             );
-            CREATE INDEX IF NOT EXISTS ""IX_RptSvInvoiceSummary01s_OrgId_Month_MST_FormNo_Sign"" ON ""RptSvInvoiceSummary01s"" (""OrgId"", ""Month"", ""MST"", ""FormNo"", ""Sign"");
+            CREATE UNIQUE INDEX IF NOT EXISTS ""IX_RptSvInvoiceSummary01s_OrgId_Month_MST_FormNo_Sign"" ON ""RptSvInvoiceSummary01s"" (""OrgId"", ""Month"", ""MST"", ""FormNo"", ""Sign"");
         ");
     }
 
@@ -493,6 +493,7 @@ public static partial class Seeder
             "CREATE TABLE IF NOT EXISTS minitvan.\"MstGovTaxIds\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"GovTaxID\" text NOT NULL DEFAULT '', \"NetworkID\" text NULL, \"GovTaxIDParent\" text NULL, \"GovTaxIDBUCode\" text NULL, \"GovTaxIDBUPattern\" text NULL, \"ProvinceCode\" text NOT NULL DEFAULT '', \"DistrictCode\" text NULL, \"GovTaxIDLevel\" text NULL, \"GovTaxName\" text NOT NULL DEFAULT '', \"Level\" text NULL, \"Address\" text NULL, \"ContactEmail\" text NULL, \"ContactPhone\" text NULL, \"FlagActive\" text NOT NULL DEFAULT '1', \"Scope\" text NOT NULL DEFAULT 'BOTH', \"LogLUDTimeUTC\" text NULL, \"LogLUBy\" text NULL)",
             "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_MstGovTaxIds_OrgId_GovTaxID\" ON minitvan.\"MstGovTaxIds\" (\"OrgId\", \"GovTaxID\")",
             "CREATE TABLE IF NOT EXISTS minitvan.\"RptSvInvoiceSummary01s\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"Month\" text NOT NULL DEFAULT '', \"MST\" text NOT NULL DEFAULT '', \"FormNo\" text NOT NULL DEFAULT '', \"Sign\" text NOT NULL DEFAULT '', \"InvoiceType\" text NOT NULL DEFAULT '', \"NNTFullName\" text NULL, \"NNTAddress\" text NULL, \"StartInvoiceNo\" int NOT NULL DEFAULT 0, \"EndInvoiceNo\" int NOT NULL DEFAULT 0, \"TotalIssued\" int NOT NULL DEFAULT 0, \"InvoiceNoFrom\" text NULL, \"InvoiceNoTo\" text NULL, \"InvoiceTotal\" int NOT NULL DEFAULT 0, \"TotalUsed\" int NOT NULL DEFAULT 0, \"TotalDel\" int NOT NULL DEFAULT 0, \"ListInvoiceNoDel\" text NULL, \"LogLUDTimeUTC\" text NULL, \"LogLUBy\" text NULL)",
+            "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_RptSvInvoiceSummary01s_OrgId_Month_MST_FormNo_Sign\" ON minitvan.\"RptSvInvoiceSummary01s\" (\"OrgId\", \"Month\", \"MST\", \"FormNo\", \"Sign\")",
             "ALTER TABLE minitvan.\"InvoiceGthItems\" ADD COLUMN IF NOT EXISTS \"Remark\" text NULL",
             "ALTER TABLE minitvan.\"SysUserAccounts\" ADD COLUMN IF NOT EXISTS \"CustomerCodeSys\" text NULL",
             "ALTER TABLE minitvan.\"MstDistricts\" ADD COLUMN IF NOT EXISTS \"Scope\" text NOT NULL DEFAULT 'BOTH'",

@@ -11,7 +11,13 @@ public static class TurboBErrors
     public const string GthNotFound = "ErridNTVAN.Mst_GuiTongHop_CheckDB_GTHNotFound";
     public const string RptSummaryInvalidMonth = "ErridNTVAN.RptSv_Rpt_InvoiceSummary_01_Add_InvalidMonth";
     public const string RptSummaryInvalidMst = "ErridNTVAN.RptSv_Rpt_InvoiceSummary_01_Add_InvalidMST";
+    public const string RptSummaryInvalidFormNo = "ErridNTVAN.RptSv_Rpt_InvoiceSummary_01_Add_InvalidFormNo";
+    public const string RptSummaryInvalidSign = "ErridNTVAN.RptSv_Rpt_InvoiceSummary_01_Add_InvalidSign";
+    public const string RptSummaryMonthExist = "ErridNTVAN.RptSv_Rpt_InvoiceSummary_01_CheckDB_MonthExist";
+    public const string RptSummaryMonthNotFound = "ErridNTVAN.RptSv_Rpt_InvoiceSummary_01_CheckDB_MonthNotFound";
     public const string SysAccessInputNotFound = "ErridNTVAN.RptSv_Sys_Access_Save_InputTblDtlNotFound";
+    public const string SysUserInvalidPasswordOld = "ErridNTVAN.Sys_User_ChangePassword_InvalidPasswordOld";
+    public const string SysUserInvalidPasswordNew = "ErridNTVAN.Sys_User_ChangePassword_InvalidPasswordNew";
 }
 
 public static class InvoiceGthStatuses

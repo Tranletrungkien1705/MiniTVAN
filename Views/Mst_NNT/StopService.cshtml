@@ -1,0 +1,98 @@
+@{
+    ViewData["Title"] = "Đăng ký ngừng sử dụng dịch vụ";
+    var nnts = ViewBag.Nnts as List<MiniTVAN.Models.Nnt> ?? new();
+    string selectedMst = ViewBag.SelectedMst ?? "0101243150";
+    var stopRequests = ViewBag.StopRequests as List<MiniTVAN.Models.NntServiceStopRequest> ?? new();
+}
+<!-- port 1:1 StopService.cshtml — Mst_NNT -->
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h1 class="h4 fw-bold mb-1">Đăng ký ngừng sử dụng dịch vụ T-VAN <small class="text-muted fw-normal fs-6">port 1:1 StopService.cshtml — Mst_NNT</small></h1>
+        <div class="text-muted small">Bước 1: Chọn lý do ngừng sử dụng dịch vụ để chuyển sang tờ khai 03-ĐK/T-VAN</div>
+    </div>
+    <a class="btn btn-outline-primary btn-sm" href="/Mst_NNT/CKS?mst=@Uri.EscapeDataString(selectedMst)"><i class="bi bi-file-earmark-text me-1"></i>Xem mẫu 03-ĐK/T-VAN</a>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-7">
+        <div class="card">
+            <div class="card-header bg-white fw-semibold">Lý do ngừng dịch vụ</div>
+            <div class="card-body">
+                <form method="post" action="/Mst_NNT/StopService" id="stopServiceForm">
+                    @Html.AntiForgeryToken()
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Người nộp thuế (MST)</label>
+                        <select name="mst" class="form-select">
+                            @foreach (var n in nnts)
+                            {
+                                <option value="@n.Mst" selected="@(n.Mst == selectedMst)">@n.Mst — @n.Name</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Lý do ngừng dịch vụ</label>
+                        <div class="form-check mb-2">
+                            <input class="form-check-input js-reason-radio" type="radio" name="serviceStopReason" id="lydo_duongtruyen" value="1" data-detail="Đường truyền mạng không đảm bảo" checked />
+                            <label class="form-check-label" for="lydo_duongtruyen">Đường truyền mạng không đảm bảo</label>
+                        </div>
+                        <div class="form-check mb-2">
+                            <input class="form-check-input js-reason-radio" type="radio" name="serviceStopReason" id="lydo_thoigian" value="2" data-detail="Thời gian giao dịch quá lâu" />
+                            <label class="form-check-label" for="lydo_thoigian">Thời gian giao dịch quá lâu</label>
+                        </div>
+                        <div class="form-check mb-2">
+                            <input class="form-check-input js-reason-radio" type="radio" name="serviceStopReason" id="lydo_dichvu" value="3" data-detail="Dịch vụ không đáp ứng được yêu cầu" />
+                            <label class="form-check-label" for="lydo_dichvu">Dịch vụ không đáp ứng được yêu cầu</label>
+                        </div>
+                        <div class="form-check mb-2">
+                            <input class="form-check-input js-reason-radio" type="radio" name="serviceStopReason" id="lydo_khac" value="4" data-detail="" />
+                            <label class="form-check-label" for="lydo_khac">Lý do khác</label>
+                        </div>
+                        <textarea name="serviceStopDetails" id="serviceStopDetails" class="form-control mt-2" rows="3">Đường truyền mạng không đảm bảo</textarea>
+                    </div>
+                    <button type="submit" class="btn btn-primary"><i class="bi bi-arrow-right-circle me-1"></i>Tiếp tục sang ký số (03-ĐK/T-VAN)</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card">
+            <div class="card-header bg-white fw-semibold">Lịch sử đề nghị ngừng dịch vụ</div>
+            <div class="table-responsive">
+                <table class="table table-sm mb-0">
+                    <thead class="table-light">
+                        <tr><th>MST</th><th>Ngày ngừng</th><th>Lý do</th><th>Trạng thái</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var req in stopRequests)
+                        {
+                            <tr>
+                                <td>@req.MST</td>
+                                <td>@req.ReqStopDate</td>
+                                <td>@req.ServiceStopDetails</td>
+                                <td><span class="badge @(req.Status == "SUBMITTED" ? "bg-success" : "bg-secondary")">@req.Status</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+document.querySelectorAll('.js-reason-radio').forEach(function (radio) {
+    radio.addEventListener('change', function () {
+        var detailBox = document.getElementById('serviceStopDetails');
+        if (!detailBox) return;
+        if (radio.value === '4') {
+            detailBox.value = '';
+            detailBox.focus();
+        } else {
+            detailBox.value = radio.getAttribute('data-detail') || '';
+        }
+    });
+});
+</script>
+}

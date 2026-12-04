@@ -134,14 +134,24 @@ public class ApiV1TurboBController(ITurboBService tb) : ControllerBase
             OrganCode = r.OrganCode,
             DepartmentCode = r.DepartmentCode,
             Position = r.Position,
+            UUID = r.UUID,
             FlagDLAdmin = r.FlagDLAdmin ?? "0",
             FlagSysAdmin = r.FlagSysAdmin ?? "0",
             FlagNNTAdmin = r.FlagNNTAdmin ?? "0",
             FlagActive = r.FlagActive ?? "1",
             FlagBG = r.FlagBG ?? "0",
+            ACId = r.ACId,
+            ACAvatar = r.ACAvatar,
+            ACEmail = r.ACEmail,
             ACLanguage = r.ACLanguage,
+            ACName = r.ACName,
+            ACPhone = r.ACPhone,
             ACTimeZone = r.ACTimeZone,
+            MoOrganCode = r.MoOrganCode,
+            MoOrganName = r.MoOrganName,
+            MdeptDepartmentCode = r.MdeptDepartmentCode,
             MdeptDepartmentName = r.MdeptDepartmentName,
+            MnntOrgID = r.MnntOrgID,
             CustomerCodeSys = r.CustomerCodeSys
         }, r.Password ?? "", Actor());
         return ok ? Ok(new { ok = true, msg, user = ToUserDto(u!) }) : BadRequest(new { ok = false, error = msg });
@@ -252,7 +262,7 @@ public class ApiV1TurboBController(ITurboBService tb) : ControllerBase
     // ===== 6 & 7. Mst_District =====
     [HttpGet("mst-districts")]
     public async Task<IActionResult> GetMstDistricts([FromQuery] string? provinceCode = null, [FromQuery] bool inSolution = false)
-        => Ok(await tb.LoadMstDistrictAsync(provinceCode, inSolution, requireProvince: !string.IsNullOrEmpty(provinceCode)));
+        => Ok(await tb.LoadMstDistrictAsync(provinceCode, inSolution, requireProvince: true));
 
     [HttpPost("mst-districts")]
     public async Task<IActionResult> CreateMstDistrict([FromBody] MstDistrictReq r)
@@ -327,8 +337,8 @@ public class ApiV1TurboBController(ITurboBService tb) : ControllerBase
         {
             Month = r.Month ?? "",
             MST = r.MST ?? "",
-            FormNo = r.FormNo ?? "1",
-            Sign = r.Sign ?? "1C26TAA",
+            FormNo = r.FormNo ?? "",
+            Sign = r.Sign ?? "",
             InvoiceType = r.InvoiceType ?? "01GTKT",
             NNTFullName = r.NNTFullName,
             NNTAddress = r.NNTAddress,
@@ -388,9 +398,10 @@ public class ApiV1TurboBController(ITurboBService tb) : ControllerBase
 
     public record SysUserCreateReq(
         string? UserCode, string? Password, string? NetworkID, string? UserName, string? PhoneNo, string? EMail,
-        string? MST, string? OrganCode, string? DepartmentCode, string? Position,
+        string? MST, string? OrganCode, string? DepartmentCode, string? Position, string? UUID,
         string? FlagDLAdmin, string? FlagSysAdmin, string? FlagNNTAdmin, string? FlagActive, string? FlagBG,
-        string? ACLanguage, string? ACTimeZone, string? MdeptDepartmentName, string? CustomerCodeSys);
+        string? ACId, string? ACAvatar, string? ACEmail, string? ACLanguage, string? ACName, string? ACPhone, string? ACTimeZone,
+        string? MoOrganCode, string? MoOrganName, string? MdeptDepartmentCode, string? MdeptDepartmentName, string? MnntOrgID, string? CustomerCodeSys);
 
     public record ChangePasswordReq(string? UserCode, string? UserPassword, string? UserPasswordNew, string? ConfirmUserPasswordNew);
     public record SysObjectReq(string? ObjectCode, string? ObjectName, string? ServiceCode, string? ObjectType, string? FlagExecModal, string? FlagActive);
