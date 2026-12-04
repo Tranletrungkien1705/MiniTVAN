@@ -1,0 +1,96 @@
+@using MiniTVAN.Models
+@model List<TempInvoice>
+@{
+    ViewData["Title"] = "Nạp mẫu hóa đơn theo loại (LoadInvoice_TempInvoice)";
+    var invoiceType = ViewBag.InvoiceType as string;
+    var status = ViewBag.Status as string;
+    var mst = ViewBag.Mst as string;
+    var nnts = ViewBag.Nnts as List<Nnt> ?? new();
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h1 class="h4 mb-1 fw-bold">Nạp mẫu hóa đơn khả dụng — port 1:1 LoadInvoice_TempInvoice.cshtml — Invoice_TempInvoice</h1>
+        <div class="text-muted small">Tính số hóa đơn còn lại (EndInvoiceNo - StartInvoiceNo + 1 - QtyUsed) theo Loại HĐ &amp; MST</div>
+    </div>
+    <a class="btn btn-outline-primary btn-sm" href="/TempInvoice/CreateReportbro"><i class="bi bi-filetype-json me-1"></i>Thiết kế mẫu ReportBro</a>
+</div>
+
+<div class="card p-3 mb-3">
+    <form method="get" action="/Invoice/LoadInvoice_TempInvoice" class="row g-2 align-items-end">
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold">Loại hóa đơn (InvoiceType)</label>
+            <select name="invoiceType" class="form-select form-select-sm">
+                <option value="">-- Tất cả --</option>
+                @foreach (var it in new[] { "01GTKT", "02GTTT", "07KPTQ" })
+                {
+                    <option value="@it" selected="@(invoiceType == it)">@it</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold">Trạng thái phát hành</label>
+            <select name="status" class="form-select form-select-sm">
+                <option value="">-- Tất cả --</option>
+                @foreach (var st in new[] { "ISSUED", "DRAFT", "INACTIVE", "CANCEL" })
+                {
+                    <option value="@st" selected="@(status == st)">@st</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold">MST đơn vị bán</label>
+            <select name="mst" class="form-select form-select-sm">
+                <option value="">-- Tất cả MST --</option>
+                @foreach (var n in nnts)
+                {
+                    <option value="@n.Mst" selected="@(mst == n.Mst)">@n.Mst — @n.Name</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-2 d-grid">
+            <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-filter"></i> Lọc mẫu</button>
+        </div>
+    </form>
+</div>
+
+<div class="card p-3">
+    <div class="table-responsive">
+        <table class="table table-hover table-sm align-middle">
+            <thead>
+                <tr>
+                    <th>Mã mẫu (TInvoiceCode)</th>
+                    <th>Tên mẫu (TInvoiceName)</th>
+                    <th>Loại HĐ</th>
+                    <th>Mẫu số / Ký hiệu</th>
+                    <th>MST</th>
+                    <th>Từ số - Đến số</th>
+                    <th>Đã dùng</th>
+                    <th>SL còn lại</th>
+                    <th>Trạng thái</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Model)
+                {
+                    var remain = Math.Max(0, (item.EndInvoiceNo - item.StartInvoiceNo + 1) - item.QtyUsed);
+                    <tr>
+                        <td class="fw-semibold">@item.TInvoiceCode</td>
+                        <td>@item.TInvoiceName</td>
+                        <td>@item.InvoiceType</td>
+                        <td>@item.FormNo / <span class="badge bg-light text-dark border">@item.Symbol</span></td>
+                        <td>@item.Mst</td>
+                        <td>@item.StartInvoiceNo - @item.EndInvoiceNo</td>
+                        <td>@item.QtyUsed</td>
+                        <td class="fw-bold text-success">@remain</td>
+                        <td><span class="badge @(item.Status == "ISSUED" ? "bg-success" : "bg-secondary")">@item.Status</span></td>
+                    </tr>
+                }
+                @if (Model.Count == 0)
+                {
+                    <tr><td colspan="9" class="text-center text-muted py-3">Không có mẫu hóa đơn phù hợp.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

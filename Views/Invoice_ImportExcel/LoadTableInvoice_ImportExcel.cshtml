@@ -1,0 +1,159 @@
+@using MiniTVAN.Models
+@model List<InvoiceImportRow>
+@{
+    ViewData["Title"] = "Bảng hóa đơn Import Excel (LoadTableInvoice_ImportExcel)";
+    var batchCode = ViewBag.BatchCode as string;
+    var invoiceStatus = ViewBag.InvoiceStatus as string;
+    var invoiceCode = ViewBag.InvoiceCode as string;
+    var nnts = ViewBag.Nnts as List<Nnt> ?? new();
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h1 class="h4 mb-1 fw-bold">Bảng dữ liệu Import Excel — port 1:1 LoadTableInvoice_ImportExcel.cshtml — Invoice_ImportExcel</h1>
+        <div class="text-muted small">Nạp dữ liệu hóa đơn từ bảng kê Excel, đối soát lỗi và lưu / cấp số phát hành hàng loạt</div>
+    </div>
+</div>
+
+<div class="card p-3 mb-3">
+    <form method="get" action="/Invoice_ImportExcel/LoadTableInvoice_ImportExcel" class="row g-2 align-items-end">
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold">Mã lô (BatchCode)</label>
+            <input name="batchCode" class="form-control form-control-sm" value="@batchCode" placeholder="VD: IMP-2026-001" />
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold">Số tra cứu HĐ (InvoiceCode)</label>
+            <input name="invoiceCode" class="form-control form-control-sm" value="@invoiceCode" placeholder="Exact InvoiceCode" />
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold">Trạng thái dòng</label>
+            <select name="invoiceStatus" class="form-select form-select-sm">
+                <option value="">-- Tất cả --</option>
+                @foreach (var st in new[] { "DRAFT", "SAVED", "ISSUED", "ERROR" })
+                {
+                    <option value="@st" selected="@(invoiceStatus == st)">@st</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-3 d-grid">
+            <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-search"></i> Lọc bảng kê</button>
+        </div>
+    </form>
+</div>
+
+<div class="card p-3 mb-3">
+    <h6 class="fw-bold mb-2">Thêm dòng nhập từ Excel</h6>
+    <form method="post" action="/Invoice_ImportExcel/ImportRows" class="row g-2">
+        @Html.AntiForgeryToken()
+        <div class="col-md-2">
+            <label class="form-label small">Mã lô</label>
+            <input name="BatchCode" class="form-control form-control-sm" value="@(batchCode ?? "IMP-2026-W6")" />
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small">InvoiceCode</label>
+            <input name="InvoiceCode" class="form-control form-control-sm" placeholder="IMP20260099" />
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small">Ký hiệu (Sign)</label>
+            <input name="Sign" class="form-control form-control-sm" value="1C26TAA" />
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small">Tên khách hàng *</label>
+            <input name="CustomerNntName" class="form-control form-control-sm" required />
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small">MST khách hàng</label>
+            <input name="CustomerMst" class="form-control form-control-sm" />
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small">Tên hàng hóa / dịch vụ *</label>
+            <input name="SpecName" class="form-control form-control-sm" required />
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small">Số lượng</label>
+            <input name="Qty" type="number" step="0.01" class="form-control form-control-sm" value="1" />
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small">Đơn giá</label>
+            <input name="UnitPrice" type="number" step="0.01" class="form-control form-control-sm" value="1000000" />
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small">Thuế suất</label>
+            <select name="VatRateCode" class="form-select form-select-sm">
+                <option value="VAT10">VAT10 (10%)</option>
+                <option value="VAT8">VAT8 (8%)</option>
+                <option value="VAT5">VAT5 (5%)</option>
+                <option value="VAT0">VAT0 (0%)</option>
+                <option value="KCT">KCT</option>
+            </select>
+        </div>
+        <div class="col-md-2 d-flex align-items-end">
+            <button type="submit" class="btn btn-outline-primary btn-sm w-100"><i class="bi bi-file-earmark-plus"></i> Nạp dòng</button>
+        </div>
+    </form>
+</div>
+
+<div class="card p-3">
+    <form method="post" action="/Invoice_ImportExcel/SaveInvoices" id="frmSaveImport">
+        @Html.AntiForgeryToken()
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <div class="form-check">
+                <input type="checkbox" class="form-check-input" id="chkAllocIssue" name="allocateNoAndIssue" value="true" />
+                <input type="hidden" name="allocateNoAndIssue" value="false" />
+                <label class="form-check-label small fw-semibold" for="chkAllocIssue">Cấp số &amp; phát hành luôn khi lưu</label>
+            </div>
+            <button type="submit" class="btn btn-success btn-sm"><i class="bi bi-check2-all me-1"></i>Lưu / Phát hành các dòng đã chọn</button>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover table-sm align-middle">
+                <thead>
+                    <tr>
+                        <th><input type="checkbox" id="chkAllImport" /></th>
+                        <th>STT</th>
+                        <th>Mã lô</th>
+                        <th>Số tra cứu HĐ</th>
+                        <th>Số hóa đơn</th>
+                        <th>Ngày HĐ</th>
+                        <th>Khách hàng</th>
+                        <th>Hàng hóa</th>
+                        <th class="text-end">Tổng TT</th>
+                        <th>Trạng thái</th>
+                        <th>Kết quả</th>
+                    </tr>
+                </thead>
+                <tbody id="tbodyID">
+                    @for (int i = 0; i < Model.Count; i++)
+                    {
+                        var r = Model[i];
+                        <tr class="trdata">
+                            <td><input type="checkbox" class="chk-import-row" name="rowIds" value="@r.Id" /></td>
+                            <td>@(i + 1)</td>
+                            <td>@r.BatchCode</td>
+                            <td class="fw-semibold">@r.InvoiceCode</td>
+                            <td>@(r.InvoiceNo ?? "-")</td>
+                            <td>@r.InvoiceDateUtc</td>
+                            <td>@r.CustomerNntName</td>
+                            <td>@r.SpecName</td>
+                            <td class="text-end">@r.TotalValPmt.ToString("N0")</td>
+                            <td><span class="badge @(r.InvoiceStatus == "ISSUED" ? "bg-success" : (r.InvoiceStatus == "ERROR" ? "bg-danger" : "bg-secondary"))">@r.InvoiceStatus</span></td>
+                            <td class="small">@(r.ErrorDetail ?? r.ImportResult)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var all = document.getElementById('chkAllImport');
+    if (all) {
+        all.addEventListener('change', function () {
+            document.querySelectorAll('.chk-import-row').forEach(function (c) { c.checked = all.checked; });
+        });
+    }
+});
+</script>
+}

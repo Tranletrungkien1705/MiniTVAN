@@ -1223,6 +1223,228 @@ public class ApiV1Controller(ITvanService svc, ICache cache, ITenantContext tena
         return Ok(new { i.Symbol, i.No, seller = i.Nnt?.Name, sellerMst = i.Nnt?.Mst, i.BuyerName, i.BuyerMst, i.Amount, vat = i.VatAmount, total = i.Total, i.TctCode, status = Ui.Inv(i.Status).text, i.IssuedDate });
     }
 
+    // ===== Wave 6 Endpoints (12 màn) =====
+    // 1. SearchCustomer: tìm khách hàng theo exact code/MST/phone + LIKE tên, gán vào Invoice
+    [HttpGet("invoice/search-customers")]
+    public async Task<IActionResult> SearchCustomersForInvoice([FromQuery] CustomerNntFilter filter)
+    {
+        var all = await svc.CustomerNntsAsync(filter);
+        int ps = filter.PageSize > 0 ? filter.PageSize : 20;
+        int pg = Math.Max(0, filter.Page);
+        return Ok(new { total = all.Count, page = pg, pageSize = ps, items = all.Skip(pg * ps).Take(ps).Select(ToCustomerNntDto) });
+    }
+
+    [HttpPost("invoices/{invoiceId:int}/select-customer/{customerId:int}")]
+    public async Task<IActionResult> SelectCustomerForInvoice(int invoiceId, int customerId)
+    {
+        var (ok, msg, inv) = await svc.AssignCustomerToInvoiceAsync(invoiceId, customerId, User?.Identity?.Name ?? "admin");
+        if (!ok && msg.Contains("ERR_INVOICE_NOT_FOUND")) return NotFound(new { ok = false, error = msg });
+        if (!ok && msg.Contains("ERR_CUSTOMER_NOT_FOUND")) return NotFound(new { ok = false, error = msg });
+        return ok ? Ok(new { ok, msg, invoice = ToDto(inv!) }) : BadRequest(new { ok, error = msg });
+    }
+
+    // 2 & 3. LoadTableHangHoa + LoadTableHangHoa_CKTM
+    [HttpGet("invoices/{invoiceId:int}/details")]
+    public async Task<IActionResult> GetInvoiceDetails(int invoiceId)
+    {
+        var inv = await svc.GetInvoiceAsync(invoiceId);
+        if (inv == null) return NotFound(new { ok = false, error = "Không tìm thấy hóa đơn." });
+        return Ok(new { invoiceId = inv.Id, inv.InvoiceCode, inv.FlagCktm, inv.Amount, vat = inv.VatAmount, total = inv.Total, details = inv.Details.OrderBy(d => d.Idx).Select(ToInvoiceDtlDto) });
+    }
+
+    [HttpPost("invoices/{invoiceId:int}/details")]
+    [HttpPost("invoices/{invoiceId:int}/cktm-details")]
+    public async Task<IActionResult> SaveInvoiceDetails(int invoiceId, [FromBody] SaveHangHoaReq req)
+    {
+        var input = new SaveHangHoaInput
+        {
+            FlagCktm = req.FlagCktm,
+            FlagGiamTru20 = req.FlagGiamTru20,
+            DeclareNo = req.DeclareNo,
+            DeclareDate = req.DeclareDate,
+            Details = MapDetails(req.Details) ?? new List<InvoiceDtl>()
+        };
+        var (ok, msg, inv) = await svc.SaveInvoiceDetailsTableAsync(invoiceId, input, User?.Identity?.Name ?? "admin");
+        if (!ok && msg.Contains("ERR_INVOICE_NOT_FOUND")) return NotFound(new { ok = false, error = msg });
+        return ok ? Ok(new { ok, msg, invoice = ToDto(inv!) }) : BadRequest(new { ok, error = msg });
+    }
+
+    [HttpPut("invoice-details/{dtlId:int}")]
+    public async Task<IActionResult> PatchInvoiceDetail(int dtlId, [FromBody] InvoiceDtlPatchInput patch)
+    {
+        var (ok, msg, dtl) = await svc.UpdateInvoiceDetailPartialAsync(dtlId, patch, User?.Identity?.Name ?? "admin");
+        if (!ok && msg.Contains("ERR_DETAIL_NOT_FOUND")) return NotFound(new { ok = false, error = msg });
+        return ok ? Ok(new { ok, msg, detail = ToInvoiceDtlDto(dtl!) }) : BadRequest(new { ok, error = msg });
+    }
+
+    [HttpDelete("invoice-details/{dtlId:int}")]
+    public async Task<IActionResult> DeleteInvoiceDetail(int dtlId)
+    {
+        var (ok, msg) = await svc.DeleteInvoiceDetailAsync(dtlId);
+        if (!ok && msg.Contains("ERR_DETAIL_NOT_FOUND")) return NotFound(new { ok = false, error = msg });
+        return ok ? Ok(new { ok, msg }) : BadRequest(new { ok, error = msg });
+    }
+
+    // 4. LoadInvoice_TempInvoice
+    [HttpGet("temp-invoices/by-type")]
+    public async Task<IActionResult> GetTempInvoicesByType([FromQuery] string? invoiceType = null, [FromQuery] string? status = null, [FromQuery] string? mst = null)
+    {
+        var items = await svc.TempInvoicesByTypeAsync(invoiceType, status, mst);
+        return Ok(items.Select(t => new
+        {
+            t.Id, t.TInvoiceCode, t.TInvoiceName, t.InvoiceType, t.FormNo, t.Symbol, t.Status, t.Mst,
+            t.StartInvoiceNo, t.EndInvoiceNo, t.QtyUsed,
+            slConLai = Math.Max(0, (t.EndInvoiceNo - t.StartInvoiceNo + 1) - t.QtyUsed)
+        }));
+    }
+
+    // 5. LoadTableInvoice_ImportExcel
+    [HttpGet("import-excel")]
+    public async Task<IActionResult> ListImportExcel([FromQuery] string? batchCode = null, [FromQuery] string? invoiceStatus = null, [FromQuery] string? invoiceCode = null)
+        => Ok((await svc.InvoiceImportRowsAsync(batchCode, invoiceStatus, invoiceCode)).Select(ToImportRowDto));
+
+    [HttpPost("import-excel")]
+    public async Task<IActionResult> ImportExcel([FromBody] ImportExcelBatchReq req)
+    {
+        var rows = (req.Rows ?? new List<ImportExcelRowReq>()).Select(r => new InvoiceImportRow
+        {
+            NntId = r.NntId, BatchCode = req.BatchCode ?? "", FileName = req.FileName,
+            Idx = r.Idx ?? 0, InvoiceCode = r.InvoiceCode ?? "", InvoiceNo = r.InvoiceNo,
+            FormNo = r.FormNo ?? "1", Sign = r.Sign ?? "1C26TAA", InvoiceDateUtc = r.InvoiceDateUtc,
+            CustomerNntCode = r.CustomerNntCode, CustomerNntName = r.CustomerNntName ?? "",
+            CustomerNntAddress = r.CustomerNntAddress, CustomerNntBuyerName = r.CustomerNntBuyerName,
+            CustomerMst = r.CustomerMst, CustomerNntPhone = r.CustomerNntPhone,
+            CustomerNntAccNo = r.CustomerNntAccNo, CustomerNntBankName = r.CustomerNntBankName,
+            CustomerNntEmail = r.CustomerNntEmail, EmailSend = r.EmailSend,
+            PaymentMethodCode = r.PaymentMethodCode ?? "TMCK", CurrencyCode = r.CurrencyCode ?? "VND",
+            CurrencyRate = r.CurrencyRate ?? 1m, GovIdType = r.GovIdType, GovId = r.GovId,
+            InvoiceCf1 = r.InvoiceCf1, InvoiceCf2 = r.InvoiceCf2, InvoiceCf3 = r.InvoiceCf3,
+            InvoiceCf4 = r.InvoiceCf4, InvoiceCf5 = r.InvoiceCf5,
+            SpecCode = r.SpecCode, SpecName = r.SpecName ?? "",
+            VatRateCode = r.VatRateCode ?? "VAT10", VatRate = r.VatRate ?? 10m,
+            UnitCode = r.UnitCode, UnitName = r.UnitName,
+            UnitPrice = r.UnitPrice, Qty = r.Qty ?? 1m,
+            ValInvoice = r.ValInvoice ?? 0m, ValTax = r.ValTax ?? 0m,
+            DiscountRate = r.DiscountRate ?? 0m, ValDiscount = r.ValDiscount ?? 0m,
+            Remark = r.Remark
+        }).ToList();
+        var (ok, msg, saved) = await svc.ImportExcelRowsAsync(rows, req.BatchCode, req.FileName, User?.Identity?.Name ?? "excel");
+        return ok ? Ok(new { ok, msg, count = saved.Count, rows = saved.Select(ToImportRowDto) }) : BadRequest(new { ok, error = msg });
+    }
+
+    [HttpPost("import-excel/save")]
+    public async Task<IActionResult> SaveImportExcel([FromBody] SaveImportExcelReq? req = null)
+    {
+        var (okCount, failCount, messages, rows) = await svc.SaveImportedInvoicesAsync(req?.RowIds, req?.AllocateNoAndIssue ?? false, User?.Identity?.Name ?? "excel");
+        return Ok(new { ok = okCount > 0, okCount, failCount, messages, rows = rows.Select(ToImportRowDto) });
+    }
+
+    // 6. InvoiceTemGroup_Selected
+    [HttpGet("invoice-temp-groups")]
+    public async Task<IActionResult> ListInvoiceTempGroups([FromQuery] string? vatType = null, [FromQuery] string? ttType = null, [FromQuery] string? flagActive = null, [FromQuery] string? q = null)
+        => Ok((await svc.InvoiceTempGroupsAsync(vatType, ttType, flagActive, q)).Select(ToTempGroupDto));
+
+    [HttpGet("invoice-temp-groups/{id:int}")]
+    public async Task<IActionResult> GetInvoiceTempGroup(int id)
+    {
+        var g = await svc.GetInvoiceTempGroupAsync(id);
+        return g == null ? NotFound(new { ok = false, error = "Không tìm thấy nhóm mẫu hóa đơn." }) : Ok(ToTempGroupDto(g));
+    }
+
+    [HttpPost("invoice-temp-groups")]
+    public async Task<IActionResult> CreateInvoiceTempGroup([FromBody] InvoiceTempGroup input)
+    {
+        var (ok, msg, created) = await svc.CreateInvoiceTempGroupAsync(input);
+        return ok ? Ok(new { ok, msg, id = created!.Id, group = ToTempGroupDto(created) }) : BadRequest(new { ok, error = msg });
+    }
+
+    [HttpPut("invoice-temp-groups/{id:int}")]
+    public async Task<IActionResult> UpdateInvoiceTempGroup(int id, [FromBody] InvoiceTempGroupUpdateInput input)
+    {
+        var (ok, msg, updated) = await svc.UpdateInvoiceTempGroupAsync(id, input);
+        if (!ok && msg.Contains("ERR_TGROUP_NOT_FOUND")) return NotFound(new { ok = false, error = msg });
+        return ok ? Ok(new { ok, msg, group = ToTempGroupDto(updated!) }) : BadRequest(new { ok, error = msg });
+    }
+
+    // 7. LoadInvoiceTypeByTTType
+    [HttpGet("invoice-nnt-types")]
+    public async Task<IActionResult> ListMstInvoiceNntTypes([FromQuery] string? ttType = null)
+        => Ok((await svc.MstInvoiceNntTypesAsync(ttType)).Select(t => new { t.Id, t.InvoiceNntTypeCode, t.Desc, t.TtType, t.FlagActive }));
+
+    [HttpPost("temp-invoices/from-tttype")]
+    public async Task<IActionResult> CreateTempInvoiceFromTtType([FromBody] TempInvoiceFromTtTypeInput input)
+    {
+        var (ok, msg, created) = await svc.CreateTempInvoiceFromTtTypeAsync(input, User?.Identity?.Name ?? "admin");
+        return ok ? Ok(new { ok, msg, id = created!.Id, tempInvoice = ToTempInvoiceDto(created) }) : BadRequest(new { ok, error = msg });
+    }
+
+    // 8. Register/FormInfoFull
+    [HttpPost("register/form-info-full")]
+    public async Task<IActionResult> CreateFormInfoFull([FromBody] FormInfoFullInput input)
+    {
+        var (ok, msg, nnt) = await svc.SaveFormInfoFullAsync(null, input, User?.Identity?.Name ?? "register");
+        return ok ? Ok(new { ok, msg, id = nnt!.Id, nnt = ToNntDto(nnt) }) : BadRequest(new { ok, error = msg });
+    }
+
+    [HttpPut("register/form-info-full/{id:int}")]
+    public async Task<IActionResult> UpdateFormInfoFull(int id, [FromBody] FormInfoFullInput input)
+    {
+        var existing = await svc.GetNntAsync(id);
+        if (existing == null) return NotFound(new { ok = false, error = "Không tìm thấy doanh nghiệp." });
+        var (ok, msg, nnt) = await svc.SaveFormInfoFullAsync(id, input, User?.Identity?.Name ?? "register");
+        return ok ? Ok(new { ok, msg, nnt = ToNntDto(nnt!) }) : BadRequest(new { ok, error = msg });
+    }
+
+    // 9, 10, 11. Render X20 1VAT / 1VAT / MultiPage
+    [HttpGet("invoices/{id:int}/render")]
+    public async Task<IActionResult> RenderInvoice(int id, [FromQuery] int pageSize = 10, [FromQuery] int page = 1)
+    {
+        var m = await svc.GetInvoiceRenderAsync(id, null, pageSize, page);
+        if (m == null) return NotFound(new { ok = false, error = "Không tìm thấy hóa đơn." });
+        return Ok(new
+        {
+            invoice = ToDto(m.Invoice),
+            seller = m.Seller == null ? null : ToNntDto(m.Seller),
+            m.Page, m.PageSize, m.TotalPages, m.AmountInWords, m.QrPayload,
+            pageDetails = m.PageDetails.Select(ToInvoiceDtlDto)
+        });
+    }
+
+    // 12. DMS_Invoice/Scripts
+    [HttpPost("dms-invoices/check-cert")]
+    public async Task<IActionResult> DmsCheckCert([FromBody] DmsCheckCertReq req)
+    {
+        var (ok, msg, cert) = await svc.DmsCheckCertificateInfoAsync(req.Mst ?? "", req.OrgId);
+        return ok ? Ok(new { ok, msg, cert }) : BadRequest(new { ok, error = msg });
+    }
+
+    [HttpPost("dms-invoices/{id:int}/create-invoice")]
+    public async Task<IActionResult> DmsCreateInvoiceForSign(int id, [FromBody] IssueDmsReq? req = null)
+    {
+        var (ok, msg, res) = await svc.DmsCreateInvoiceForSignAsync(id, req?.SerialNumberCa, User?.Identity?.Name ?? "dms-sign");
+        if (!ok && msg.Contains("ERR_DMS_NOT_FOUND")) return NotFound(new { ok = false, error = msg });
+        return ok ? Ok(new { ok, msg, signData = res }) : BadRequest(new { ok, error = msg });
+    }
+
+    [HttpPost("dms-invoices/save-signed")]
+    public async Task<IActionResult> DmsSaveSigned([FromBody] DmsSaveSignedDocInput input)
+    {
+        var (ok, msg, log) = await svc.DmsSaveSignedDocumentAndSendMailAsync(input, User?.Identity?.Name ?? "dms-sign");
+        if (!ok && msg.Contains("ERR_DMS_NOT_FOUND")) return NotFound(new { ok = false, error = msg });
+        return ok ? Ok(new { ok, msg, log = ToDmsSignLogDto(log!) }) : BadRequest(new { ok, error = msg });
+    }
+
+    [HttpPost("dms-invoices/multi-sign-status")]
+    public async Task<IActionResult> DmsMultiSignStatus([FromBody] DmsMultiSignReq req)
+    {
+        var (ok, msg, logs) = await svc.DmsUpdateMultiSignStatusAsync(req.Items ?? new List<DmsMultiSignItemInput>(), req.MultiSignCode, User?.Identity?.Name ?? "dms-sign");
+        return ok ? Ok(new { ok, msg, logs = logs.Select(ToDmsSignLogDto) }) : BadRequest(new { ok, error = msg });
+    }
+
+    [HttpGet("dms-invoices/sign-logs")]
+    public async Task<IActionResult> ListDmsSignLogs([FromQuery] string? osDmsRefNo = null, [FromQuery] string? invoiceCode = null)
+        => Ok((await svc.DmsSignLogsAsync(osDmsRefNo, invoiceCode)).Select(ToDmsSignLogDto));
+
     private static Nnt MapNnt(NntReq r) => new()
     {
         Mst = r.Mst ?? "",
@@ -1499,15 +1721,45 @@ public class ApiV1Controller(ITvanService svc, ICache cache, ITenantContext tena
         i.SendEmailDTimeUtc, i.FlagChange, i.IsLocked,
         status = (int)i.Status, statusText = Ui.Inv(i.Status).text, statusCss = Ui.Inv(i.Status).css,
         i.TctCode, i.RejectReason, i.IssuedDate, i.SentAt, i.CreatedAt, i.LogLuDTimeUtc, i.LogLuBy,
-        details = i.Details.OrderBy(d => d.Idx).Select(d => new
-        {
-            d.Id, d.Idx, d.Stt, d.InvoiceDtlType, d.ProductId, d.ProductName, d.InventoryCode,
-            d.SpecCode, d.SpecName, d.UnitCode, d.UnitName,
-            d.Qty, d.UnitPrice, d.DiscountRate, d.ValDiscount, d.ValInvoice,
-            d.VatRateCode, d.VatRate, d.VatDesc, d.ValTax, d.ValAfterTax,
-            d.InvoiceDcf1, d.InvoiceDcf2, d.InvoiceDcf3, d.InvoiceDcf4, d.InvoiceDcf5,
-            d.Remark
-        })
+        details = i.Details.OrderBy(d => d.Idx).Select(ToInvoiceDtlDto)
+    };
+
+    private static object ToInvoiceDtlDto(InvoiceDtl d) => new
+    {
+        d.Id, d.InvoiceId, d.Idx, d.Stt, d.InvoiceDtlType, d.ProductId, d.ProductName, d.InventoryCode,
+        d.SpecCode, d.SpecName, d.UnitCode, d.UnitName,
+        d.Qty, d.UnitPrice, d.DiscountRate, d.ValDiscount, d.ValInvoice,
+        d.VatRateCode, d.VatRate, d.VatDesc, d.ValTax, d.ValAfterTax,
+        d.InvoiceDcf1, d.InvoiceDcf2, d.InvoiceDcf3, d.InvoiceDcf4, d.InvoiceDcf5,
+        d.Remark
+    };
+
+    private static object ToImportRowDto(InvoiceImportRow r) => new
+    {
+        r.Id, r.NntId, r.BatchCode, r.FileName, r.Idx, r.InvoiceCode, r.InvoiceNo, r.FormNo, r.Sign,
+        r.InvoiceDateUtc, r.InvoiceStatus, r.CustomerNntCode, r.CustomerNntName, r.CustomerNntAddress,
+        r.CustomerNntBuyerName, r.CustomerMst, r.CustomerNntPhone, r.CustomerNntAccNo, r.CustomerNntBankName,
+        r.CustomerNntEmail, r.EmailSend, r.MailSentDateTime, r.PaymentMethodCode, r.CurrencyCode, r.CurrencyRate,
+        r.GovIdType, r.GovId, r.InvoiceCf1, r.InvoiceCf2, r.InvoiceCf3, r.InvoiceCf4, r.InvoiceCf5,
+        r.SpecCode, r.SpecName, r.VatRateCode, r.VatRate, r.UnitCode, r.UnitName, r.UnitPrice, r.Qty,
+        r.ValInvoice, r.ValTax, r.DiscountRate, r.ValDiscount,
+        r.ValGoodsNotDeclareTax, r.ValGoodsNotTaxable, r.ValGoodsNotChargeTax,
+        r.ValGoodsVat5, r.ValVat5, r.ValGoodsVat8, r.ValVat8, r.ValGoodsVat10, r.ValVat10,
+        r.TotalValInvoice, r.TotalValVat, r.TotalValPmt,
+        r.Remark, r.ImportResult, r.ErrorCode, r.ErrorDetail, r.CreatedInvoiceId, r.CreateBy, r.CreatedAt
+    };
+
+    private static object ToTempGroupDto(InvoiceTempGroup g) => new
+    {
+        g.Id, g.InvoiceTGroupCode, g.NetworkId, g.Mst, g.VatType, g.TtType,
+        g.InvoiceTGroupName, g.InvoiceTGroupBody, g.FilePathThumbnail, g.SpecPrdType, g.FlagActive, g.CreatedAt
+    };
+
+    private static object ToDmsSignLogDto(DmsSignLog l) => new
+    {
+        l.Id, l.DmsInvoiceId, l.OsDmsRefNo, l.InvoiceCode, l.Mst, l.SerialNumberCa, l.CertSubject,
+        l.MaTDiep, l.FileBase64, l.EmailSend, l.SignStatus, l.MultiSignCode, l.DetailErr, l.SignedDate,
+        l.CreateBy, l.CreatedAt
     };
 }
 
@@ -2026,3 +2278,73 @@ public class CreateCustomerNntReq
     public string? Remark { get; set; }
     public string? FlagActive { get; set; }
 }
+
+// ===== Wave 6 Request Models =====
+public class SaveHangHoaReq
+{
+    public bool FlagCktm { get; set; }
+    public bool? FlagGiamTru20 { get; set; }
+    public string? DeclareNo { get; set; }
+    public string? DeclareDate { get; set; }
+    public List<InvoiceDtlReq>? Details { get; set; }
+}
+
+public class ImportExcelRowReq
+{
+    public int? NntId { get; set; }
+    public int? Idx { get; set; }
+    public string? InvoiceCode { get; set; }
+    public string? InvoiceNo { get; set; }
+    public string? FormNo { get; set; }
+    public string? Sign { get; set; }
+    public string? InvoiceDateUtc { get; set; }
+    public string? CustomerNntCode { get; set; }
+    public string? CustomerNntName { get; set; }
+    public string? CustomerNntAddress { get; set; }
+    public string? CustomerNntBuyerName { get; set; }
+    public string? CustomerMst { get; set; }
+    public string? CustomerNntPhone { get; set; }
+    public string? CustomerNntAccNo { get; set; }
+    public string? CustomerNntBankName { get; set; }
+    public string? CustomerNntEmail { get; set; }
+    public string? EmailSend { get; set; }
+    public string? PaymentMethodCode { get; set; }
+    public string? CurrencyCode { get; set; }
+    public decimal? CurrencyRate { get; set; }
+    public string? GovIdType { get; set; }
+    public string? GovId { get; set; }
+    public string? InvoiceCf1 { get; set; }
+    public string? InvoiceCf2 { get; set; }
+    public string? InvoiceCf3 { get; set; }
+    public string? InvoiceCf4 { get; set; }
+    public string? InvoiceCf5 { get; set; }
+    public string? SpecCode { get; set; }
+    public string? SpecName { get; set; }
+    public string? VatRateCode { get; set; }
+    public decimal? VatRate { get; set; }
+    public string? UnitCode { get; set; }
+    public string? UnitName { get; set; }
+    public decimal UnitPrice { get; set; }
+    public decimal? Qty { get; set; }
+    public decimal? ValInvoice { get; set; }
+    public decimal? ValTax { get; set; }
+    public decimal? DiscountRate { get; set; }
+    public decimal? ValDiscount { get; set; }
+    public string? Remark { get; set; }
+}
+
+public class ImportExcelBatchReq
+{
+    public string? BatchCode { get; set; }
+    public string? FileName { get; set; }
+    public List<ImportExcelRowReq>? Rows { get; set; }
+}
+
+public class SaveImportExcelReq
+{
+    public List<int>? RowIds { get; set; }
+    public bool AllocateNoAndIssue { get; set; }
+}
+
+public class DmsCheckCertReq { public string? Mst { get; set; } public string? OrgId { get; set; } }
+public class DmsMultiSignReq { public string? MultiSignCode { get; set; } public List<DmsMultiSignItemInput>? Items { get; set; } }

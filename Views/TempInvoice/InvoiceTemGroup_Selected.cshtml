@@ -1,0 +1,97 @@
+@using MiniTVAN.Models
+@model List<InvoiceTempGroup>
+@{
+    ViewData["Title"] = "Chọn nhóm mẫu hóa đơn (InvoiceTemGroup_Selected)";
+    var vatType = ViewBag.VatType as string;
+    var ttType = ViewBag.TtType as string;
+    var q = ViewBag.Q as string;
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h1 class="h4 mb-1 fw-bold">Chọn nhóm mẫu hóa đơn — port 1:1 InvoiceTemGroup_Selected.cshtml — Invoice_TempGroup</h1>
+        <div class="text-muted small">Lọc theo loại thuế suất (1VAT / NVAT) và Thông tư (TT78 / TT32)</div>
+    </div>
+    <a class="btn btn-outline-primary btn-sm" href="/TempInvoice/LoadInvoiceTypeByTTType">Cấu hình theo Thông tư</a>
+</div>
+
+<div class="card p-3 mb-3">
+    <form method="get" action="/TempInvoice/InvoiceTemGroup_Selected" class="row g-2 align-items-end">
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold">Loại thuế (VATType)</label>
+            <select name="vatType" class="form-select form-select-sm" id="ddlVatType">
+                <option value="">-- Tất cả --</option>
+                <option value="1VAT" selected="@(vatType == "1VAT")">Mẫu 1VAT</option>
+                <option value="NVAT" selected="@(vatType == "NVAT")">Mẫu NVAT</option>
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold">Thông tư (TTType)</label>
+            <select name="ttType" class="form-select form-select-sm">
+                <option value="">-- Tất cả --</option>
+                <option value="TT78" selected="@(ttType == "TT78")">TT78</option>
+                <option value="TT32" selected="@(ttType == "TT32")">TT32</option>
+            </select>
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold">Từ khóa tên/mã nhóm mẫu</label>
+            <input name="q" class="form-control form-control-sm" value="@q" placeholder="Tên hoặc mã nhóm mẫu" />
+        </div>
+        <div class="col-md-2 d-grid">
+            <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-search"></i> Lọc mẫu</button>
+        </div>
+    </form>
+</div>
+
+<div class="row g-3 mb-3" id="listinvtemgroup">
+    @foreach (var item in Model)
+    {
+        <div class="col-md-4 trdata" data-vattype="@item.VatType">
+            <div class="card p-3 h-100">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <span class="badge bg-primary">@item.VatType</span>
+                    <span class="badge bg-light text-dark border">@item.TtType · @item.SpecPrdType</span>
+                </div>
+                <h6 class="fw-bold mb-1">@item.InvoiceTGroupName</h6>
+                <div class="small text-muted mb-2">Mã: <code>@item.InvoiceTGroupCode</code> · MST: @item.Mst</div>
+                <div class="small text-secondary mb-3 text-truncate">@item.InvoiceTGroupBody</div>
+                <div class="mt-auto d-flex justify-content-between align-items-center">
+                    <span class="badge @(item.FlagActive == "1" ? "bg-success" : "bg-secondary")">@(item.FlagActive == "1" ? "Đang dùng" : "Ngưng")</span>
+                    <a class="btn btn-outline-primary btn-sm" href="/TempInvoice/LoadInvoiceTypeByTTType?ttType=@item.TtType">Dùng nhóm mẫu này</a>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+<div class="card p-3">
+    <h6 class="fw-bold mb-2">Thêm nhóm mẫu hóa đơn mới (Invoice_TempGroup)</h6>
+    <form method="post" action="/TempInvoice/CreateTempGroup" class="row g-2">
+        @Html.AntiForgeryToken()
+        <div class="col-md-3">
+            <label class="form-label small">Mã nhóm mẫu *</label>
+            <input name="InvoiceTGroupCode" class="form-control form-control-sm" required placeholder="VD: MAU_CUSTOM_01" />
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small">Tên nhóm mẫu *</label>
+            <input name="InvoiceTGroupName" class="form-control form-control-sm" required />
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small">VATType</label>
+            <select name="VatType" class="form-select form-select-sm">
+                <option value="1VAT">1VAT</option>
+                <option value="NVAT">NVAT</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small">TTType</label>
+            <select name="TtType" class="form-select form-select-sm">
+                <option value="TT78">TT78</option>
+                <option value="TT32">TT32</option>
+            </select>
+        </div>
+        <div class="col-md-1 d-flex align-items-end">
+            <button type="submit" class="btn btn-primary btn-sm w-100">Lưu</button>
+        </div>
+    </form>
+</div>

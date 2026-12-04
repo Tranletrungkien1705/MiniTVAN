@@ -1,0 +1,130 @@
+@using MiniTVAN.Models
+@model Nnt
+@{
+    ViewData["Title"] = "Thông tin đầy đủ doanh nghiệp đăng ký (FormInfoFull)";
+    var nnts = ViewBag.Nnts as List<Nnt> ?? new();
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h1 class="h4 mb-1 fw-bold">Thông tin doanh nghiệp đăng ký đầy đủ — port 1:1 FormInfoFull.cshtml — Mst_NNT</h1>
+        <div class="text-muted small">22 chỉ tiêu hồ sơ NNT đầy đủ: MST, người đại diện, tỉnh/xã, CQT quản lý, lĩnh vực &amp; người liên hệ</div>
+    </div>
+    <form method="get" action="/Register/FormInfoFull" class="d-flex gap-2">
+        <select name="id" class="form-select form-select-sm">
+            @foreach (var n in nnts)
+            {
+                <option value="@n.Id" selected="@(Model.Id == n.Id)">@n.Mst — @n.Name</option>
+            }
+        </select>
+        <button type="submit" class="btn btn-outline-primary btn-sm">Tải hồ sơ</button>
+    </form>
+</div>
+
+<div class="card p-3">
+    <form method="post" action="/Register/FormInfoFull/@(Model.Id > 0 ? Model.Id : "")" class="row g-3">
+        @Html.AntiForgeryToken()
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold">Mã số thuế (MST) *</label>
+            <input name="Mst" class="form-control form-control-sm" value="@Model.Mst" required />
+        </div>
+        <div class="col-md-5">
+            <label class="form-label small fw-semibold">Tên doanh nghiệp (NNTFullName) *</label>
+            <input name="NntFullName" class="form-control form-control-sm" value="@Model.Name" required />
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small fw-semibold">Tên viết tắt (ShortName) *</label>
+            <input name="ShortName" class="form-control form-control-sm" value="@Model.ShortName" required />
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small fw-semibold">Giấy phép KD</label>
+            <input name="BusinessRegNo" class="form-control form-control-sm" value="@Model.BusinessRegNo" />
+        </div>
+
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold">Người đại diện PL *</label>
+            <input name="PresentBy" class="form-control form-control-sm" value="@Model.PresentBy" required />
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold">Chức vụ *</label>
+            <input name="NntPosition" class="form-control form-control-sm" value="@Model.NntPosition" required />
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small fw-semibold">Loại giấy tờ</label>
+            <select name="PresentIdType" class="form-select form-select-sm">
+                <option value="">-- Chọn --</option>
+                @foreach (var gt in new[] { "CCCD", "CMND", "HOCHIEU" })
+                {
+                    <option value="@gt" selected="@(Model.PresentIdType == gt)">@gt</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small fw-semibold">Số giấy tờ</label>
+            <input name="PresentIdNo" class="form-control form-control-sm" value="@Model.PresentIdNo" />
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small fw-semibold">Fax</label>
+            <input name="NntFax" class="form-control form-control-sm" value="@Model.NntFax" />
+        </div>
+
+        <div class="col-md-6">
+            <label class="form-label small fw-semibold">Địa chỉ theo ĐKKD (NNTAddress) *</label>
+            <input name="NntAddress" class="form-control form-control-sm" value="@Model.Address" required />
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small fw-semibold">Tỉnh/TP *</label>
+            <input name="ProvinceCode" class="form-control form-control-sm" value="@Model.ProvinceCode" placeholder="01" />
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small fw-semibold">Quận/Huyện/Xã *</label>
+            <input name="DistrictCode" class="form-control form-control-sm" value="@Model.DistrictCode" placeholder="0101" />
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small fw-semibold">CQT quản lý *</label>
+            <input name="GovTaxId" class="form-control form-control-sm" value="@Model.GovTaxId" placeholder="10100" />
+        </div>
+
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold">ĐT di động</label>
+            <input name="NntMobile" class="form-control form-control-sm" value="@Model.NntMobile" />
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold">ĐT cố định</label>
+            <input name="NntPhone" class="form-control form-control-sm" value="@Model.NntPhone" />
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small fw-semibold">Loại hình tổ chức</label>
+            <input name="BizType" class="form-control form-control-sm" value="@Model.BizType" />
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small fw-semibold">Lĩnh vực hoạt động</label>
+            <input name="BizFieldCode" class="form-control form-control-sm" value="@Model.BizFieldCode" />
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small fw-semibold">Quy mô tổ chức</label>
+            <input name="BizSizeCode" class="form-control form-control-sm" value="@Model.BizSizeCode" />
+        </div>
+
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold">Người liên hệ *</label>
+            <input name="ContactName" class="form-control form-control-sm" value="@Model.ContactName" required />
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold">Điện thoại liên hệ *</label>
+            <input name="ContactPhone" class="form-control form-control-sm" value="@Model.ContactPhone" required />
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold">Email liên hệ *</label>
+            <input name="ContactEmail" type="email" class="form-control form-control-sm" value="@Model.Email" required />
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold">Website</label>
+            <input name="Website" class="form-control form-control-sm" value="@Model.Website" />
+        </div>
+
+        <div class="col-12 text-end">
+            <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-save me-1"></i>Lưu thông tin FormInfoFull</button>
+        </div>
+    </form>
+</div>

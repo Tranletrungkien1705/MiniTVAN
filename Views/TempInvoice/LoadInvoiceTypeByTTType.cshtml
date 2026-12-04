@@ -1,0 +1,154 @@
+@using MiniTVAN.Models
+@{
+    ViewData["Title"] = "Cấu hình loại hóa đơn theo Thông tư (LoadInvoiceTypeByTTType)";
+    var ttType = ViewBag.TtType as string ?? "TT78";
+    var nntTypes = ViewBag.NntTypes as List<MstInvoiceNntType> ?? new();
+    var tempGroups = ViewBag.TempGroups as List<InvoiceTempGroup> ?? new();
+    var tempInvoices = ViewBag.TempInvoices as List<TempInvoice> ?? new();
+    var nnts = ViewBag.Nnts as List<Nnt> ?? new();
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h1 class="h4 mb-1 fw-bold">Cấu hình ký hiệu theo Thông tư — port 1:1 LoadInvoiceTypeByTTType.cshtml — Mst_InvoiceNNTType</h1>
+        <div class="text-muted small">Thiết lập mẫu số &amp; ký hiệu hóa đơn theo TT78 (Loại T/D/L/M/N/B/G/H + 2 ký tự KTTC) hoặc TT32</div>
+    </div>
+    <div class="btn-group btn-group-sm">
+        <a class="btn @(ttType == "TT78" ? "btn-primary" : "btn-outline-primary")" href="/TempInvoice/LoadInvoiceTypeByTTType?ttType=TT78">TT78</a>
+        <a class="btn @(ttType == "TT32" ? "btn-primary" : "btn-outline-primary")" href="/TempInvoice/LoadInvoiceTypeByTTType?ttType=TT32">TT32</a>
+    </div>
+</div>
+
+<div class="card p-3 mb-3">
+    <form method="post" action="/TempInvoice/LoadInvoiceTypeByTTType" class="row g-3" id="frmTtType">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="TtType" value="@ttType" />
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold">Đơn vị phát hành (MST)</label>
+            <select name="Mst" class="form-select form-select-sm">
+                @foreach (var n in nnts)
+                {
+                    <option value="@n.Mst">@n.Mst — @n.Name</option>
+                }
+            </select>
+        </div>
+
+        @if (ttType == "TT78")
+        {
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Loại HĐ áp dụng (InvoiceNNTTypeCode)</label>
+                <select name="InvoiceNntTypeCode" id="InvoiceNNTTypeCode" class="form-select form-select-sm">
+                    @foreach (var t in nntTypes)
+                    {
+                        <option value="@t.InvoiceNntTypeCode">@t.InvoiceNntTypeCode — @t.Desc</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Ký tự tùy chọn (KTTC) *</label>
+                <input name="Kttc" id="KTTC" maxlength="2" class="form-control form-control-sm text-uppercase" value="AA" required />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Hình thức CQT</label>
+                <select name="FlagCqtCode" id="FlagCqtCode" class="form-select form-select-sm">
+                    <option value="C">C — Có mã CQT</option>
+                    <option value="K">K — Không mã CQT</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Ký hiệu sinh tự động</label>
+                <input name="Sign" id="SignPreview" class="form-control form-control-sm text-uppercase" value="1C@(DateTime.Today.ToString("yy"))TAA" />
+            </div>
+        }
+        else
+        {
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Mẫu số (FormNo) *</label>
+                <input name="FormNo" class="form-control form-control-sm" value="01GTKT0/001" required />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Ký hiệu (Sign) *</label>
+                <input name="Sign" class="form-control form-control-sm text-uppercase" value="AA/26E" required />
+            </div>
+        }
+
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold">Nhóm mẫu HĐ *</label>
+            <select name="InvoiceTGroupCode" class="form-select form-select-sm">
+                @foreach (var g in tempGroups)
+                {
+                    <option value="@g.InvoiceTGroupCode">@g.InvoiceTGroupName</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold">Tên mẫu (TInvoiceName) *</label>
+            <input name="TInvoiceName" id="TInvoiceName" class="form-control form-control-sm" required placeholder="VD: Mẫu GTGT 2026" />
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small fw-semibold">Cấu hình dấu</label>
+            <select name="FlagStyleComma" class="form-select form-select-sm">
+                <option value="0">Dấu phẩy (,)</option>
+                <option value="1">Dấu chấm (.)</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small fw-semibold">Từ số / Đến số</label>
+            <div class="input-group input-group-sm">
+                <input name="StartInvoiceNo" type="number" class="form-control" value="1" />
+                <input name="EndInvoiceNo" type="number" class="form-control" value="1000" />
+            </div>
+        </div>
+        <div class="col-md-2 d-flex align-items-end">
+            <button type="submit" class="btn btn-primary btn-sm w-100"><i class="bi bi-save me-1"></i>Tạo mẫu</button>
+        </div>
+    </form>
+</div>
+
+<div class="card p-3">
+    <h6 class="fw-bold mb-2">Danh sách loại ký hiệu Mst_InvoiceNNTType (@nntTypes.Count) &amp; Mẫu hóa đơn (@tempInvoices.Count)</h6>
+    <div class="row g-3">
+        <div class="col-md-5">
+            <table class="table table-sm table-bordered">
+                <thead class="table-light"><tr><th>Mã</th><th>Mô tả</th><th>TT</th></tr></thead>
+                <tbody>
+                    @foreach (var t in nntTypes)
+                    {
+                        <tr><td class="fw-bold">@t.InvoiceNntTypeCode</td><td>@t.Desc</td><td>@t.TtType</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="col-md-7">
+            <table class="table table-sm table-hover">
+                <thead><tr><th>Mã mẫu</th><th>Tên mẫu</th><th>Mẫu số / Ký hiệu</th><th>Trạng thái</th></tr></thead>
+                <tbody>
+                    @foreach (var m in tempInvoices.Take(10))
+                    {
+                        <tr><td>@m.TInvoiceCode</td><td>@m.TInvoiceName</td><td>@m.FormNo / @m.Symbol</td><td>@m.Status</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var ddlType = document.getElementById('InvoiceNNTTypeCode');
+    var kttc = document.getElementById('KTTC');
+    var cqt = document.getElementById('FlagCqtCode');
+    var preview = document.getElementById('SignPreview');
+    if (!ddlType || !kttc || !cqt || !preview) return;
+    function syncSign() {
+        var yr = String(new Date().getFullYear()).slice(-2);
+        var k = (kttc.value || 'AA').toUpperCase().slice(0, 2);
+        preview.value = '1' + (cqt.value || 'C') + yr + (ddlType.value || 'T') + k;
+    }
+    ddlType.addEventListener('change', syncSign);
+    kttc.addEventListener('input', syncSign);
+    cqt.addEventListener('change', syncSign);
+});
+</script>
+}

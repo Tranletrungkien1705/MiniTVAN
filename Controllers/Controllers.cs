@@ -621,6 +621,53 @@ public class RegisterController(ITvanService svc) : Controller
         return RedirectToAction(returnAction);
     }
 
+    // Wave 6 Screen 8: Port 1:1 Views/Register/FormInfoFull.cshtml — Mst_NNT
+    [HttpGet("/Register/FormInfoFull/{id:int?}")]
+    public async Task<IActionResult> FormInfoFull(int? id)
+    {
+        var nnts = await svc.NntsAsync();
+        ViewBag.Nnts = nnts;
+        var model = id.HasValue && id.Value > 0 ? await svc.GetNntAsync(id.Value) : nnts.FirstOrDefault();
+        model ??= new Nnt();
+        return View(model);
+    }
+
+    [HttpPost("/Register/FormInfoFull/{id:int?}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> FormInfoFull(int? id, FormInfoFullInput input)
+    {
+        var (ok, msg, saved) = await svc.SaveFormInfoFullAsync(id, input, User?.Identity?.Name ?? "register");
+        TempData[ok ? "Success" : "Error"] = msg;
+        return saved != null ? RedirectToAction(nameof(FormInfoFull), new { id = saved.Id }) : RedirectToAction(nameof(FormInfoFull));
+    }
+
+    // Wave 6 Screen 9: Port 1:1 Views/Register/CustomerX201VAT.cshtml — Invoice_Invoice
+    [HttpGet("/Register/CustomerX201VAT")]
+    public async Task<IActionResult> CustomerX201VAT(int? id = null, string? invoiceCode = null)
+    {
+        ViewBag.Invoices = await svc.InvoicesAsync(null, null);
+        var model = await svc.GetInvoiceRenderAsync(id, invoiceCode);
+        return View(model);
+    }
+
+    // Wave 6 Screen 10: Port 1:1 Views/Register/ViewInvoice1VAT.cshtml — Invoice_Invoice
+    [HttpGet("/Register/ViewInvoice1VAT")]
+    public async Task<IActionResult> ViewInvoice1VAT(int? id = null, string? invoiceCode = null)
+    {
+        ViewBag.Invoices = await svc.InvoicesAsync(null, null);
+        var model = await svc.GetInvoiceRenderAsync(id, invoiceCode);
+        return View(model);
+    }
+
+    // Wave 6 Screen 11: Port 1:1 Views/Register/ViewInvoiceMultiPage.cshtml — Invoice_Invoice
+    [HttpGet("/Register/ViewInvoiceMultiPage")]
+    public async Task<IActionResult> ViewInvoiceMultiPage(int? id = null, string? invoiceCode = null, int pageSize = 10, int page = 1)
+    {
+        ViewBag.Invoices = await svc.InvoicesAsync(null, null);
+        var model = await svc.GetInvoiceRenderAsync(id, invoiceCode, pageSize, page);
+        return View(model);
+    }
+
     private async Task<IActionResult> LoadTemplateConfigViewAsync(
         string groupCode, string viewName, int? id, string? invoiceTemplate, string? invoiceSeries, string? templateName)
     {
@@ -1288,6 +1335,125 @@ public class InvoiceController(ITvanService svc) : Controller
         TempData[ok ? "Success" : "Error"] = msg;
         return RedirectToAction(nameof(AddCustomerNNT));
     }
+
+    // Wave 6 Screen 1: Port 1:1 Views/Invoice_Invoice/SearchCustomer.cshtml — Mst_CustomerNNT
+    [HttpGet("/Invoice/SearchCustomer")]
+    [HttpGet("/Invoice_Invoice/SearchCustomer")]
+    public async Task<IActionResult> SearchCustomer([FromQuery] CustomerNntFilter filter, int? invoiceId = null)
+    {
+        var all = await svc.CustomerNntsAsync(filter);
+        int pageSize = filter.PageSize > 0 ? filter.PageSize : 10;
+        int page = Math.Max(0, filter.Page);
+        int totalCount = all.Count;
+        int pageCount = Math.Max(1, (int)Math.Ceiling(totalCount / (double)pageSize));
+        if (page >= pageCount) page = pageCount - 1;
+        ViewBag.Filter = filter;
+        ViewBag.InvoiceId = invoiceId;
+        ViewBag.Invoices = await svc.InvoicesAsync(InvoiceStatus.Draft, null);
+        ViewBag.Page = page;
+        ViewBag.PageSize = pageSize;
+        ViewBag.PageCount = pageCount;
+        ViewBag.TotalCount = totalCount;
+        return View(all.Skip(page * pageSize).Take(pageSize).ToList());
+    }
+
+    [HttpPost("/Invoice/SelectCustomer")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SelectCustomer(int invoiceId, int customerId)
+    {
+        var (ok, msg, _) = await svc.AssignCustomerToInvoiceAsync(invoiceId, customerId, User?.Identity?.Name ?? "admin");
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(SearchCustomer), new { invoiceId });
+    }
+
+    // Wave 6 Screen 2: Port 1:1 Views/Invoice_Invoice/LoadTableHangHoa.cshtml — Invoice_InvoiceDtl
+    [HttpGet("/Invoice/LoadTableHangHoa/{invoiceId:int?}")]
+    [HttpGet("/Invoice_Invoice/LoadTableHangHoa/{invoiceId:int?}")]
+    public async Task<IActionResult> LoadTableHangHoa(int? invoiceId = null)
+    {
+        var invoices = await svc.InvoicesAsync(null, null);
+        ViewBag.Invoices = invoices;
+        var inv = invoiceId.HasValue && invoiceId.Value > 0
+            ? await svc.GetInvoiceAsync(invoiceId.Value)
+            : invoices.FirstOrDefault(i => i.FlagCktm == "0") ?? invoices.FirstOrDefault();
+        return View(inv);
+    }
+
+    [HttpPost("/Invoice/LoadTableHangHoa/{invoiceId:int}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SaveTableHangHoa(int invoiceId, SaveHangHoaInput input)
+    {
+        var (ok, msg, _) = await svc.SaveInvoiceDetailsTableAsync(invoiceId, input, User?.Identity?.Name ?? "admin");
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(LoadTableHangHoa), new { invoiceId });
+    }
+
+    // Wave 6 Screen 3: Port 1:1 Views/Invoice_Invoice/LoadTableHangHoa_CKTM.cshtml — Invoice_InvoiceDtl
+    [HttpGet("/Invoice/LoadTableHangHoa_CKTM/{invoiceId:int?}")]
+    [HttpGet("/Invoice_Invoice/LoadTableHangHoa_CKTM/{invoiceId:int?}")]
+    public async Task<IActionResult> LoadTableHangHoa_CKTM(int? invoiceId = null)
+    {
+        var invoices = await svc.InvoicesAsync(null, null);
+        ViewBag.Invoices = invoices;
+        var inv = invoiceId.HasValue && invoiceId.Value > 0
+            ? await svc.GetInvoiceAsync(invoiceId.Value)
+            : invoices.FirstOrDefault(i => i.FlagCktm == "1") ?? invoices.FirstOrDefault();
+        return View(inv);
+    }
+
+    [HttpPost("/Invoice/LoadTableHangHoa_CKTM/{invoiceId:int}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SaveTableHangHoaCktm(int invoiceId, SaveHangHoaInput input)
+    {
+        input.FlagCktm = true;
+        var (ok, msg, _) = await svc.SaveInvoiceDetailsTableAsync(invoiceId, input, User?.Identity?.Name ?? "admin");
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(LoadTableHangHoa_CKTM), new { invoiceId });
+    }
+
+    // Wave 6 Screen 4: Port 1:1 Views/Invoice_Invoice/LoadInvoice_TempInvoice.cshtml — Invoice_TempInvoice
+    [HttpGet("/Invoice/LoadInvoice_TempInvoice")]
+    [HttpGet("/Invoice_Invoice/LoadInvoice_TempInvoice")]
+    public async Task<IActionResult> LoadInvoice_TempInvoice(string? invoiceType = null, string? status = null, string? mst = null)
+    {
+        ViewBag.InvoiceType = invoiceType;
+        ViewBag.Status = status;
+        ViewBag.Mst = mst;
+        ViewBag.Nnts = await svc.NntsAsync();
+        return View(await svc.TempInvoicesByTypeAsync(invoiceType, status, mst));
+    }
+}
+
+public class Invoice_ImportExcelController(ITvanService svc) : Controller
+{
+    // Wave 6 Screen 5: Port 1:1 Views/Invoice_ImportExcel/LoadTableInvoice_ImportExcel.cshtml — Invoice_ImportExcel
+    [HttpGet("/Invoice_ImportExcel/LoadTableInvoice_ImportExcel")]
+    public async Task<IActionResult> LoadTableInvoice_ImportExcel(string? batchCode = null, string? invoiceStatus = null, string? invoiceCode = null)
+    {
+        ViewBag.BatchCode = batchCode;
+        ViewBag.InvoiceStatus = invoiceStatus;
+        ViewBag.InvoiceCode = invoiceCode;
+        ViewBag.Nnts = await svc.NntsAsync();
+        return View(await svc.InvoiceImportRowsAsync(batchCode, invoiceStatus, invoiceCode));
+    }
+
+    [HttpPost("/Invoice_ImportExcel/ImportRows")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ImportRows(InvoiceImportRow row)
+    {
+        var (ok, msg, _) = await svc.ImportExcelRowsAsync(new List<InvoiceImportRow> { row }, row.BatchCode, row.FileName, User?.Identity?.Name ?? "excel");
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(LoadTableInvoice_ImportExcel), new { batchCode = row.BatchCode });
+    }
+
+    [HttpPost("/Invoice_ImportExcel/SaveInvoices")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SaveInvoices(List<int>? rowIds, bool allocateNoAndIssue = false)
+    {
+        var (okCount, failCount, msgs, _) = await svc.SaveImportedInvoicesAsync(rowIds, allocateNoAndIssue, User?.Identity?.Name ?? "excel");
+        TempData[okCount > 0 ? "Success" : "Error"] = $"Xử lý import Excel: {okCount} thành công, {failCount} lỗi. {string.Join(" | ", msgs.Take(3))}";
+        return RedirectToAction(nameof(LoadTableInvoice_ImportExcel));
+    }
 }
 
 public class DMS_InvoiceController(ITvanService svc) : Controller
@@ -1359,6 +1525,47 @@ public class DMS_InvoiceController(ITvanService svc) : Controller
         var (ok, msg) = await svc.DeleteDmsInvoiceAsync(id, User?.Identity?.Name ?? "admin");
         TempData[ok ? "Success" : "Error"] = msg;
         return RedirectToAction(nameof(HoaDonCho));
+    }
+
+    // Wave 6 Screen 12: Port 1:1 Views/DMS_Invoice/Scripts.cshtml — DMS_Invoice (DmsSignLog)
+    [HttpGet("/DMS_Invoice/Scripts")]
+    [HttpGet("/DmsInvoice/Scripts")]
+    public async Task<IActionResult> Scripts(string? osDmsRefNo = null, string? invoiceCode = null)
+    {
+        ViewBag.FilterRefNo = osDmsRefNo;
+        ViewBag.FilterInvoiceCode = invoiceCode;
+        ViewBag.DmsInvoices = await svc.DmsInvoicesAsync();
+        ViewBag.Logs = await svc.DmsSignLogsAsync(osDmsRefNo, invoiceCode);
+        return View();
+    }
+
+    [HttpPost("/DMS_Invoice/CreateInvoice")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CreateInvoiceForSign(int dmsInvoiceId, string? serialNumberCa = null)
+    {
+        var (ok, msg, _) = await svc.DmsCreateInvoiceForSignAsync(dmsInvoiceId, serialNumberCa, User?.Identity?.Name ?? "dms-sign");
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(Scripts));
+    }
+
+    [HttpPost("/DMS_Invoice/SaveDocumentAndSendMail")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SaveDocumentAndSendMail(DmsSaveSignedDocInput input)
+    {
+        var (ok, msg, _) = await svc.DmsSaveSignedDocumentAndSendMailAsync(input, User?.Identity?.Name ?? "dms-sign");
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(Scripts));
+    }
+
+    [HttpPost("/DMS_Invoice/UpdMultiSignStatus")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdMultiSignStatus(int dmsInvoiceId, string signStatus = "FINISH", string? multiSignCode = "1", string? detailErr = null)
+    {
+        var (ok, msg, _) = await svc.DmsUpdateMultiSignStatusAsync(
+            new List<DmsMultiSignItemInput> { new() { DmsInvoiceId = dmsInvoiceId, SignStatus = signStatus, DetailErr = detailErr } },
+            multiSignCode, User?.Identity?.Name ?? "dms-sign");
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(Scripts));
     }
 }
 
@@ -1571,6 +1778,48 @@ public class TempInvoiceController(ITvanService svc) : Controller
         sb.AppendLine($"\"{t.TInvoiceCode}\",\"{t.TInvoiceName.Replace("\"", "\"\"")}\",\"{t.InvoiceType}\",\"{t.FormNo}\",\"{t.Symbol}\",\"{t.InvoiceTGroupCode}\",{t.StartInvoiceNo},{t.EndInvoiceNo},{t.QtyRemain},{t.Status},\"{t.Mst}\",\"{t.NntName}\",\"{t.NntAddress}\",\"{t.NntPhone}\",\"{t.NntFax}\",\"{t.NntEmail}\",\"{t.NntWebsite}\",\"{t.NntAccNo}\",\"{t.NntBankName}\"");
         var bytes = System.Text.Encoding.UTF8.GetPreamble().Concat(System.Text.Encoding.UTF8.GetBytes(sb.ToString())).ToArray();
         return File(bytes, "text/csv; charset=utf-8", $"temp-invoice-{t.TInvoiceCode}.csv");
+    }
+
+    // Wave 6 Screen 6: Port 1:1 Views/Invoice_TempInvoice/InvoiceTemGroup_Selected.cshtml — Invoice_TempGroup
+    [HttpGet("/TempInvoice/InvoiceTemGroup_Selected")]
+    [HttpGet("/Invoice_TempInvoice/InvoiceTemGroup_Selected")]
+    public async Task<IActionResult> InvoiceTemGroup_Selected(string? vatType = null, string? ttType = null, string? q = null)
+    {
+        ViewBag.VatType = vatType;
+        ViewBag.TtType = ttType;
+        ViewBag.Q = q;
+        return View(await svc.InvoiceTempGroupsAsync(vatType, ttType, null, q));
+    }
+
+    [HttpPost("/TempInvoice/CreateTempGroup")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CreateTempGroup(InvoiceTempGroup input)
+    {
+        var (ok, msg, _) = await svc.CreateInvoiceTempGroupAsync(input);
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(InvoiceTemGroup_Selected));
+    }
+
+    // Wave 6 Screen 7: Port 1:1 Views/Invoice_TempInvoice/LoadInvoiceTypeByTTType.cshtml — Mst_InvoiceNNTType
+    [HttpGet("/TempInvoice/LoadInvoiceTypeByTTType")]
+    [HttpGet("/Invoice_TempInvoice/LoadInvoiceTypeByTTType")]
+    public async Task<IActionResult> LoadInvoiceTypeByTTType(string ttType = "TT78")
+    {
+        ViewBag.TtType = string.IsNullOrWhiteSpace(ttType) ? "TT78" : ttType.Trim().ToUpperInvariant();
+        ViewBag.NntTypes = await svc.MstInvoiceNntTypesAsync(ViewBag.TtType);
+        ViewBag.TempGroups = await svc.InvoiceTempGroupsAsync(null, ViewBag.TtType, "1");
+        ViewBag.TempInvoices = await svc.TempInvoicesByTypeAsync();
+        ViewBag.Nnts = await svc.NntsAsync();
+        return View();
+    }
+
+    [HttpPost("/TempInvoice/LoadInvoiceTypeByTTType")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> LoadInvoiceTypeByTTTypePost(TempInvoiceFromTtTypeInput input)
+    {
+        var (ok, msg, _) = await svc.CreateTempInvoiceFromTtTypeAsync(input, User?.Identity?.Name ?? "admin");
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(LoadInvoiceTypeByTTType), new { ttType = input.TtType });
     }
 }
 

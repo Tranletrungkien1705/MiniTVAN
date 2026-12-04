@@ -1,0 +1,97 @@
+@using MiniTVAN.Models
+@using MiniTVAN.Services
+@model InvoiceRenderModel?
+@{
+    ViewData["Title"] = "Bản thể hiện HĐĐT 1VAT (ViewInvoice1VAT)";
+    var invoices = ViewBag.Invoices as List<Invoice> ?? new();
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h1 class="h4 mb-1 fw-bold">Bản thể hiện hóa đơn 1 thuế suất — port 1:1 ViewInvoice1VAT.cshtml — Invoice_Invoice</h1>
+        <div class="text-muted small">Hiển thị chuẩn hóa đơn điện tử 1VAT theo Thông tư 78 &amp; chữ ký điện tử người bán</div>
+    </div>
+    <form method="get" action="/Register/ViewInvoice1VAT" class="d-flex gap-2">
+        <select name="id" class="form-select form-select-sm">
+            @foreach (var inv in invoices)
+            {
+                <option value="@inv.Id" selected="@(Model?.Invoice.Id == inv.Id)">#@inv.Id — @(inv.InvoiceCode ?? inv.Symbol) (@inv.No)</option>
+            }
+        </select>
+        <button type="submit" class="btn btn-outline-primary btn-sm">Xem HĐ</button>
+    </form>
+</div>
+
+@if (Model == null)
+{
+    <div class="alert alert-warning">Chưa có hóa đơn để hiển thị.</div>
+}
+else
+{
+    var inv = Model.Invoice;
+    var s = Model.Seller;
+    <div class="card p-4">
+        <div class="row border-bottom pb-3 mb-3">
+            <div class="col-md-8">
+                <h5 class="fw-bold text-primary mb-1">HÓA ĐƠN GIÁ TRỊ GIA TĂNG (1VAT)</h5>
+                <div class="small">Ngày @inv.IssuedDate.Day tháng @inv.IssuedDate.Month năm @inv.IssuedDate.Year</div>
+                <div class="small">Mã của cơ quan thuế: <strong>@(inv.TctCode ?? "Chưa cấp")</strong></div>
+            </div>
+            <div class="col-md-4 text-end small">
+                <div>Mẫu số: <strong>@(inv.FormNo ?? "1")</strong></div>
+                <div>Ký hiệu: <strong>@inv.Symbol</strong></div>
+                <div>Số hóa đơn: <strong class="text-danger">@inv.No</strong></div>
+            </div>
+        </div>
+
+        <div class="row small mb-3">
+            <div class="col-md-6">
+                <div><strong>Đơn vị bán:</strong> @(s?.Name ?? "-") (MST: @(s?.Mst ?? "-"))</div>
+                <div><strong>Địa chỉ:</strong> @(s?.Address ?? "-")</div>
+                <div><strong>Tài khoản:</strong> @(s?.AccNo ?? "-") — @(s?.BankName ?? "-")</div>
+            </div>
+            <div class="col-md-6">
+                <div><strong>Đơn vị mua:</strong> @inv.BuyerName (MST: @(inv.BuyerMst ?? "-"))</div>
+                <div><strong>Người mua:</strong> @(inv.CustomerNntBuyerName ?? "-")</div>
+                <div><strong>Địa chỉ:</strong> @(inv.BuyerAddress ?? "-") · <strong>HTTT:</strong> @inv.PaymentMethodCode</div>
+            </div>
+        </div>
+
+        <table class="table table-bordered table-sm align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th class="text-center">STT</th>
+                    <th>Tên hàng hóa, dịch vụ</th>
+                    <th class="text-center">ĐVT</th>
+                    <th class="text-end">Số lượng</th>
+                    <th class="text-end">Đơn giá</th>
+                    <th class="text-end">Thành tiền chưa thuế</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var d in Model.PageDetails)
+                {
+                    <tr>
+                        <td class="text-center">@d.Stt</td>
+                        <td>@d.SpecName</td>
+                        <td class="text-center">@d.UnitName</td>
+                        <td class="text-end">@d.Qty.ToString("N2")</td>
+                        <td class="text-end">@d.UnitPrice.ToString("N0")</td>
+                        <td class="text-end">@d.ValInvoice.ToString("N0")</td>
+                    </tr>
+                }
+            </tbody>
+            <tfoot>
+                <tr><td colspan="5" class="text-end fw-semibold">Cộng tiền hàng:</td><td class="text-end fw-semibold">@inv.Amount.ToString("N0")</td></tr>
+                <tr><td colspan="5" class="text-end fw-semibold">Thuế suất GTGT (@inv.VatRate%):</td><td class="text-end fw-semibold">@inv.VatAmount.ToString("N0")</td></tr>
+                <tr><td colspan="5" class="text-end fw-bold text-primary">Tổng cộng tiền thanh toán:</td><td class="text-end fw-bold text-primary">@inv.Total.ToString("N0")</td></tr>
+            </tfoot>
+        </table>
+
+        <div class="small mt-2"><strong>Số tiền viết bằng chữ:</strong> <em>@Model.AmountInWords</em></div>
+        <div class="mt-3 pt-2 border-top d-flex justify-content-between small">
+            <span>Trạng thái TCT: <strong>@inv.Status</strong></span>
+            <span class="text-success">Ký bởi: @(s?.Name ?? "-") · Ngày ký: @(inv.SignedDate?.ToString("dd/MM/yyyy") ?? "-")</span>
+        </div>
+    </div>
+}
