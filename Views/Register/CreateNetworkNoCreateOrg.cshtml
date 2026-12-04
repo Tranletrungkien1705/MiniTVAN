@@ -1,0 +1,317 @@
+@model MiniTVAN.Models.Nnt
+@{
+    ViewData["Title"] = "Đăng ký mạng lưới không tạo mới tổ chức — CreateNetworkNoCreateOrg";
+    var orgs = ViewBag.Orgs as List<MiniTVAN.Models.Org> ?? new();
+    var packages = ViewBag.Packages as List<MiniTVAN.Models.ServicePackage> ?? new();
+    var regs = ViewBag.Registrations as List<MiniTVAN.Models.NetworkRegistration> ?? new();
+}
+
+<div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+    <div>
+        <h1 class="h4 fw-bold mb-1">Đăng ký mạng lưới không tạo mới tổ chức <small class="text-muted fw-normal fs-6">(port 1:1 CreateNetworkNoCreateOrg.cshtml — NetworkRegistration)</small></h1>
+        <div class="text-muted small">Nguồn: <code>idN.TVAN.Web/Views/Register/CreateNetworkNoCreateOrg.cshtml</code> · Liên kết NNT (<code>Mst_NNT</code>) vào Tổ chức cha hiện hữu (<code>ParentOrgID</code>) mà không tạo mới <code>Org</code></div>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="/Register/CreateNetwork" class="btn btn-outline-secondary btn-sm">Tạo Network mới</a>
+        <a href="/Nnt" class="btn btn-outline-primary btn-sm">Danh sách NNT</a>
+    </div>
+</div>
+
+<div class="card p-4 mb-4">
+    <form asp-controller="Register" asp-action="CreateNetworkNoCreateOrg" method="post" id="noCreateOrgForm" onsubmit="return checkNoCreateOrgForm();">
+        @Html.AntiForgeryToken()
+
+        <h6 class="text-uppercase text-primary fw-bold small border-bottom pb-2 mb-3">Bước 1 — Chọn Tổ chức Cha hiện hữu &amp; Gói dịch vụ (InosNetwork + Inos_LicOrder)</h6>
+        <div class="row g-2 mb-3">
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">Tổ chức Cha hiện hữu (ParentOrgID) <span class="text-danger">*</span></label>
+                <select name="parentOrgId" id="parentOrgId" class="form-select form-select-sm" required>
+                    <option value="">-- Chọn Tổ chức InosNetwork --</option>
+                    @foreach (var o in orgs)
+                    {
+                        <option value="@o.Id">@o.Name (@(o.ShortName ?? o.Id.ToString("N")[..8]))</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Mã mạng lưới (InosNetworkCode)</label>
+                <input type="text" name="inosNetworkCode" class="form-control form-control-sm" placeholder="VD: NET_DONGDO" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Loại gói dịch vụ (PackageType)</label>
+                <select name="packageType" class="form-select form-select-sm">
+                    <option value="HDDT">Hóa đơn điện tử (HDDT)</option>
+                    <option value="TVAN">Truyền nhận TVAN</option>
+                    <option value="CA_HSM">Chứng thư số HSM</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Mã đại lý (Agent/DLCode)</label>
+                <input type="text" name="DlCode" class="form-control form-control-sm" value="@(Model.DlCode ?? "idocNet")" required />
+            </div>
+        </div>
+
+        <div class="table-responsive mb-3">
+            <table class="table table-sm table-bordered align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th style="width:45px" class="text-center">Chọn</th>
+                        <th>Mã gói</th>
+                        <th>Tên gói dịch vụ</th>
+                        <th class="text-end">Số HĐ</th>
+                        <th class="text-end">Đơn giá (VNĐ)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (packages.Count > 0)
+                    {
+                        var first = true;
+                        foreach (var p in packages)
+                        {
+                            <tr>
+                                <td class="text-center">
+                                    <input type="checkbox" class="form-check-input nno-pkg-chk" value="@p.PackageCode" data-price="@p.UnitPrice" @(first ? "checked" : "") onchange="recalcNoOrgOrder()" />
+                                </td>
+                                <td><code>@p.PackageCode</code></td>
+                                <td>@p.PackageName</td>
+                                <td class="text-end">@p.InvoiceQuantity.ToString("N0")</td>
+                                <td class="text-end">@p.UnitPrice.ToString("N0")</td>
+                            </tr>
+                            first = false;
+                        }
+                    }
+                    else
+                    {
+                        <tr>
+                            <td class="text-center"><input type="checkbox" class="form-check-input nno-pkg-chk" value="TVAN_1000" data-price="1500000" checked onchange="recalcNoOrgOrder()" /></td>
+                            <td><code>TVAN_1000</code></td>
+                            <td>Gói Q-Invoice 1.000 hóa đơn điện tử</td>
+                            <td class="text-end">1.000</td>
+                            <td class="text-end">1.500.000</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <input type="hidden" id="packageIds" name="packageIds" value="@(packages.FirstOrDefault()?.PackageCode ?? "TVAN_1000")" />
+
+        <div class="row g-2 mb-4">
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Số lượng License</label>
+                <input type="number" name="QtyLicense" id="QtyLicense" class="form-control form-control-sm" value="@Model.QtyLicense" min="1" onchange="recalcNoOrgOrder()" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Mã giảm giá</label>
+                <input type="text" name="discountCode" id="discountCode" class="form-control form-control-sm" placeholder="VD: KM10" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Giảm giá (VNĐ)</label>
+                <input type="number" name="discountAmount" id="discountAmount" class="form-control form-control-sm text-end" value="0" min="0" onchange="recalcNoOrgOrder()" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Tổng tiền</label>
+                <input type="number" name="totalAmount" id="totalAmount" class="form-control form-control-sm text-end bg-light" value="0" readonly />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Thanh toán thực tế</label>
+                <input type="number" name="totalAmountActual" id="totalAmountActual" class="form-control form-control-sm text-end fw-bold text-primary bg-light" value="0" readonly />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Hình thức TT</label>
+                <select name="paymentMethod" class="form-select form-select-sm">
+                    <option value="VNPAY">VNPAY</option>
+                    <option value="BANK">Chuyển khoản</option>
+                </select>
+            </div>
+        </div>
+
+        <h6 class="text-uppercase text-primary fw-bold small border-bottom pb-2 mb-3">Bước 2 — Thông tin Doanh nghiệp thành viên (Mst_NNT)</h6>
+        <div class="row g-2 mb-3">
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Mã số thuế (TaxCode/MST) <span class="text-danger">*</span></label>
+                <input type="text" name="Mst" id="Mst" class="form-control form-control-sm" placeholder="10 hoặc 13 số (Mod 11)" required />
+            </div>
+            <div class="col-md-5">
+                <label class="form-label small fw-semibold">Tên doanh nghiệp (NNTFullName) <span class="text-danger">*</span></label>
+                <input type="text" name="Name" id="Name" class="form-control form-control-sm" required />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">Tên viết tắt (ShortName) <span class="text-danger">*</span></label>
+                <input type="text" name="ShortName" id="ShortName" class="form-control form-control-sm" required />
+            </div>
+
+            <div class="col-md-6">
+                <label class="form-label small fw-semibold">Địa chỉ theo ĐKKD (NNTAddress) <span class="text-danger">*</span></label>
+                <input type="text" name="Address" id="Address" class="form-control form-control-sm" required />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Người đại diện (PresentBy) <span class="text-danger">*</span></label>
+                <input type="text" name="PresentBy" id="PresentBy" class="form-control form-control-sm" required />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Chức vụ (NNTPosition)</label>
+                <input type="text" name="NntPosition" class="form-control form-control-sm" value="Giám đốc" />
+            </div>
+
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Giấy phép KD</label>
+                <input type="text" name="BusinessRegNo" class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Loại giấy tờ</label>
+                <select name="PresentIdType" class="form-select form-select-sm">
+                    <option value="CCCD">CCCD</option>
+                    <option value="CMND">CMND</option>
+                    <option value="HOCHIEU">HOCHIEU</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Số giấy tờ</label>
+                <input type="text" name="PresentIdNo" class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Mã Tỉnh/TP <span class="text-danger">*</span></label>
+                <input type="text" name="ProvinceCode" class="form-control form-control-sm" value="01" required />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Mã Quận/Xã <span class="text-danger">*</span></label>
+                <input type="text" name="DistrictCode" class="form-control form-control-sm" value="0101" required />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">CQT quản lý <span class="text-danger">*</span></label>
+                <input type="text" name="GovTaxId" class="form-control form-control-sm" value="10100" required />
+            </div>
+
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">ĐT Di động</label>
+                <input type="text" name="NntMobile" class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">ĐT Cố định</label>
+                <input type="text" name="NntPhone" class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Fax</label>
+                <input type="text" name="NntFax" class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Website</label>
+                <input type="text" name="Website" class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Loại hình (BizType)</label>
+                <select name="BizType" class="form-select form-select-sm">
+                    <option value="CP">CP</option>
+                    <option value="TNHH">TNHH</option>
+                    <option value="DNTN">DNTN</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Lĩnh vực (BizField)</label>
+                <input type="text" name="BizFieldCode" class="form-control form-control-sm" value="TM" />
+            </div>
+
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Người liên hệ <span class="text-danger">*</span></label>
+                <input type="text" name="ContactName" class="form-control form-control-sm" required />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">ĐT liên hệ <span class="text-danger">*</span></label>
+                <input type="text" name="ContactPhone" class="form-control form-control-sm" required />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Email liên hệ <span class="text-danger">*</span></label>
+                <input type="email" name="Email" class="form-control form-control-sm" required />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Ghi chú liên kết</label>
+                <input type="text" name="orderRemark" class="form-control form-control-sm" />
+            </div>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center pt-2 border-top">
+            <div class="form-check">
+                <input type="hidden" name="isAgreedTerms" value="false" />
+                <input type="checkbox" class="form-check-input" id="isAgreedTerms" name="isAgreedTerms" value="true" checked />
+                <label class="form-check-label small" for="isAgreedTerms">Đồng ý điều khoản sử dụng dịch vụ TVAN idocNet (không khởi tạo Org mới)</label>
+            </div>
+            <button type="submit" class="btn btn-primary px-4"><i class="bi bi-link-45deg me-1"></i> Lưu liên kết mạng lưới</button>
+        </div>
+    </form>
+</div>
+
+<div class="card p-3">
+    <h6 class="fw-bold mb-2">Danh sách hồ sơ liên kết mạng lưới không tạo mới Tổ chức</h6>
+    <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Mã đơn</th>
+                    <th>MST</th>
+                    <th>Tên doanh nghiệp</th>
+                    <th>Tổ chức Cha (ParentOrgID)</th>
+                    <th>Mạng lưới</th>
+                    <th>Gói dịch vụ</th>
+                    <th class="text-end">Thanh toán</th>
+                    <th>Trạng thái</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var r in regs)
+                {
+                    <tr>
+                        <td><code>@r.PaymentCode</code></td>
+                        <td class="fw-semibold">@r.Mst</td>
+                        <td>@r.OrgName</td>
+                        <td><code class="small">@r.ParentOrgId</code></td>
+                        <td>@r.InosNetworkCode</td>
+                        <td><code>@r.PackageIds</code></td>
+                        <td class="text-end">@r.TotalAmountActual.ToString("N0")đ</td>
+                        <td><span class="badge bg-info text-dark">@r.OrderStatus</span></td>
+                    </tr>
+                }
+                @if (regs.Count == 0)
+                {
+                    <tr><td colspan="8" class="text-center text-muted py-3">Chưa có hồ sơ CreateNetworkNoCreateOrg nào.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+function recalcNoOrgOrder() {
+    var checks = document.querySelectorAll('.nno-pkg-chk:checked');
+    var ids = [];
+    var sum = 0;
+    checks.forEach(function(c) {
+        ids.push(c.value);
+        sum += parseFloat(c.getAttribute('data-price') || '0');
+    });
+    var qty = Math.max(1, parseInt(document.getElementById('QtyLicense').value || '1', 10));
+    var total = sum * qty;
+    var disc = Math.max(0, parseFloat(document.getElementById('discountAmount').value || '0'));
+    var actual = Math.max(0, total - disc);
+    document.getElementById('packageIds').value = ids.join(';');
+    document.getElementById('totalAmount').value = total;
+    document.getElementById('totalAmountActual').value = actual;
+}
+function checkNoCreateOrgForm() {
+    if (!document.getElementById('parentOrgId').value) {
+        alert('ERR_PARENTORG_REQUIRED: Vui lòng chọn Tổ chức cha hiện hữu!');
+        return false;
+    }
+    if (!document.getElementById('packageIds').value) {
+        alert('ERR_PACKAGE_REQUIRED: Vui lòng chọn ít nhất 1 gói dịch vụ!');
+        return false;
+    }
+    if (!document.getElementById('isAgreedTerms').checked) {
+        alert('Vui lòng đồng ý điều khoản sử dụng dịch vụ!');
+        return false;
+    }
+    return true;
+}
+recalcNoOrgOrder();
+</script>
+}

@@ -157,6 +157,7 @@
                         <th>Trạng thái / In CĐ</th>
                         <th>Số tra cứu / Mã CQT</th>
                         <th>Loại HĐ / HĐ gốc</th>
+                        <th>Người tạo</th>
                         <th class="text-end">Thao tác</th>
                     </tr>
                 </thead>
@@ -215,8 +216,9 @@
                         </td>
                         <td class="small">
                             <div>@loaiText</div>
-                            @if (!string.IsNullOrEmpty(i.RefNo)) { <div class="text-muted fst-italic">Gốc: @i.RefNo</div> }
+                            @if (!string.IsNullOrEmpty(i.InvoiceNoRoot ?? i.RefNo)) { <div class="text-muted fst-italic">Gốc: @(i.InvoiceNoRoot ?? i.RefNo)</div> }
                         </td>
+                        <td class="small">@(i.CreateBy ?? "-")</td>
                         <td class="text-end">
                             <div class="btn-group btn-group-sm">
                                 <a href="/Invoice/Detail/@i.Id" class="btn btn-outline-secondary" title="Xem chi tiết"><i class="bi bi-eye"></i></a>
@@ -229,13 +231,14 @@
                                     if (string.IsNullOrEmpty(i.No))
                                     {
                                         <form asp-action="ProvideNo" asp-route-id="@i.Id" method="post" class="d-inline">@Html.AntiForgeryToken()<button class="btn btn-outline-info btn-sm" title="Cấp số HĐ"><i class="bi bi-123"></i></button></form>
+                                        <form asp-action="DeleteDraft" asp-route-id="@i.Id" method="post" class="d-inline" onsubmit="return confirm('Xóa hóa đơn nháp này?');">@Html.AntiForgeryToken()<button class="btn btn-outline-danger btn-sm" title="Xóa nháp"><i class="bi bi-trash"></i></button></form>
                                     }
                                     <form asp-action="Transmit" asp-route-id="@i.Id" method="post" class="d-inline">@Html.AntiForgeryToken()<button class="btn btn-outline-success btn-sm" title="Ký &amp; gửi TCT"><i class="bi bi-send"></i></button></form>
-                                    <form asp-action="DeleteDraft" asp-route-id="@i.Id" method="post" class="d-inline" onsubmit="return confirm('Xóa hóa đơn nháp này?');">@Html.AntiForgeryToken()<button class="btn btn-outline-danger btn-sm" title="Xóa nháp"><i class="bi bi-trash"></i></button></form>
                                 }
                                 else if (i.Status == InvoiceStatus.Accepted)
                                 {
                                     <a href="/Invoice/Create_HD_SS?refId=@i.Id" class="btn btn-outline-warning" title="Lập HĐ điều chỉnh / thay thế"><i class="bi bi-file-earmark-diff"></i></a>
+                                    <form asp-action="Cancel" asp-route-id="@i.Id" method="post" class="d-inline" onsubmit="return confirm('Hủy hóa đơn đã chấp nhận?');">@Html.AntiForgeryToken()<button class="btn btn-outline-danger btn-sm" title="Hủy hóa đơn"><i class="bi bi-x-circle"></i></button></form>
                                 }
                                 <a href="/Invoice/@(i.FlagCktm == "1" ? "CopyAndCreateCKTM" : "CopyAndCreate")/@i.Id" class="btn btn-outline-secondary" title="Nhân bản"><i class="bi bi-copy"></i></a>
                                 <form asp-action="ToggleLock" asp-route-id="@i.Id" method="post" class="d-inline">
@@ -249,7 +252,7 @@
                 }
                 @if (Model.Count == 0)
                 {
-                    <tr><td colspan="13" class="text-center text-muted py-4">Không có hóa đơn phù hợp điều kiện lọc.</td></tr>
+                    <tr><td colspan="14" class="text-center text-muted py-4">Không có hóa đơn phù hợp điều kiện lọc.</td></tr>
                 }
                 </tbody>
             </table>

@@ -1,80 +1,67 @@
 @model MiniTVAN.Models.TempInvoice
-@using System.Text.Json
 @{
-    ViewData["Title"] = "Thiết kế mẫu ReportBro & Bảng kê tạm — CreateReportbro";
+    ViewData["Title"] = "Thiết kế mẫu hóa đơn ReportBro — CreateReportbro";
     var list = ViewBag.TempInvoices as List<MiniTVAN.Models.TempInvoice> ?? new();
     var nnts = ViewBag.Nnts as List<MiniTVAN.Models.Nnt> ?? new();
-    var initItemsJson = JsonSerializer.Serialize(
-        (Model.Items ?? new List<TempInvoiceItem>()).OrderBy(x => x.Idx).Select(x => new
-        {
-            itemCode = x.ItemCode,
-            itemName = x.ItemName,
-            unit = x.Unit,
-            quantity = x.Quantity,
-            unitPrice = x.UnitPrice,
-            amountWithoutVat = x.AmountWithoutVat,
-            vatRate = x.VatRate,
-            vatAmount = x.VatAmount,
-            totalAmount = x.TotalAmount,
-            note = x.Note
-        })
-    );
 }
 
 <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
     <div>
-        <h1 class="h4 fw-bold mb-1">Thiết kế mẫu ReportBro &amp; Bảng kê tạm <small class="text-muted fw-normal fs-6">(port 1:1 CreateReportbro.cshtml — Invoice_TempInvoice)</small></h1>
-        <div class="text-muted small">Nguồn: <code>idN.TVAN.Web/Views/Invoice_TempInvoice/CreateReportbro.cshtml</code> · Bảng <code>Invoice_TempInvoice</code> + <code>TempInvoiceItem</code> · Guard <code>ERR_INVALID_QUANTITY</code>, <code>ERR_INVALID_UNITPRICE</code></div>
+        <h1 class="h4 fw-bold mb-1">Thiết kế mẫu hóa đơn ReportBro <small class="text-muted fw-normal fs-6">(port 1:1 CreateReportbro.cshtml — Invoice_TempInvoice)</small></h1>
+        <div class="text-muted small">Nguồn: <code>idN.TVAN.Web/Views/Invoice_TempInvoice/CreateReportbro.cshtml</code> · Bảng <code>TblInvoice_TempInvoice</code> (9 cột seller snapshot + Lifecycle <code>Issued</code> / <code>InActive</code> / <code>Cancel</code>)</div>
     </div>
     <div class="d-flex gap-2 align-items-center">
         <select class="form-select form-select-sm" style="min-width:260px" onchange="if(this.value) location.href='/TempInvoice/CreateReportbro/'+this.value; else location.href='/TempInvoice/CreateReportbro';">
-            <option value="">-- Tạo mẫu / bảng kê mới --</option>
+            <option value="">-- Tạo mẫu ReportBro mới --</option>
             @foreach (var item in list)
             {
-                <option value="@item.Id" selected="@(item.Id == Model.Id ? "selected" : null)">@item.TInvoiceCode (@item.BatchNo) — @item.TInvoiceName</option>
+                <option value="@item.Id" selected="@(item.Id == Model.Id ? "selected" : null)">@item.TInvoiceCode (@item.Status) — @item.TInvoiceName</option>
             }
         </select>
         @if (Model.Id > 0)
         {
-            <a href="/TempInvoice/ExportCsv/@Model.Id" class="btn btn-outline-success btn-sm"><i class="bi bi-file-earmark-excel me-1"></i>Xuất CSV/Excel</a>
+            <a href="/TempInvoice/ExportCsv/@Model.Id" class="btn btn-outline-success btn-sm"><i class="bi bi-file-earmark-excel me-1"></i>Xuất CSV</a>
         }
     </div>
 </div>
 
 <div class="card p-4 mb-4">
-    <form asp-controller="TempInvoice" asp-action="CreateReportbro" asp-route-id="@(Model.Id > 0 ? Model.Id : null)" method="post" id="tempInvoiceForm" onsubmit="return checkTempInvoiceForm();">
+    <form asp-controller="TempInvoice" asp-action="CreateReportbro" asp-route-id="@(Model.Id > 0 ? Model.Id : null)" method="post" id="tempInvoiceForm">
         @Html.AntiForgeryToken()
 
-        <h6 class="text-uppercase text-primary fw-bold small border-bottom pb-2 mb-3">Thông tin mẫu hóa đơn &amp; Số bảng kê tạm (Invoice_TempInvoice)</h6>
+        <h6 class="text-uppercase text-primary fw-bold small border-bottom pb-2 mb-3">Thông tin mẫu hóa đơn (TblInvoice_TempInvoice)</h6>
         <div class="row g-2 mb-3">
             <div class="col-md-3">
                 <label class="form-label small fw-semibold">Mã mẫu (TInvoiceCode) <span class="text-danger">*</span></label>
                 <input type="text" name="TInvoiceCode" class="form-control form-control-sm @(Model.Id > 0 ? "bg-light" : "")" value="@Model.TInvoiceCode" readonly="@(Model.Id > 0 ? "readonly" : null)" required />
             </div>
-            <div class="col-md-5">
-                <label class="form-label small fw-semibold">Tên mẫu / bảng kê (TInvoiceName) <span class="text-danger">*</span></label>
-                <input type="text" id="TInvoiceName" name="TInvoiceName" class="form-control form-control-sm" value="@Model.TInvoiceName" placeholder="VD: Bảng kê mẫu GTGT ReportBro" required />
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">Tên mẫu hóa đơn (TInvoiceName) <span class="text-danger">*</span></label>
+                <input type="text" id="TInvoiceName" name="TInvoiceName" class="form-control form-control-sm" value="@Model.TInvoiceName" required />
             </div>
-            <div class="col-md-2">
-                <label class="form-label small fw-semibold">Số bảng kê (BatchNo)</label>
-                <input type="text" name="BatchNo" class="form-control form-control-sm" value="@Model.BatchNo" />
-            </div>
-            <div class="col-md-2">
-                <label class="form-label small fw-semibold">Trạng thái</label>
-                <select name="Status" class="form-select form-select-sm">
-                    <option value="DRAFT" selected="@(Model.Status == "DRAFT" ? "selected" : null)">DRAFT (Nháp)</option>
-                    <option value="ISSUED" selected="@(Model.Status == "ISSUED" ? "selected" : null)">ISSUED (Phát hành)</option>
-                    <option value="INACTIVE" selected="@(Model.Status == "INACTIVE" ? "selected" : null)">INACTIVE (Ngừng)</option>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Nhóm mẫu ReportBro (InvoiceTGroupCode)</label>
+                <select id="InvoiceTGroupCode" name="InvoiceTGroupCode" class="form-select form-select-sm">
+                    <option value="INVOICETEMGROUP_CUSTOMIZE" selected="@(Model.InvoiceTGroupCode == "INVOICETEMGROUP_CUSTOMIZE" ? "selected" : null)">INVOICETEMGROUP_CUSTOMIZE (01GTKT)</option>
+                    <option value="INVOICETEMGROUP_CUSTOMIZE_02GTTT" selected="@(Model.InvoiceTGroupCode == "INVOICETEMGROUP_CUSTOMIZE_02GTTT" ? "selected" : null)">INVOICETEMGROUP_CUSTOMIZE_02GTTT (02GTTT)</option>
                 </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Số quyết định (BatchNo)</label>
+                <input type="text" name="BatchNo" class="form-control form-control-sm" value="@Model.BatchNo" />
             </div>
 
             <div class="col-md-3">
-                <label class="form-label small fw-semibold">Đơn vị (NNT)</label>
-                <select name="NntId" class="form-select form-select-sm">
-                    <option value="">-- Mặc định theo Org --</option>
+                <label class="form-label small fw-semibold">Đơn vị phát hành (NNT)</label>
+                <select id="NntId" name="NntId" class="form-select form-select-sm" onchange="syncSellerFromNnt()">
+                    <option value="">-- Chọn NNT --</option>
                     @foreach (var n in nnts)
                     {
-                        <option value="@n.Id" selected="@(Model.NntId == n.Id ? "selected" : null)">@n.Mst — @n.Name</option>
+                        <option value="@n.Id"
+                                data-mst="@n.Mst" data-name="@n.Name" data-addr="@n.Address"
+                                data-phone="@n.NntPhone" data-fax="@n.NntFax" data-email="@n.Email"
+                                data-web="@n.Website" data-acc="@n.AccNo" data-bank="@n.BankName"
+                                selected="@(Model.NntId == n.Id ? "selected" : null)">@n.Mst — @n.Name</option>
                     }
                 </select>
             </div>
@@ -107,79 +94,88 @@
                     <option value="K" selected="@(Model.FlagCqtCode == "K" ? "selected" : null)">K — Không mã</option>
                 </select>
             </div>
+
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Định dạng số (FlagStyleComma)</label>
+                <select name="FlagStyleComma" class="form-select form-select-sm">
+                    <option value="0" selected="@(Model.FlagStyleComma == "0" ? "selected" : null)">0 — Dấu chấm (,)</option>
+                    <option value="1" selected="@(Model.FlagStyleComma == "1" ? "selected" : null)">1 — Dấu phẩy (.)</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Cờ hoạt động (FlagActive)</label>
+                <select name="FlagActive" class="form-select form-select-sm">
+                    <option value="1" selected="@(Model.FlagActive == "1" ? "selected" : null)">1 — Hoạt động</option>
+                    <option value="0" selected="@(Model.FlagActive == "0" ? "selected" : null)">0 — Ngừng</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Trạng thái (TInvoiceStatus)</label>
+                <input type="text" class="form-control form-control-sm bg-light" value="@Model.Status" readonly />
+                <input type="hidden" name="Status" value="@Model.Status" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Ngày hiệu lực (EffDateStart)</label>
+                <input type="date" name="EffDateStart" class="form-control form-control-sm" value="@Model.EffDateStart?.ToString("yyyy-MM-dd")" />
+            </div>
+        </div>
+
+        <h6 class="text-uppercase text-primary fw-bold small border-bottom pb-2 mb-2">9 cột thông tin đơn vị bán trên mẫu (TblInvoice_TempInvoice Seller Snapshot)</h6>
+        <div class="row g-2 mb-3">
+            <div class="col-md-2"><label class="form-label small">MST</label><input type="text" id="SellerMst" name="Mst" class="form-control form-control-sm" value="@Model.Mst" /></div>
+            <div class="col-md-4"><label class="form-label small">Tên ĐV bán (NNTName)</label><input type="text" id="SellerName" name="NntName" class="form-control form-control-sm" value="@Model.NntName" /></div>
+            <div class="col-md-6"><label class="form-label small">Địa chỉ (NNTAddress)</label><input type="text" id="SellerAddress" name="NntAddress" class="form-control form-control-sm" value="@Model.NntAddress" /></div>
+            <div class="col-md-2"><label class="form-label small">Điện thoại (NNTPhone)</label><input type="text" id="SellerPhone" name="NntPhone" class="form-control form-control-sm" value="@Model.NntPhone" /></div>
+            <div class="col-md-2"><label class="form-label small">Fax (NNTFax)</label><input type="text" id="SellerFax" name="NntFax" class="form-control form-control-sm" value="@Model.NntFax" /></div>
+            <div class="col-md-2"><label class="form-label small">Email (NNTEmail)</label><input type="text" id="SellerEmail" name="NntEmail" class="form-control form-control-sm" value="@Model.NntEmail" /></div>
+            <div class="col-md-2"><label class="form-label small">Website (NNTWebsite)</label><input type="text" id="SellerWebsite" name="NntWebsite" class="form-control form-control-sm" value="@Model.NntWebsite" /></div>
+            <div class="col-md-2"><label class="form-label small">Số TK (NNTAccNo)</label><input type="text" id="SellerAccNo" name="NntAccNo" class="form-control form-control-sm" value="@Model.NntAccNo" /></div>
+            <div class="col-md-2"><label class="form-label small">Ngân hàng (NNTBankName)</label><input type="text" id="SellerBankName" name="NntBankName" class="form-control form-control-sm" value="@Model.NntBankName" /></div>
         </div>
 
         <div class="d-flex justify-content-between align-items-center mb-2">
-            <h6 class="text-uppercase text-primary fw-bold small mb-0">Bảng kê hàng hóa / dịch vụ tạm (Inline Grid)</h6>
-            <div class="d-flex gap-2">
-                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="loadReportbroSample()"><i class="bi bi-filetype-json me-1"></i>Nạp mẫu ReportBro JSON</button>
-                <button type="button" class="btn btn-outline-primary btn-sm" onclick="addTempRow()"><i class="bi bi-plus-lg"></i> Thêm dòng</button>
-            </div>
+            <h6 class="text-uppercase text-primary fw-bold small mb-0">Cấu trúc thiết kế ReportBro JSON (<code>TInvoiceBody</code>)</h6>
+            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="loadReportbroSample()"><i class="bi bi-filetype-json me-1"></i>Nạp mẫu ReportBro theo nhóm &amp; NNT</button>
         </div>
-
-        <div class="table-responsive mb-3">
-            <table class="table table-sm table-bordered align-middle mb-0" id="tblTempItems">
-                <thead class="table-light">
-                    <tr>
-                        <th style="width:95px">Mã HH</th>
-                        <th>Tên hàng hóa / dịch vụ <span class="text-danger">*</span></th>
-                        <th style="width:75px">ĐVT</th>
-                        <th style="width:90px" class="text-end">Số lượng</th>
-                        <th style="width:120px" class="text-end">Đơn giá</th>
-                        <th style="width:130px" class="text-end">Tiền chưa VAT</th>
-                        <th style="width:75px" class="text-end">VAT (%)</th>
-                        <th style="width:115px" class="text-end">Tiền thuế</th>
-                        <th style="width:135px" class="text-end">Thành tiền</th>
-                        <th style="width:130px">Ghi chú</th>
-                        <th style="width:40px"></th>
-                    </tr>
-                </thead>
-                <tbody id="tbodyTempItems"></tbody>
-                <tfoot class="table-light fw-bold">
-                    <tr>
-                        <td colspan="5" class="text-end">TỔNG CỘNG BẢNG KÊ TẠM:</td>
-                        <td class="text-end" id="sumNoVatCell">@Model.TotalAmountWithoutVat.ToString("N0")</td>
-                        <td></td>
-                        <td class="text-end" id="sumVatCell">@Model.TotalVatAmount.ToString("N0")</td>
-                        <td class="text-end text-primary" id="sumTotalCell">@Model.TotalAmount.ToString("N0")</td>
-                        <td colspan="2"></td>
-                    </tr>
-                </tfoot>
-            </table>
-        </div>
-
         <div class="row g-2 mb-3">
             <div class="col-md-8">
-                <label class="form-label small fw-semibold">Cấu trúc thiết kế ReportBro JSON (<code>TInvoiceBody</code>)</label>
-                <textarea id="ReportbroJson" name="ReportbroJson" rows="4" class="form-control form-control-sm font-monospace">@Model.ReportbroJson</textarea>
+                <textarea id="ReportbroJson" name="ReportbroJson" rows="5" class="form-control form-control-sm font-monospace">@Model.ReportbroJson</textarea>
             </div>
             <div class="col-md-4">
-                <label class="form-label small fw-semibold">Ghi chú bảng kê (Note)</label>
+                <label class="form-label small fw-semibold">Ghi chú / Lý do hủy (Note)</label>
                 <textarea name="Note" rows="4" class="form-control form-control-sm">@Model.Note</textarea>
             </div>
         </div>
 
-        <div class="d-flex justify-content-end gap-2">
-            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="recalcTempItems()">Tính toán lại</button>
-            <button type="submit" class="btn btn-primary px-4"><i class="bi bi-floppy me-1"></i> Lưu tạm &amp; Mẫu ReportBro</button>
+        <div class="d-flex justify-content-between align-items-center">
+            <div class="d-flex gap-2">
+                @if (Model.Id > 0 && Model.Status == "DRAFT")
+                {
+                    <button type="submit" formaction="/TempInvoice/Issued/@Model.Id" formmethod="post" class="btn btn-success btn-sm">Phát hành mẫu (Issued)</button>
+                }
+                @if (Model.Id > 0 && Model.Status != "CANCEL")
+                {
+                    <button type="submit" formaction="/TempInvoice/InActive/@Model.Id?flagActive=@(Model.FlagActive == "1" ? "0" : "1")" formmethod="post" class="btn btn-outline-warning btn-sm">@(Model.FlagActive == "1" ? "Ngừng sử dụng (InActive)" : "Kích hoạt lại")</button>
+                    <button type="submit" formaction="/TempInvoice/Cancel/@Model.Id" formmethod="post" class="btn btn-outline-danger btn-sm">Hủy mẫu (Cancel)</button>
+                }
+            </div>
+            <button type="submit" class="btn btn-primary px-4"><i class="bi bi-floppy me-1"></i> Lưu mẫu ReportBro</button>
         </div>
     </form>
 </div>
 
 <div class="card p-3">
-    <h6 class="fw-bold mb-2">Danh sách mẫu ReportBro &amp; Bảng kê tạm (<code>Invoice_TempInvoice</code>)</h6>
+    <h6 class="fw-bold mb-2">Danh sách mẫu ReportBro (<code>Invoice_TempInvoice</code>)</h6>
     <div class="table-responsive">
         <table class="table table-sm table-hover align-middle mb-0">
             <thead class="table-light">
                 <tr>
                     <th>Mã mẫu</th>
-                    <th>Số bảng kê</th>
-                    <th>Tên mẫu / bảng kê</th>
+                    <th>MST / Tên ĐV bán</th>
+                    <th>Tên mẫu</th>
                     <th>Loại / Ký hiệu</th>
                     <th>Dải số</th>
-                    <th class="text-end">Tiền chưa VAT</th>
-                    <th class="text-end">Thuế VAT</th>
-                    <th class="text-end">Tổng cộng</th>
+                    <th>Cờ / Style</th>
                     <th>Trạng thái</th>
                 </tr>
             </thead>
@@ -188,19 +184,17 @@
             {
                 <tr style="cursor:pointer" onclick="location.href='/TempInvoice/CreateReportbro/@t.Id'">
                     <td class="small"><code>@t.TInvoiceCode</code></td>
-                    <td class="small">@t.BatchNo</td>
+                    <td class="small"><strong>@t.Mst</strong><div class="text-muted">@t.NntName</div></td>
                     <td class="small fw-semibold">@t.TInvoiceName</td>
                     <td class="small">@t.InvoiceType · @t.FormNo/@t.Symbol</td>
-                    <td class="small">@t.StartInvoiceNo → @t.EndInvoiceNo</td>
-                    <td class="small text-end">@t.TotalAmountWithoutVat.ToString("N0")đ</td>
-                    <td class="small text-end">@t.TotalVatAmount.ToString("N0")đ</td>
-                    <td class="small text-end fw-bold text-primary">@t.TotalAmount.ToString("N0")đ</td>
-                    <td><span class="badge bg-info text-dark">@t.Status</span></td>
+                    <td class="small">@t.StartInvoiceNo → @t.EndInvoiceNo (Còn @t.QtyRemain)</td>
+                    <td class="small">Active=@t.FlagActive · Comma=@t.FlagStyleComma</td>
+                    <td><span class="badge @(t.Status == "ISSUED" ? "bg-success" : t.Status == "CANCEL" ? "bg-danger" : "bg-info text-dark")">@t.Status</span></td>
                 </tr>
             }
             @if (list.Count == 0)
             {
-                <tr><td colspan="9" class="text-center text-muted py-3">Chưa có mẫu ReportBro nào.</td></tr>
+                <tr><td colspan="7" class="text-center text-muted py-3">Chưa có mẫu ReportBro nào.</td></tr>
             }
             </tbody>
         </table>
@@ -209,97 +203,34 @@
 
 @section Scripts {
 <script>
-    var initTempItems = @Html.Raw(initItemsJson);
-
-    function escRb(s) {
-        return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-    }
-
-    function addTempRow(data) {
-        var r = data || {};
-        var tbody = document.getElementById('tbodyTempItems');
-        var idx = tbody.rows.length;
-        var tr = document.createElement('tr');
-        tr.innerHTML =
-            '<td><input type="text" name="items[' + idx + '].ItemCode" class="form-control form-control-sm" value="' + escRb(r.itemCode || ('HH0' + (idx + 1))) + '" /></td>' +
-            '<td><input type="text" name="items[' + idx + '].ItemName" class="form-control form-control-sm" value="' + escRb(r.itemName || '') + '" placeholder="Tên hàng hóa/dịch vụ" /></td>' +
-            '<td><input type="text" name="items[' + idx + '].Unit" class="form-control form-control-sm" value="' + escRb(r.unit || 'Cái') + '" /></td>' +
-            '<td><input type="number" step="0.01" name="items[' + idx + '].Quantity" class="form-control form-control-sm text-end tmp-qty" value="' + (r.quantity !== undefined ? r.quantity : 1) + '" oninput="recalcTempItems()" /></td>' +
-            '<td><input type="number" step="0.01" name="items[' + idx + '].UnitPrice" class="form-control form-control-sm text-end tmp-price" value="' + (r.unitPrice !== undefined ? r.unitPrice : 0) + '" oninput="recalcTempItems()" /></td>' +
-            '<td><input type="number" step="0.01" class="form-control form-control-sm text-end bg-light tmp-novat" value="' + (r.amountWithoutVat || 0) + '" readonly /></td>' +
-            '<td><input type="number" step="0.01" name="items[' + idx + '].VatRate" class="form-control form-control-sm text-end tmp-rate" value="' + (r.vatRate !== undefined ? r.vatRate : 10) + '" oninput="recalcTempItems()" /></td>' +
-            '<td><input type="number" step="0.01" class="form-control form-control-sm text-end bg-light tmp-vat" value="' + (r.vatAmount || 0) + '" readonly /></td>' +
-            '<td><input type="number" step="0.01" class="form-control form-control-sm text-end bg-light fw-semibold tmp-total" value="' + (r.totalAmount || 0) + '" readonly /></td>' +
-            '<td><input type="text" name="items[' + idx + '].Note" class="form-control form-control-sm" value="' + escRb(r.note || '') + '" /></td>' +
-            '<td class="text-center"><button type="button" class="btn btn-sm btn-outline-danger py-0 px-1" onclick="removeTempRow(this)">&times;</button></td>';
-        tbody.appendChild(tr);
-        recalcTempItems();
-    }
-
-    function removeTempRow(btn) {
-        btn.closest('tr').remove();
-        Array.from(document.querySelectorAll('#tbodyTempItems tr')).forEach(function (tr, idx) {
-            tr.querySelectorAll('[name]').forEach(function (el) {
-                el.name = el.name.replace(/items\[\d+\]/, 'items[' + idx + ']');
-            });
-        });
-        recalcTempItems();
-    }
-
-    function recalcTempItems() {
-        var sumNoVat = 0, sumVat = 0, sumTotal = 0;
-        document.querySelectorAll('#tbodyTempItems tr').forEach(function (tr) {
-            var q = parseFloat(tr.querySelector('.tmp-qty').value || '0');
-            var p = parseFloat(tr.querySelector('.tmp-price').value || '0');
-            var r = parseFloat(tr.querySelector('.tmp-rate').value || '0');
-            var noVat = Math.round(q * p * 100) / 100;
-            var vat = Math.round(noVat * r) / 100;
-            var tot = Math.round((noVat + vat) * 100) / 100;
-            tr.querySelector('.tmp-novat').value = noVat;
-            tr.querySelector('.tmp-vat').value = vat;
-            tr.querySelector('.tmp-total').value = tot;
-            sumNoVat += noVat;
-            sumVat += vat;
-            sumTotal += tot;
-        });
-        document.getElementById('sumNoVatCell').textContent = Math.round(sumNoVat).toLocaleString('vi-VN');
-        document.getElementById('sumVatCell').textContent = Math.round(sumVat).toLocaleString('vi-VN');
-        document.getElementById('sumTotalCell').textContent = Math.round(sumTotal).toLocaleString('vi-VN');
-    }
-
-    function checkTempInvoiceForm() {
-        var valid = true;
-        document.querySelectorAll('#tbodyTempItems tr').forEach(function (tr) {
-            var q = parseFloat(tr.querySelector('.tmp-qty').value || '0');
-            var p = parseFloat(tr.querySelector('.tmp-price').value || '0');
-            if (q < 0) {
-                alert('ERR_INVALID_QUANTITY: Số lượng không được âm!');
-                valid = false;
-            }
-            if (p < 0) {
-                alert('ERR_INVALID_UNITPRICE: Đơn giá không được âm!');
-                valid = false;
-            }
-        });
-        return valid;
-    }
-
-    async function loadReportbroSample() {
-        try {
-            var res = await fetch('/api/v1/temp-invoices/reportbro-template');
-            if (res.ok) {
-                var data = await res.json();
-                document.getElementById('ReportbroJson').value = data.reportbroJson;
-            }
-        } catch (e) {
-            console.error(e);
+function syncSellerFromNnt() {
+    var sel = document.getElementById('NntId');
+    var opt = sel.options[sel.selectedIndex];
+    if (!opt || !opt.value) return;
+    document.getElementById('SellerMst').value = opt.getAttribute('data-mst') || '';
+    document.getElementById('SellerName').value = opt.getAttribute('data-name') || '';
+    document.getElementById('SellerAddress').value = opt.getAttribute('data-addr') || '';
+    document.getElementById('SellerPhone').value = opt.getAttribute('data-phone') || '';
+    document.getElementById('SellerFax').value = opt.getAttribute('data-fax') || '';
+    document.getElementById('SellerEmail').value = opt.getAttribute('data-email') || '';
+    document.getElementById('SellerWebsite').value = opt.getAttribute('data-web') || '';
+    document.getElementById('SellerAccNo').value = opt.getAttribute('data-acc') || '';
+    document.getElementById('SellerBankName').value = opt.getAttribute('data-bank') || '';
+}
+async function loadReportbroSample() {
+    var grp = document.getElementById('InvoiceTGroupCode').value || 'INVOICETEMGROUP_CUSTOMIZE';
+    var nntId = document.getElementById('NntId').value || '';
+    var url = '/api/v1/temp-invoices/reportbro-template?invoiceTGroupCode=' + encodeURIComponent(grp);
+    if (nntId) url += '&nntId=' + encodeURIComponent(nntId);
+    try {
+        var res = await fetch(url);
+        if (res.ok) {
+            var data = await res.json();
+            document.getElementById('ReportbroJson').value = data.reportbroJson;
         }
+    } catch (e) {
+        console.error(e);
     }
-
-    if (initTempItems && initTempItems.length > 0) {
-        initTempItems.forEach(function (it) { addTempRow(it); });
-    } else {
-        addTempRow({ itemCode: 'HH01', itemName: 'Dịch vụ hóa đơn điện tử', unit: 'Gói', quantity: 1, unitPrice: 1200000, vatRate: 10 });
-    }
+}
 </script>
 }

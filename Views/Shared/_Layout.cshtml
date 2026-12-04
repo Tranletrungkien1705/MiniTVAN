@@ -43,13 +43,19 @@
             <a class="nav-link" href="/Invoice/CopyAndCreate"><i class="bi bi-copy"></i> Nhân bản HĐ</a>
             <a class="nav-link" href="/Invoice/Create_HD_SS"><i class="bi bi-file-earmark-diff"></i> HĐ Điều chỉnh / Thay thế</a>
             <a class="nav-link" href="/Invoice/CreateCKTM_HD_SS"><i class="bi bi-percent"></i> HĐ Chiết khấu TM (SS)</a>
-            <a class="nav-link @(Nav("TempInvoice"))" href="/TempInvoice/CreateReportbro"><i class="bi bi-filetype-json"></i> Mẫu ReportBro / Bảng kê</a>
+            <a class="nav-link" href="/Invoice/InvoiceOut"><i class="bi bi-box-arrow-in-down"></i> Hóa đơn đầu vào</a>
+            <a class="nav-link @(Nav("DMS_Invoice"))" href="/DMS_Invoice/HoaDonCho"><i class="bi bi-hourglass-split"></i> HĐ chờ DMS</a>
+            <a class="nav-link @(Nav("TempInvoice"))" href="/TempInvoice/CreateReportbro"><i class="bi bi-filetype-json"></i> Mẫu ReportBro</a>
+            <a class="nav-link @(Nav("Report"))" href="/Report/Rpt_InvoiceInvoice_ResultUsed"><i class="bi bi-bar-chart-line"></i> Báo cáo SD Hóa đơn</a>
             <a class="nav-link @(Nav("Nnt"))" href="/Nnt"><i class="bi bi-building-check"></i> Người nộp thuế</a>
             <a class="nav-link" href="/Nnt/Update"><i class="bi bi-building"></i> Cập nhật NNT</a>
             <a class="nav-link" href="/Nnt/UpdateidnAdmin"><i class="bi bi-building-gear"></i> Cập nhật ĐVTV (Admin)</a>
             <a class="nav-link @(Nav("Register"))" href="/Register/Create"><i class="bi bi-person-plus"></i> Đăng ký dịch vụ</a>
             <a class="nav-link" href="/Register/CreateNetwork"><i class="bi bi-globe2"></i> Đăng ký mạng lưới</a>
-            <a class="nav-link" href="/Register/CreateMaster"><i class="bi bi-diagram-3"></i> Đăng ký gói Master</a>
+            <a class="nav-link" href="/Register/CreateNetworkNoCreateOrg"><i class="bi bi-diagram-3-fill"></i> ĐK mạng lưới (No Org)</a>
+            <a class="nav-link" href="/Register/CreateMaster"><i class="bi bi-person-badge"></i> Đăng ký Wizard (Master)</a>
+            <a class="nav-link" href="/Register/BuyPackage"><i class="bi bi-bag-check"></i> Mua gói cước</a>
+            <a class="nav-link" href="/Register/MauNVAT"><i class="bi bi-layout-text-window"></i> Cấu hình Mẫu NVAT</a>
             <a class="nav-link @(Nav("Lookup"))" href="/Lookup"><i class="bi bi-search"></i> Tra cứu HĐ</a>
             <div class="nav-section">Hệ thống</div>
             <a class="nav-link @(Nav("Org"))" href="/Org"><i class="bi bi-diagram-2"></i> Tổ chức</a>

@@ -80,12 +80,12 @@ else
                             <input type="text" id="Address" name="Address" class="form-control form-control-sm" value="@Model.Address" required />
                         </div>
                         <div class="col-md-2">
-                            <label class="form-label small fw-semibold">Mã Tỉnh/TP</label>
-                            <input type="text" name="ProvinceCode" class="form-control form-control-sm" value="@Model.ProvinceCode" />
+                            <label class="form-label small fw-semibold">Mã Tỉnh/TP <span class="text-danger">*</span></label>
+                            <input type="text" id="ProvinceCode" name="ProvinceCode" class="form-control form-control-sm" value="@Model.ProvinceCode" required />
                         </div>
                         <div class="col-md-2">
-                            <label class="form-label small fw-semibold">Mã Quận/Huyện</label>
-                            <input type="text" name="DistrictCode" class="form-control form-control-sm" value="@Model.DistrictCode" />
+                            <label class="form-label small fw-semibold">Mã Quận/Huyện <span class="text-danger">*</span></label>
+                            <input type="text" id="DistrictCode" name="DistrictCode" class="form-control form-control-sm" value="@Model.DistrictCode" required />
                         </div>
                         <div class="col-md-2">
                             <label class="form-label small fw-semibold">Mã Phường/Xã</label>
@@ -97,16 +97,16 @@ else
                             <input type="text" id="PresentBy" name="PresentBy" class="form-control form-control-sm" value="@Model.PresentBy" required />
                         </div>
                         <div class="col-md-3">
-                            <label class="form-label small fw-semibold">Chức vụ</label>
-                            <input type="text" name="NntPosition" class="form-control form-control-sm" value="@Model.NntPosition" />
+                            <label class="form-label small fw-semibold">Chức vụ (NNTPosition) <span class="text-danger">*</span></label>
+                            <input type="text" id="NntPosition" name="NntPosition" class="form-control form-control-sm" value="@Model.NntPosition" required />
                         </div>
                         <div class="col-md-3">
                             <label class="form-label small fw-semibold">Kế toán trưởng (ChiefAccountant)</label>
                             <input type="text" name="ChiefAccountant" class="form-control form-control-sm" value="@Model.ChiefAccountant" />
                         </div>
                         <div class="col-md-3">
-                            <label class="form-label small fw-semibold">CQT quản lý (GovTaxID)</label>
-                            <input type="text" name="GovTaxId" class="form-control form-control-sm" value="@Model.GovTaxId" />
+                            <label class="form-label small fw-semibold">CQT quản lý (GovTaxID) <span class="text-danger">*</span></label>
+                            <input type="text" id="GovTaxId" name="GovTaxId" class="form-control form-control-sm" value="@Model.GovTaxId" required />
                         </div>
 
                         <div class="col-md-2">
@@ -118,8 +118,8 @@ else
                             </select>
                         </div>
                         <div class="col-md-2">
-                            <label class="form-label small fw-semibold">Ngày sinh NĐD</label>
-                            <input type="date" id="DateOfBirth" name="DateOfBirth" class="form-control form-control-sm" value="@(Model.DateOfBirth?.ToString("yyyy-MM-dd"))" />
+                            <label class="form-label small fw-semibold">Ngày sinh NĐD <span class="text-danger">*</span></label>
+                            <input type="date" id="DateOfBirth" name="DateOfBirth" class="form-control form-control-sm" value="@(Model.DateOfBirth?.ToString("yyyy-MM-dd"))" required />
                         </div>
                         <div class="col-md-2">
                             <label class="form-label small fw-semibold">Loại giấy tờ</label>
@@ -140,12 +140,12 @@ else
                         </div>
 
                         <div class="col-md-3">
-                            <label class="form-label small fw-semibold">Người liên hệ</label>
-                            <input type="text" name="ContactName" class="form-control form-control-sm" value="@Model.ContactName" />
+                            <label class="form-label small fw-semibold">Người liên hệ <span class="text-danger">*</span></label>
+                            <input type="text" id="ContactName" name="ContactName" class="form-control form-control-sm" value="@Model.ContactName" required />
                         </div>
                         <div class="col-md-3">
-                            <label class="form-label small fw-semibold">Điện thoại LH</label>
-                            <input type="text" name="ContactPhone" class="form-control form-control-sm" value="@Model.ContactPhone" />
+                            <label class="form-label small fw-semibold">Điện thoại LH <span class="text-danger">*</span></label>
+                            <input type="text" id="ContactPhone" name="ContactPhone" class="form-control form-control-sm" value="@Model.ContactPhone" required />
                         </div>
                         <div class="col-md-3">
                             <label class="form-label small fw-semibold">Email liên hệ <span class="text-danger">*</span></label>
@@ -156,6 +156,7 @@ else
                             <div class="input-group input-group-sm">
                                 <input type="text" name="NntMobile" class="form-control" value="@Model.NntMobile" placeholder="Di động" />
                                 <input type="text" name="NntPhone" class="form-control" value="@Model.NntPhone" placeholder="Cố định" />
+                                <input type="text" name="NntFax" class="form-control" value="@Model.NntFax" placeholder="Fax" />
                             </div>
                         </div>
 
@@ -163,10 +164,22 @@ else
                         <div class="col-md-3"><label class="form-label small fw-semibold">Chủ tài khoản</label><input type="text" name="AccHolder" class="form-control form-control-sm" value="@Model.AccHolder" /></div>
                         <div class="col-md-6"><label class="form-label small fw-semibold">Tại ngân hàng (BankName)</label><input type="text" name="BankName" class="form-control form-control-sm" value="@Model.BankName" /></div>
 
-                        <div class="col-md-3"><label class="form-label small fw-semibold">Số GPKD (CertificateNo)</label><input type="text" name="CertificateNo" class="form-control form-control-sm" value="@(Model.CertificateNo ?? Model.BusinessRegNo)" /></div>
-                        <div class="col-md-3"><label class="form-label small fw-semibold">Ngày cấp GPKD (IssueDate)</label><input type="date" name="IssueDate" class="form-control form-control-sm" value="@(Model.IssueDate?.ToString("yyyy-MM-dd"))" /></div>
-                        <div class="col-md-3"><label class="form-label small fw-semibold">Nơi cấp GPKD (IssueBy)</label><input type="text" name="IssueBy" class="form-control form-control-sm" value="@Model.IssueBy" /></div>
-                        <div class="col-md-3"><label class="form-label small fw-semibold">Mã đại lý (DLCode)</label><input type="text" name="DlCode" class="form-control form-control-sm" value="@Model.DlCode" /></div>
+                        <div class="col-md-2"><label class="form-label small fw-semibold">Số GPKD (BusinessRegNo)</label><input type="text" name="BusinessRegNo" class="form-control form-control-sm" value="@Model.BusinessRegNo" /></div>
+                        <div class="col-md-2"><label class="form-label small fw-semibold">Số GCN ĐKKD (CertificateNo)</label><input type="text" name="CertificateNo" class="form-control form-control-sm" value="@(Model.CertificateNo ?? Model.BusinessRegNo)" /></div>
+                        <div class="col-md-2"><label class="form-label small fw-semibold">Ngày cấp (IssueDate)</label><input type="date" name="IssueDate" class="form-control form-control-sm" value="@(Model.IssueDate?.ToString("yyyy-MM-dd"))" /></div>
+                        <div class="col-md-3"><label class="form-label small fw-semibold">Nơi cấp (IssueBy)</label><input type="text" name="IssueBy" class="form-control form-control-sm" value="@Model.IssueBy" /></div>
+                        <div class="col-md-3"><label class="form-label small fw-semibold">Mã đại lý (DLCode) <span class="text-danger">*</span></label><input type="text" id="DlCode" name="DlCode" class="form-control form-control-sm" value="@Model.DlCode" required /></div>
+
+                        <div class="col-md-2"><label class="form-label small fw-semibold">Loại hình (BizType)</label><input type="text" name="BizType" class="form-control form-control-sm" value="@Model.BizType" /></div>
+                        <div class="col-md-2"><label class="form-label small fw-semibold">Lĩnh vực (BizFieldCode)</label><input type="text" name="BizFieldCode" class="form-control form-control-sm" value="@Model.BizFieldCode" /></div>
+                        <div class="col-md-2"><label class="form-label small fw-semibold">Quy mô (BizSizeCode)</label><input type="text" name="BizSizeCode" class="form-control form-control-sm" value="@Model.BizSizeCode" /></div>
+                        <div class="col-md-2"><label class="form-label small fw-semibold">Trạng thái TCT</label><input type="text" name="TctStatus" class="form-control form-control-sm" value="@Model.TctStatus" /></div>
+                        <div class="col-md-4"><label class="form-label small fw-semibold">Gói dịch vụ (PackageCode)</label><input type="text" name="PackageCode" class="form-control form-control-sm" value="@Model.PackageCode" /></div>
+
+                        <div class="col-md-3"><label class="form-label small fw-semibold">Số seri CTS (CANumber)</label><input type="text" name="CaNumber" class="form-control form-control-sm" value="@Model.CaNumber" /></div>
+                        <div class="col-md-3"><label class="form-label small fw-semibold">Tổ chức cấp CA (CAOrg)</label><input type="text" name="CaOrg" class="form-control form-control-sm" value="@Model.CaOrg" /></div>
+                        <div class="col-md-3"><label class="form-label small fw-semibold">Hiệu lực CTS từ</label><input type="text" name="CaEffDTimeUtcStart" class="form-control form-control-sm" value="@Model.CaEffDTimeUtcStart" /></div>
+                        <div class="col-md-3"><label class="form-label small fw-semibold">Hiệu lực CTS đến</label><input type="text" name="CaEffDTimeUtcEnd" class="form-control form-control-sm" value="@Model.CaEffDTimeUtcEnd" /></div>
 
                         <div class="col-md-3"><label class="form-label small fw-semibold">MST TCTN Đầu ra</label><input type="text" name="MstTctnOut" class="form-control form-control-sm" value="@Model.MstTctnOut" /></div>
                         <div class="col-md-3"><label class="form-label small fw-semibold">MST TCTN Đầu vào</label><input type="text" name="MstTctnIn" class="form-control form-control-sm" value="@Model.MstTctnIn" /></div>
@@ -192,14 +205,14 @@ else
                 <form asp-controller="Nnt" asp-action="SaveCks" asp-route-nntId="@Model.Id" method="post" class="row g-2 mb-3 p-3 bg-light rounded border">
                     @Html.AntiForgeryToken()
                     <div class="col-12 small fw-bold text-primary">Thêm chữ ký số mới (Mst_OrgCKS)</div>
-                    <div class="col-md-3"><input type="text" name="CaNumber" class="form-control form-control-sm" placeholder="Số seri CTS *" required /></div>
-                    <div class="col-md-2"><input type="text" name="CaOrg" class="form-control form-control-sm" placeholder="Tổ chức cấp (VNPT-CA)" /></div>
-                    <div class="col-md-3"><input type="text" name="Subject" class="form-control form-control-sm" placeholder="Subject CTS" /></div>
+                    <div class="col-md-2"><input type="text" name="CaNumber" class="form-control form-control-sm" placeholder="Số seri CTS *" required /></div>
+                    <div class="col-md-2"><input type="text" name="CaOrg" class="form-control form-control-sm" placeholder="Tổ chức cấp" /></div>
+                    <div class="col-md-2"><input type="text" name="Subject" class="form-control form-control-sm" placeholder="Subject CTS" /></div>
                     <div class="col-md-2"><input type="text" name="CaEffDTimeUtcStart" class="form-control form-control-sm" placeholder="Từ yyyy-MM-dd" /></div>
-                    <div class="col-md-2 d-flex gap-1">
-                        <input type="text" name="CaEffDTimeUtcEnd" class="form-control form-control-sm" placeholder="Đến yyyy-MM-dd" />
-                        <button type="submit" class="btn btn-primary btn-sm">Thêm</button>
-                    </div>
+                    <div class="col-md-2"><input type="text" name="CaEffDTimeUtcEnd" class="form-control form-control-sm" placeholder="Đến yyyy-MM-dd" /></div>
+                    <div class="col-md-2"><input type="text" name="CtsPath" class="form-control form-control-sm" placeholder="CTSPath (.pfx)" /></div>
+                    <div class="col-md-2"><input type="password" name="CtsPwd" class="form-control form-control-sm" placeholder="CTSPwd" /></div>
+                    <div class="col-md-2"><button type="submit" class="btn btn-primary btn-sm">Thêm CKS</button></div>
                 </form>
                 <table class="table table-sm table-bordered align-middle mb-0">
                     <thead class="table-light">
@@ -209,8 +222,9 @@ else
                             <th>Subject</th>
                             <th>Hiệu lực từ</th>
                             <th>Hiệu lực đến</th>
+                            <th>CTSPath</th>
                             <th>Trạng thái</th>
-                            <th style="width:70px"></th>
+                            <th style="width:110px">Thao tác</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -222,8 +236,10 @@ else
                             <td class="small">@c.Subject</td>
                             <td class="small">@c.CaEffDTimeUtcStart</td>
                             <td class="small">@c.CaEffDTimeUtcEnd</td>
+                            <td class="small">@c.CtsPath</td>
                             <td><span class="badge @(c.FlagActive == "1" ? "bg-success" : "bg-secondary")">@(c.FlagActive == "1" ? "Active" : "Inactive")</span></td>
-                            <td class="text-center">
+                            <td class="text-center text-nowrap">
+                                <button type="button" class="btn btn-outline-primary btn-sm py-0 px-1" onclick="ShowModalOrgCKSUpdate(@c.Id, '@c.CaNumber', '@c.CaOrg', '@c.Subject', '@c.CaEffDTimeUtcStart', '@c.CaEffDTimeUtcEnd', '@c.CtsPath', '@c.FlagActive')" title="Sửa CKS">Sửa</button>
                                 <form asp-controller="Nnt" asp-action="DeleteCks" asp-route-nntId="@Model.Id" asp-route-cksId="@c.Id" method="post" class="d-inline">
                                     @Html.AntiForgeryToken()
                                     <button type="submit" class="btn btn-outline-danger btn-sm py-0 px-1" title="Xóa CKS">&times;</button>
@@ -233,10 +249,39 @@ else
                     }
                     @if (cksList.Count == 0)
                     {
-                        <tr><td colspan="7" class="text-center text-muted py-3">Chưa có chứng thư số nào.</td></tr>
+                        <tr><td colspan="8" class="text-center text-muted py-3">Chưa có chứng thư số nào.</td></tr>
                     }
                     </tbody>
                 </table>
+
+                <div class="modal fade" id="modalEditCks" tabindex="-1">
+                    <div class="modal-dialog">
+                        <div class="modal-content">
+                            <form asp-controller="Nnt" asp-action="SaveCks" asp-route-nntId="@Model.Id" method="post">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" id="E-cksId" name="cksId" />
+                                <div class="modal-header"><h6 class="modal-title fw-bold">Cập nhật Chữ ký số (Mst_OrgCKS)</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                                <div class="modal-body row g-2">
+                                    <div class="col-6"><label class="form-label small">Số seri (CANumber)</label><input type="text" id="E-CANumber" name="CaNumber" class="form-control form-control-sm bg-light" readonly /></div>
+                                    <div class="col-6"><label class="form-label small">Tổ chức cấp (CAOrg)</label><input type="text" id="E-CAOrg" name="CaOrg" class="form-control form-control-sm" /></div>
+                                    <div class="col-12"><label class="form-label small">Subject</label><input type="text" id="E-Subject" name="Subject" class="form-control form-control-sm" /></div>
+                                    <div class="col-6"><label class="form-label small">Hiệu lực từ</label><input type="text" id="E-CAEffStart" name="CaEffDTimeUtcStart" class="form-control form-control-sm" /></div>
+                                    <div class="col-6"><label class="form-label small">Hiệu lực đến</label><input type="text" id="E-CAEffEnd" name="CaEffDTimeUtcEnd" class="form-control form-control-sm" /></div>
+                                    <div class="col-6"><label class="form-label small">CTSPath</label><input type="text" id="E-CTSPath" name="CtsPath" class="form-control form-control-sm" /></div>
+                                    <div class="col-6"><label class="form-label small">CTSPwd</label><input type="password" name="CtsPwd" class="form-control form-control-sm" /></div>
+                                    <div class="col-12">
+                                        <label class="form-label small">Trạng thái</label>
+                                        <select id="E-FlagActive" name="FlagActive" class="form-select form-select-sm">
+                                            <option value="1">1 — Active</option>
+                                            <option value="0">0 — Inactive</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="modal-footer"><button type="submit" class="btn btn-primary btn-sm">Lưu CKS</button></div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -245,6 +290,28 @@ else
 @section Scripts {
 <script>
     function checkUpdateNntForm() {
+        var reqIds = [
+            ['Name', 'Tên doanh nghiệp không được trống!'],
+            ['Address', 'Địa chỉ không được trống!'],
+            ['PresentBy', 'Người đại diện không được trống!'],
+            ['NntPosition', 'Chức vụ không được trống!'],
+            ['ProvinceCode', 'Tỉnh/Thành phố không được trống!'],
+            ['DistrictCode', 'Xã/Phường không được trống!'],
+            ['GovTaxId', 'Cơ quan thuế quản lý không được trống!'],
+            ['ContactName', 'Người liên hệ không được trống!'],
+            ['ContactPhone', 'Điện thoại không được trống!'],
+            ['Email', 'Email liên hệ không được trống!'],
+            ['DlCode', 'Mã đại lý không được trống!'],
+            ['DateOfBirth', 'Ngày sinh không được trống!']
+        ];
+        for (var i = 0; i < reqIds.length; i++) {
+            var el = document.getElementById(reqIds[i][0]);
+            if (el && !el.value.trim()) {
+                alert(reqIds[i][1]);
+                el.focus();
+                return false;
+            }
+        }
         var dobEl = document.getElementById('DateOfBirth');
         if (dobEl && dobEl.value) {
             var dob = new Date(dobEl.value + 'T00:00:00');
@@ -259,6 +326,18 @@ else
             return false;
         }
         return true;
+    }
+    function ShowModalOrgCKSUpdate(id, ca, org, subj, start, end, path, active) {
+        document.getElementById('E-cksId').value = id;
+        document.getElementById('E-CANumber').value = ca || '';
+        document.getElementById('E-CAOrg').value = org || '';
+        document.getElementById('E-Subject').value = subj || '';
+        document.getElementById('E-CAEffStart').value = start || '';
+        document.getElementById('E-CAEffEnd').value = end || '';
+        document.getElementById('E-CTSPath').value = path || '';
+        document.getElementById('E-FlagActive').value = active || '1';
+        var modal = new bootstrap.Modal(document.getElementById('modalEditCks'));
+        modal.show();
     }
 </script>
 }

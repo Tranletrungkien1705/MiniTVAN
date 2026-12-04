@@ -138,9 +138,11 @@ public class RegisterController(ITvanService svc) : Controller
         decimal totalAmountActual,
         string? userCode,
         string? userFullName,
+        string? verCode,
         string? password,
         string? confirmPassword,
         bool isUseCode = true,
+        bool isAgreedTerms = false,
         string? paymentMethod = "VNPAY",
         DateTime? contractStartDate = null,
         DateTime? contractEndDate = null,
@@ -160,7 +162,9 @@ public class RegisterController(ITvanService svc) : Controller
             TotalAmountActual = totalAmountActual,
             UserCode = userCode,
             UserFullName = userFullName,
+            VerCode = verCode,
             IsUseCode = isUseCode,
+            IsAgreedTerms = isAgreedTerms,
             PaymentMethod = paymentMethod,
             ContractStartDate = contractStartDate,
             ContractEndDate = contractEndDate,
@@ -202,46 +206,252 @@ public class RegisterController(ITvanService svc) : Controller
         return RedirectToAction(nameof(CreateNetwork));
     }
 
-    // Port 1:1 Views/Register/CreateMaster.cshtml — MasterRegistration + MasterSubAccount
+    // Port 1:1 Views/Register/CreateMaster.cshtml — Wizard 4 bước @model Mst_NNT + FormInfoFull + OS_Inos_Org + OS_Inos_User + Inos_LicOrder
     [HttpGet("/Register/CreateMaster/{id:int?}")]
     public async Task<IActionResult> CreateMaster(int? id)
     {
-        ViewBag.Masters = await svc.MastersAsync();
-        var model = id.HasValue ? await svc.GetMasterAsync(id.Value) : null;
-        model ??= new MasterRegistration
-        {
-            ContractDate = DateTime.Today,
-            ExpiryDate = DateTime.Today.AddYears(1),
-            TotalAllocatedInvoices = 5000,
-            PricePerInvoice = 350m,
-            DlCode = "idocNet",
-            PaymentMethod = "BANK"
-        };
+        var all = await svc.NetworksAsync();
+        ViewBag.Registrations = all.Where(r => r.RegistrationType == "CREATE_MASTER").ToList();
+        ViewBag.Packages = await svc.ServicePackagesAsync(activeOnly: true);
+        var selectedReg = id.HasValue ? await svc.GetNetworkAsync(id.Value) : null;
+        ViewBag.SelectedReg = selectedReg;
+        var model = selectedReg?.Nnt ?? new Nnt { DlCode = "idocNet", QtyLicense = 1, NntType = "DN" };
         return View(model);
     }
 
     [HttpPost("/Register/CreateMaster/{id:int?}")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> CreateMaster(MasterRegistration form, List<MasterSubAccount>? subAccounts)
+    public async Task<IActionResult> CreateMaster(
+        int? id,
+        Nnt nnt,
+        string? packageIds,
+        string? discountCode,
+        decimal discountAmount,
+        decimal totalAmount,
+        decimal totalAmountActual,
+        string? userCode,
+        string? userFullName,
+        string? verCode,
+        string? password,
+        string? confirmPassword,
+        bool isAgreedTerms = false,
+        string? paymentMethod = "VNPAY",
+        string? paymentAction = null,
+        string? orderRemark = null)
     {
-        var (ok, msg, created) = await svc.CreateMasterAsync(form, subAccounts, User?.Identity?.Name ?? "admin");
+        if (id.HasValue && id.Value > 0)
+        {
+            var status = string.Equals(paymentAction, "later", StringComparison.OrdinalIgnoreCase) ? "LATER"
+                : string.Equals(paymentAction, "pay", StringComparison.OrdinalIgnoreCase) ? "PAID"
+                : null;
+            var (uok, umsg, _) = await svc.UpdateMasterRegistrationAsync(id.Value, paymentMethod, status, nnt.ContactName, nnt.ContactPhone, orderRemark);
+            TempData[uok ? "Success" : "Error"] = umsg;
+            return RedirectToAction(nameof(CreateMaster), new { id = id.Value });
+        }
+
+        var reg = new NetworkRegistration
+        {
+            ShortName = nnt.ShortName,
+            DlCode = nnt.DlCode,
+            PackageIds = packageIds,
+            QtyLicense = nnt.QtyLicense > 0 ? nnt.QtyLicense : 1,
+            DiscountCode = discountCode,
+            DiscountAmount = discountAmount,
+            TotalAmount = totalAmount,
+            TotalAmountActual = totalAmountActual,
+            UserCode = userCode,
+            UserFullName = userFullName,
+            VerCode = verCode,
+            IsAgreedTerms = isAgreedTerms,
+            PaymentMethod = paymentMethod,
+            OrderStatus = string.Equals(paymentAction, "later", StringComparison.OrdinalIgnoreCase) ? "LATER"
+                : string.Equals(paymentAction, "pay", StringComparison.OrdinalIgnoreCase) ? "PAID"
+                : "PENDING",
+            Remark = orderRemark
+        };
+        var (ok, msg, created) = await svc.CreateMasterRegistrationAsync(nnt, reg, password, confirmPassword, User?.Identity?.Name ?? "register");
         TempData[ok ? "Success" : "Error"] = msg;
         return ok ? RedirectToAction(nameof(CreateMaster), new { id = created!.Id }) : RedirectToAction(nameof(CreateMaster));
     }
 
-    [HttpGet("/Register/ExportMastersCsv")]
-    public async Task<IActionResult> ExportMastersCsv()
+    [HttpPost("/Register/PayMaster/{id:int}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> PayMaster(int id, string? paymentMethod = "VNPAY")
     {
-        var masters = await svc.MastersAsync();
-        var sb = new System.Text.StringBuilder();
-        sb.AppendLine("MasterCode,MasterName,MasterTaxCode,ContractNo,ContractDate,ExpiryDate,TotalAllocatedInvoices,PricePerInvoice,TotalAmount,Status,SubCompanies");
-        foreach (var m in masters)
+        var (ok, msg, _) = await svc.PayMasterOrderAsync(id, paymentMethod);
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(CreateMaster), new { id });
+    }
+
+    [HttpPost("/Register/LaterMaster/{id:int}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> LaterMaster(int id)
+    {
+        var (ok, msg, _) = await svc.DeferMasterOrderAsync(id);
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(CreateMaster), new { id });
+    }
+
+    // Port 1:1 Views/Register/CreateNetworkNoCreateOrg.cshtml — NetworkRegistration + Mst_NNT (không tạo mới Org)
+    [HttpGet("/Register/CreateNetworkNoCreateOrg")]
+    public async Task<IActionResult> CreateNetworkNoCreateOrg()
+    {
+        ViewBag.Orgs = await svc.GetOrgsAsync();
+        ViewBag.Packages = await svc.ServicePackagesAsync(activeOnly: true);
+        var all = await svc.NetworksAsync();
+        ViewBag.Registrations = all.Where(r => r.RegistrationType == "NETWORK_NO_ORG").ToList();
+        return View(new Nnt { DlCode = "idocNet", QtyLicense = 1, NntType = "DN" });
+    }
+
+    [HttpPost("/Register/CreateNetworkNoCreateOrg")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CreateNetworkNoCreateOrg(
+        Nnt nnt,
+        Guid? parentOrgId,
+        string? inosNetworkCode,
+        string? packageType,
+        string? packageIds,
+        string? discountCode,
+        decimal discountAmount,
+        decimal totalAmount,
+        decimal totalAmountActual,
+        string? paymentMethod,
+        bool isAgreedTerms = false,
+        string? orderRemark = null)
+    {
+        var reg = new NetworkRegistration
         {
-            var subs = string.Join(" | ", m.SubAccounts.Select(s => $"{s.SubTaxCode}:{s.SubCompanyName}({s.AssignedQuota})"));
-            sb.AppendLine($"\"{m.MasterCode}\",\"{m.MasterName.Replace("\"", "\"\"")}\",\"{m.MasterTaxCode}\",\"{m.ContractNo}\",{m.ContractDate:yyyy-MM-dd},{m.ExpiryDate:yyyy-MM-dd},{m.TotalAllocatedInvoices},{m.PricePerInvoice},{m.TotalAmount},{m.Status},\"{subs.Replace("\"", "\"\"")}\"");
+            ParentOrgId = parentOrgId,
+            InosNetworkCode = inosNetworkCode,
+            PackageType = packageType,
+            IsAgreedTerms = isAgreedTerms,
+            ShortName = nnt.ShortName,
+            DlCode = nnt.DlCode,
+            PackageIds = packageIds,
+            QtyLicense = nnt.QtyLicense > 0 ? nnt.QtyLicense : 1,
+            DiscountCode = discountCode,
+            DiscountAmount = discountAmount,
+            TotalAmount = totalAmount,
+            TotalAmountActual = totalAmountActual,
+            PaymentMethod = paymentMethod,
+            Remark = orderRemark
+        };
+        var (ok, msg, _) = await svc.CreateNetworkNoCreateOrgAsync(nnt, reg, User?.Identity?.Name ?? "register");
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(CreateNetworkNoCreateOrg));
+    }
+
+    // Port 1:1 Views/Register/BuyPackage.cshtml — ServicePackage + PackageOrder
+    [HttpGet("/Register/BuyPackage")]
+    public async Task<IActionResult> BuyPackage(string? taxCode = null, int? paymentStatus = null)
+    {
+        ViewBag.Packages = await svc.ServicePackagesAsync(activeOnly: true);
+        ViewBag.Nnts = await svc.NntsAsync();
+        ViewBag.Orders = await svc.PackageOrdersAsync(taxCode, paymentStatus);
+        ViewBag.TaxCode = taxCode;
+        ViewBag.PaymentStatus = paymentStatus;
+        return View(new PackageOrderCreateInput { Quantity = 1, PaymentMethod = "VNPAY" });
+    }
+
+    [HttpPost("/Register/BuyPackage")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> BuyPackage(PackageOrderCreateInput input)
+    {
+        var (ok, msg, _) = await svc.CreatePackageOrderAsync(input, User?.Identity?.Name ?? "register");
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(BuyPackage), new { taxCode = input.TaxCode });
+    }
+
+    [HttpPost("/Register/PayPackageOrder/{id:int}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> PayPackageOrder(int id, string? paymentMethod = null)
+    {
+        var (ok, msg, _) = await svc.PayPackageOrderAsync(id, paymentMethod, User?.Identity?.Name ?? "payment");
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(BuyPackage));
+    }
+
+    [HttpPost("/Register/CancelPackageOrder/{id:int}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CancelPackageOrder(int id)
+    {
+        var (ok, msg, _) = await svc.CancelPackageOrderAsync(id, User?.Identity?.Name ?? "register");
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(BuyPackage));
+    }
+
+    // Port 1:1 Views/Register/MauNVAT.cshtml — InvoiceTemplateConfig (Mst_Template)
+    [HttpGet("/Register/MauNVAT/{id:int?}")]
+    public async Task<IActionResult> MauNVAT(int? id, string? invoiceTemplate = null, string? invoiceSeries = null, string? templateName = null)
+    {
+        ViewBag.Templates = await svc.InvoiceTemplateConfigsAsync(invoiceTemplate, invoiceSeries, templateName);
+        ViewBag.Nnts = await svc.NntsAsync();
+        ViewBag.FilterTemplate = invoiceTemplate;
+        ViewBag.FilterSeries = invoiceSeries;
+        ViewBag.FilterName = templateName;
+        var model = id.HasValue ? await svc.GetInvoiceTemplateConfigAsync(id.Value) : null;
+        model ??= new InvoiceTemplateConfig
+        {
+            TaxCode = "0101243150",
+            SellerName = "Công ty CP Ô tô Đông Đô",
+            InvoiceTemplate = "1",
+            InvoiceSeries = "1C" + DateTime.Today.ToString("yy") + "TAA",
+            TemplateType = "C",
+            GroupCode = "MAUNVAT",
+            IsActive = true
+        };
+        return View(model);
+    }
+
+    [HttpPost("/Register/MauNVAT/{id:int?}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> MauNVAT(int? id, InvoiceTemplateConfig form)
+    {
+        var actor = User?.Identity?.Name ?? "admin";
+        if (id.HasValue && id.Value > 0)
+        {
+            var upd = new InvoiceTemplateConfigUpdateInput
+            {
+                SellerName = form.SellerName,
+                SellerAddress = form.SellerAddress,
+                SellerPhone = form.SellerPhone,
+                SellerBankAccount = form.SellerBankAccount,
+                TemplateName = form.TemplateName,
+                InvoiceTemplate = form.InvoiceTemplate,
+                InvoiceSeries = form.InvoiceSeries,
+                TemplateType = form.TemplateType,
+                LogoPath = form.LogoPath,
+                BackgroundFile = form.BackgroundFile,
+                FooterNote = form.FooterNote,
+                IsDefault = form.IsDefault,
+                IsActive = form.IsActive
+            };
+            var (ok, msg, updated) = await svc.UpdateInvoiceTemplateConfigAsync(id.Value, upd, actor);
+            TempData[ok ? "Success" : "Error"] = msg;
+            return RedirectToAction(nameof(MauNVAT), new { id = updated?.Id ?? id.Value });
         }
-        var bytes = System.Text.Encoding.UTF8.GetPreamble().Concat(System.Text.Encoding.UTF8.GetBytes(sb.ToString())).ToArray();
-        return File(bytes, "text/csv; charset=utf-8", "master-registrations.csv");
+
+        var (cok, cmsg, created) = await svc.CreateInvoiceTemplateConfigAsync(form, actor);
+        TempData[cok ? "Success" : "Error"] = cmsg;
+        return cok ? RedirectToAction(nameof(MauNVAT), new { id = created!.Id }) : RedirectToAction(nameof(MauNVAT));
+    }
+
+    [HttpPost("/Register/ActivateMauNVAT/{id:int}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ActivateMauNVAT(int id, bool setDefault = true)
+    {
+        var (ok, msg, _) = await svc.ActivateInvoiceTemplateConfigAsync(id, setDefault, User?.Identity?.Name ?? "admin");
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(MauNVAT), new { id });
+    }
+
+    [HttpPost("/Register/DeleteMauNVAT/{id:int}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteMauNVAT(int id)
+    {
+        var (ok, msg) = await svc.DeleteInvoiceTemplateConfigAsync(id);
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(MauNVAT));
     }
 }
 
@@ -717,43 +927,263 @@ public class InvoiceController(ITvanService svc) : Controller
         var (ok, msg) = await svc.CancelAsync(id);
         TempData[ok ? "Success" : "Error"] = msg; return RedirectToAction(nameof(Detail), new { id });
     }
+
+    // Port 1:1 Views/Invoice_Invoice/InvoiceOut.cshtml — InvoiceInput (Quản lý hóa đơn đầu vào)
+    [HttpGet("/Invoice/InvoiceOut")]
+    [HttpGet("/Invoice_Invoice/InvoiceOut")]
+    public async Task<IActionResult> InvoiceOut([FromQuery] InvoiceInputFilter filter)
+    {
+        ViewBag.Filter = filter;
+        ViewBag.Nnts = await svc.NntsAsync();
+        return View(await svc.InvoiceInputsAsync(filter));
+    }
+
+    [HttpPost("/Invoice/CreateInvoiceOut")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CreateInvoiceOut(InvoiceInput form)
+    {
+        var (ok, msg, _) = await svc.CreateInvoiceInputAsync(form, User?.Identity?.Name ?? "admin");
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(InvoiceOut));
+    }
+
+    [HttpPost("/Invoice/VerifyInvoiceOut/{id:int}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> VerifyInvoiceOut(int id, string status, string? verifyCode = null)
+    {
+        var (ok, msg, _) = await svc.VerifyInvoiceInputAsync(id, status, verifyCode, User?.Identity?.Name ?? "admin");
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(InvoiceOut));
+    }
+
+    [HttpPost("/Invoice/DeleteInvoiceOut/{id:int}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteInvoiceOut(int id)
+    {
+        var (ok, msg) = await svc.DeleteInvoiceInputAsync(id);
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(InvoiceOut));
+    }
+
+    [HttpGet("/Invoice/ExportInvoiceOutCsv")]
+    public async Task<IActionResult> ExportInvoiceOutCsv([FromQuery] InvoiceInputFilter filter)
+    {
+        var rows = await svc.InvoiceInputsAsync(filter);
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine("InvoiceCode,FormNo,Sign,InvoiceNo,InvoiceDate,SellerMst,SellerName,CustomerMst,TotalValInvoice,TotalValVat,TotalValPmt,PaymentMethodCode,InvoiceStatus,VerifyCqtCode");
+        foreach (var r in rows)
+            sb.AppendLine($"\"{r.InvoiceCode}\",\"{r.FormNo}\",\"{r.Sign}\",\"{r.InvoiceNo}\",{r.InvoiceDateUtc:yyyy-MM-dd},\"{r.Mst}\",\"{r.NntFullName.Replace("\"", "\"\"")}\",\"{r.CustomerMst}\",{r.TotalValInvoice},{r.TotalValVat},{r.TotalValPmt},{r.PaymentMethodCode},{r.InvoiceStatus},\"{r.InvoiceVerifyCqtCode}\"");
+        var bytes = System.Text.Encoding.UTF8.GetPreamble().Concat(System.Text.Encoding.UTF8.GetBytes(sb.ToString())).ToArray();
+        return File(bytes, "text/csv; charset=utf-8", "hoa-don-dau-vao.csv");
+    }
+}
+
+public class DMS_InvoiceController(ITvanService svc) : Controller
+{
+    // Port 1:1 Views/DMS_Invoice/HoaDonCho.cshtml — DmsInvoice
+    [HttpGet("/DMS_Invoice/HoaDonCho")]
+    [HttpGet("/DmsInvoice/HoaDonCho")]
+    public async Task<IActionResult> HoaDonCho([FromQuery] DmsInvoiceFilter filter)
+    {
+        ViewBag.Filter = filter;
+        ViewBag.Nnts = await svc.NntsAsync();
+        return View(await svc.DmsInvoicesAsync(filter));
+    }
+
+    [HttpPost("/DMS_Invoice/CreateHoaDonCho")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CreateHoaDonCho(DmsInvoice form)
+    {
+        var (ok, msg, _) = await svc.CreateDmsInvoiceAsync(form, User?.Identity?.Name ?? "dms");
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(HoaDonCho));
+    }
+
+    [HttpPost("/DMS_Invoice/Approve/{id:int}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Approve(int id)
+    {
+        var (ok, msg, _) = await svc.ApproveDmsInvoiceAsync(id, User?.Identity?.Name ?? "admin");
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(HoaDonCho));
+    }
+
+    [HttpPost("/DMS_Invoice/Reject/{id:int}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Reject(int id, string reason)
+    {
+        var (ok, msg, _) = await svc.RejectDmsInvoiceAsync(id, reason, User?.Identity?.Name ?? "admin");
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(HoaDonCho));
+    }
+
+    [HttpPost("/DMS_Invoice/Issue/{id:int}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Issue(int id, string? serialNumberCa = null)
+    {
+        var (ok, msg, _, _) = await svc.IssueDmsInvoiceAsync(id, serialNumberCa, User?.Identity?.Name ?? "admin");
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(HoaDonCho));
+    }
+
+    [HttpPost("/DMS_Invoice/BatchIssue")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> BatchIssue(List<int>? ids, string? serialNumberCa = null)
+    {
+        if (ids == null || ids.Count == 0)
+        {
+            TempData["Error"] = "Vui lòng chọn ít nhất 1 hóa đơn chờ để phát hành hàng loạt.";
+            return RedirectToAction(nameof(HoaDonCho));
+        }
+        var (okCount, failCount, msgs) = await svc.BatchIssueDmsInvoicesAsync(ids, serialNumberCa, User?.Identity?.Name ?? "admin");
+        TempData[okCount > 0 ? "Success" : "Error"] = $"Phát hành hàng loạt: {okCount} thành công, {failCount} lỗi. {string.Join(" | ", msgs.Take(3))}";
+        return RedirectToAction(nameof(HoaDonCho));
+    }
+
+    [HttpPost("/DMS_Invoice/Delete/{id:int}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Delete(int id)
+    {
+        var (ok, msg) = await svc.DeleteDmsInvoiceAsync(id, User?.Identity?.Name ?? "admin");
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(HoaDonCho));
+    }
+}
+
+public class ReportController(ITvanService svc) : Controller
+{
+    // Port 1:1 Views/Report/Rpt_InvoiceInvoice_ResultUsed.cshtml — Rpt_InvoiceInvoice_ResultUsed (BC26/AC)
+    [HttpGet("/Report/Rpt_InvoiceInvoice_ResultUsed")]
+    public async Task<IActionResult> Rpt_InvoiceInvoice_ResultUsed(
+        string? mst = null,
+        string? invoicetype = null,
+        string? formno = null,
+        string? sign = null,
+        int? year = null,
+        string? quarter = null,
+        int? month = null,
+        DateTime? fromdate = null,
+        DateTime? todate = null)
+    {
+        var (from, to) = ResolveReportDates(year, quarter, month, fromdate, todate);
+        ViewBag.Nnts = await svc.NntsAsync();
+        ViewBag.Mst = mst;
+        ViewBag.InvoiceType = invoicetype;
+        ViewBag.FormNo = formno;
+        ViewBag.Sign = sign;
+        ViewBag.Year = year ?? from.Year;
+        ViewBag.Quarter = quarter;
+        ViewBag.Month = month;
+        ViewBag.FromDate = from;
+        ViewBag.ToDate = to;
+        var rows = await svc.GetInvoiceUsageReportAsync(mst, invoicetype, formno, sign, from, to);
+        return View(rows);
+    }
+
+    [HttpGet("/Report/ExportResultUsedXml")]
+    public async Task<IActionResult> ExportResultUsedXml(
+        string? mst = null, string? invoicetype = null, string? formno = null, string? sign = null,
+        int? year = null, string? quarter = null, int? month = null, DateTime? fromdate = null, DateTime? todate = null)
+    {
+        var (from, to) = ResolveReportDates(year, quarter, month, fromdate, todate);
+        var rows = await svc.GetInvoiceUsageReportAsync(mst, invoicetype, formno, sign, from, to);
+        var nnts = await svc.NntsAsync();
+        var nnt = string.IsNullOrWhiteSpace(mst) ? nnts.FirstOrDefault() : nnts.FirstOrDefault(n => n.Mst == mst.Trim());
+        var kieuKy = !string.IsNullOrWhiteSpace(quarter) ? "Q" : (month.HasValue ? "M" : "Y");
+        var kyKk = !string.IsNullOrWhiteSpace(quarter) ? $"{quarter}/{from.Year}" : (month.HasValue ? $"{month}/{from.Year}" : $"{from.Year}");
+        var xml = svc.BuildInvoiceUsageReportXml(rows, nnt?.Mst ?? mst ?? "", nnt?.Name ?? "", from, to, kieuKy, kyKk);
+        var bytes = System.Text.Encoding.UTF8.GetBytes(xml);
+        return File(bytes, "application/xml; charset=utf-8", $"BC26_AC_{from:yyyyMMdd}_{to:yyyyMMdd}.xml");
+    }
+
+    [HttpGet("/Report/ExportResultUsedCsv")]
+    public async Task<IActionResult> ExportResultUsedCsv(
+        string? mst = null, string? invoicetype = null, string? formno = null, string? sign = null,
+        int? year = null, string? quarter = null, int? month = null, DateTime? fromdate = null, DateTime? todate = null)
+    {
+        var (from, to) = ResolveReportDates(year, quarter, month, fromdate, todate);
+        var rows = await svc.GetInvoiceUsageReportAsync(mst, invoicetype, formno, sign, from, to);
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine("TInvoiceCode,InvoiceType,FormNo,Sign,K1TongSo,K2Total,K2TotalUsed,K2TotalDel,K2TotalCancel,K3EndPeriodRemain");
+        foreach (var r in rows)
+            sb.AppendLine($"\"{r.TInvoiceCode}\",\"{r.InvoiceType}\",\"{r.FormNo}\",\"{r.Sign}\",{r.K1TongSo},{r.K2Total},{r.K2TotalUsed},{r.K2TotalDel},{r.K2TotalCancel},{r.K3EndPeriodRemain}");
+        var bytes = System.Text.Encoding.UTF8.GetPreamble().Concat(System.Text.Encoding.UTF8.GetBytes(sb.ToString())).ToArray();
+        return File(bytes, "text/csv; charset=utf-8", $"BC26_AC_{from:yyyyMMdd}_{to:yyyyMMdd}.csv");
+    }
+
+    private static (DateTime from, DateTime to) ResolveReportDates(int? year, string? quarter, int? month, DateTime? fromdate, DateTime? todate)
+    {
+        if (fromdate.HasValue && todate.HasValue) return (fromdate.Value.Date, todate.Value.Date);
+        int y = year ?? DateTime.Today.Year;
+        if (month is >= 1 and <= 12)
+        {
+            var f = new DateTime(y, month.Value, 1);
+            return (f, f.AddMonths(1).AddDays(-1));
+        }
+        if (quarter is "1" or "2" or "3" or "4")
+        {
+            int q = int.Parse(quarter);
+            var f = new DateTime(y, (q - 1) * 3 + 1, 1);
+            return (f, f.AddMonths(3).AddDays(-1));
+        }
+        return (new DateTime(y, 1, 1), new DateTime(y, 12, 31));
+    }
 }
 
 public class TempInvoiceController(ITvanService svc) : Controller
 {
-    // Port 1:1 Views/Invoice_TempInvoice/CreateReportbro.cshtml — Invoice_TempInvoice
+    // Port 1:1 Views/Invoice_TempInvoice/CreateReportbro.cshtml — Invoice_TempInvoice (TblInvoice_TempInvoice)
     [HttpGet("/TempInvoice/CreateReportbro/{id:int?}")]
     [HttpGet("/Invoice_TempInvoice/CreateReportbro/{id:int?}")]
     public async Task<IActionResult> CreateReportbro(int? id)
     {
         ViewBag.TempInvoices = await svc.TempInvoicesAsync();
-        ViewBag.Nnts = await svc.NntsAsync();
+        var nnts = await svc.NntsAsync();
+        ViewBag.Nnts = nnts;
         TempInvoice? model = id.HasValue ? await svc.GetTempInvoiceAsync(id.Value) : null;
-        model ??= new TempInvoice
+        if (model == null)
         {
-            TInvoiceCode = $"RB_{DateTime.UtcNow:yyyyMMddHHmmss}",
-            InvoiceType = "01GTKT",
-            FormNo = "1",
-            Symbol = "1C" + DateTime.Today.ToString("yy") + "TAA",
-            InvoiceTGroupCode = "INVOICETEMGROUP_CUSTOMIZE",
-            BatchNo = $"BK-{DateTime.Today:yyyyMMdd}-01",
-            StartInvoiceNo = 1,
-            EndInvoiceNo = 1000,
-            FlagCqtCode = "C",
-            Status = "DRAFT",
-            ReportbroJson = "{\"version\":2,\"documentProperties\":{\"pageFormat\":\"A4\",\"unit\":\"mm\",\"orientation\":\"portrait\"},\"docElements\":[{\"elementType\":\"text\",\"id\":1,\"content\":\"MẪU HÓA ĐƠN ĐIỆN TỬ REPORTBRO\"}],\"parameters\":[]}"
-        };
+            var firstNnt = nnts.FirstOrDefault();
+            model = new TempInvoice
+            {
+                TInvoiceCode = $"RB_{DateTime.UtcNow:yyyyMMddHHmmss}",
+                NntId = firstNnt?.Id,
+                InvoiceType = "01GTKT",
+                FormNo = "1",
+                Symbol = "1C" + DateTime.Today.ToString("yy") + "TAA",
+                InvoiceTGroupCode = "INVOICETEMGROUP_CUSTOMIZE",
+                BatchNo = $"QDPH-{DateTime.Today:yyyyMMdd}-01",
+                StartInvoiceNo = 1,
+                EndInvoiceNo = 1000,
+                FlagCqtCode = "C",
+                FlagStyleComma = "0",
+                FlagActive = "1",
+                Status = "DRAFT",
+                Mst = firstNnt?.Mst,
+                NntName = firstNnt?.Name,
+                NntAddress = firstNnt?.Address,
+                NntPhone = firstNnt?.NntPhone,
+                NntFax = firstNnt?.NntFax,
+                NntEmail = firstNnt?.Email,
+                NntWebsite = firstNnt?.Website,
+                NntAccNo = firstNnt?.AccNo,
+                NntBankName = firstNnt?.BankName,
+                ReportbroJson = await svc.BuildReportbroTemplateAsync("INVOICETEMGROUP_CUSTOMIZE", firstNnt?.Id)
+            };
+        }
         return View(model);
     }
 
     [HttpPost("/TempInvoice/CreateReportbro/{id:int?}")]
     [HttpPost("/Invoice_TempInvoice/CreateReportbro/{id:int?}")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> CreateReportbro(int? id, TempInvoice form, List<TempInvoiceItem>? items)
+    public async Task<IActionResult> CreateReportbro(int? id, TempInvoice form)
     {
         var actor = User?.Identity?.Name ?? "admin";
         if (id.HasValue && id.Value > 0)
         {
+            // Không wipe 3 cột InvoiceTGroupCode/FlagStyleComma/FlagActive khi form không gửi lên
+            string? FormVal(string key) => Request.Form.ContainsKey(key) ? Request.Form[key].ToString() : null;
             var upd = new TempInvoiceUpdateInput
             {
                 NntId = form.NntId,
@@ -761,41 +1191,74 @@ public class TempInvoiceController(ITvanService svc) : Controller
                 InvoiceType = form.InvoiceType,
                 FormNo = form.FormNo,
                 Symbol = form.Symbol,
-                InvoiceTGroupCode = form.InvoiceTGroupCode,
+                InvoiceTGroupCode = FormVal("InvoiceTGroupCode"),
                 BatchNo = form.BatchNo,
                 StartInvoiceNo = form.StartInvoiceNo,
                 EndInvoiceNo = form.EndInvoiceNo,
                 FlagCqtCode = form.FlagCqtCode,
-                FlagStyleComma = form.FlagStyleComma,
-                FlagActive = form.FlagActive,
-                Status = form.Status,
+                FlagStyleComma = FormVal("FlagStyleComma"),
+                FlagActive = FormVal("FlagActive"),
+                Status = FormVal("Status"),
+                EffDateStart = form.EffDateStart,
                 ReportbroJson = form.ReportbroJson,
-                Note = form.Note,
-                Items = items ?? new List<TempInvoiceItem>()
+                Mst = form.Mst,
+                NntName = form.NntName,
+                NntAddress = form.NntAddress,
+                NntPhone = form.NntPhone,
+                NntFax = form.NntFax,
+                NntEmail = form.NntEmail,
+                NntWebsite = form.NntWebsite,
+                NntAccNo = form.NntAccNo,
+                NntBankName = form.NntBankName,
+                Note = form.Note
             };
             var (ok, msg, updated) = await svc.UpdateTempInvoiceAsync(id.Value, upd, actor);
             TempData[ok ? "Success" : "Error"] = msg;
             return RedirectToAction(nameof(CreateReportbro), new { id = updated?.Id ?? id.Value });
         }
 
-        var (cok, cmsg, created) = await svc.CreateTempInvoiceAsync(form, items, actor);
+        var (cok, cmsg, created) = await svc.CreateTempInvoiceAsync(form, actor);
         TempData[cok ? "Success" : "Error"] = cmsg;
         return cok ? RedirectToAction(nameof(CreateReportbro), new { id = created!.Id }) : RedirectToAction(nameof(CreateReportbro));
+    }
+
+    [HttpPost("/TempInvoice/Issued/{id:int}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Issued(int id, DateTime? effDateStart = null)
+    {
+        var (ok, msg, _) = await svc.IssuedTempInvoiceAsync(id, effDateStart, User?.Identity?.Name ?? "admin");
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(CreateReportbro), new { id });
+    }
+
+    [HttpPost("/TempInvoice/InActive/{id:int}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> InActive(int id, string flagActive = "0")
+    {
+        var (ok, msg, _) = await svc.InActiveTempInvoiceAsync(id, flagActive, User?.Identity?.Name ?? "admin");
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(CreateReportbro), new { id });
+    }
+
+    [HttpPost("/TempInvoice/Cancel/{id:int}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Cancel(int id, string? cancelReason = null)
+    {
+        var (ok, msg, _) = await svc.CancelTempInvoiceAsync(id, cancelReason, User?.Identity?.Name ?? "admin");
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(CreateReportbro), new { id });
     }
 
     [HttpGet("/TempInvoice/ExportCsv/{id:int}")]
     public async Task<IActionResult> ExportCsv(int id)
     {
-        var temp = await svc.GetTempInvoiceAsync(id);
-        if (temp == null) return NotFound();
+        var t = await svc.GetTempInvoiceAsync(id);
+        if (t == null) return NotFound();
         var sb = new System.Text.StringBuilder();
-        sb.AppendLine("Idx,ItemCode,ItemName,Unit,Quantity,UnitPrice,AmountWithoutVAT,VatRate,VatAmount,TotalAmount,Note");
-        foreach (var it in temp.Items.OrderBy(x => x.Idx))
-        {
-            sb.AppendLine($"{it.Idx},\"{it.ItemCode}\",\"{it.ItemName.Replace("\"", "\"\"")}\",\"{it.Unit}\",{it.Quantity},{it.UnitPrice},{it.AmountWithoutVat},{it.VatRate},{it.VatAmount},{it.TotalAmount},\"{it.Note?.Replace("\"", "\"\"")}\"");
-        }
+        sb.AppendLine("TInvoiceCode,TInvoiceName,InvoiceType,FormNo,Symbol,InvoiceTGroupCode,StartInvoiceNo,EndInvoiceNo,QtyRemain,Status,MST,NNTName,NNTAddress,NNTPhone,NNTFax,NNTEmail,NNTWebsite,NNTAccNo,NNTBankName");
+        sb.AppendLine($"\"{t.TInvoiceCode}\",\"{t.TInvoiceName.Replace("\"", "\"\"")}\",\"{t.InvoiceType}\",\"{t.FormNo}\",\"{t.Symbol}\",\"{t.InvoiceTGroupCode}\",{t.StartInvoiceNo},{t.EndInvoiceNo},{t.QtyRemain},{t.Status},\"{t.Mst}\",\"{t.NntName}\",\"{t.NntAddress}\",\"{t.NntPhone}\",\"{t.NntFax}\",\"{t.NntEmail}\",\"{t.NntWebsite}\",\"{t.NntAccNo}\",\"{t.NntBankName}\"");
         var bytes = System.Text.Encoding.UTF8.GetPreamble().Concat(System.Text.Encoding.UTF8.GetBytes(sb.ToString())).ToArray();
-        return File(bytes, "text/csv; charset=utf-8", $"temp-invoice-{temp.TInvoiceCode}.csv");
+        return File(bytes, "text/csv; charset=utf-8", $"temp-invoice-{t.TInvoiceCode}.csv");
     }
 }
 

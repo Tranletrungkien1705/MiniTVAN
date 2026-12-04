@@ -218,41 +218,12 @@ public static class Seeder
                     Subject = $"CN={primaryNnt.Name}, MST={primaryNnt.Mst}",
                     CaEffDTimeUtcStart = primaryNnt.CaEffDTimeUtcStart ?? "2025-01-01 00:00:00",
                     CaEffDTimeUtcEnd = primaryNnt.CaEffDTimeUtcEnd ?? "2028-01-01 00:00:00",
+                    CtsPath = "cert/0101243150.pfx",
+                    CtsPwd = "",
                     FlagActive = "1"
                 });
                 await db.SaveChangesAsync();
             }
-        }
-
-        if (!await db.MasterRegistrations.AnyAsync())
-        {
-            db.MasterRegistrations.Add(new MasterRegistration
-            {
-                MasterCode = "MST2026-001",
-                MasterName = "Tập đoàn Ô tô Đông Đô Holdings",
-                MasterTaxCode = "0101243150",
-                ContractNo = "HD-MASTER-2026/01",
-                ContractDate = DateTime.Today.AddDays(-15),
-                ExpiryDate = DateTime.Today.AddYears(1),
-                TotalAllocatedInvoices = 10000,
-                PricePerInvoice = 350m,
-                TotalAmount = 3_500_000m,
-                DlCode = "idocNet",
-                Address = "Số 18 Phạm Hùng, Nam Từ Liêm, Hà Nội",
-                ContactName = "Nguyễn Minh Đức",
-                ContactPhone = "0912345678",
-                ContactEmail = "master@dongdo.vn",
-                PackageIds = "TVAN_MASTER_10000",
-                PaymentMethod = "BANK",
-                Status = "ACTIVE",
-                CreateBy = "seed",
-                SubAccounts = new List<MasterSubAccount>
-                {
-                    new() { SubTaxCode = "0312345673", SubCompanyName = "Chi nhánh Miền Nam", AssignedQuota = 4000, UsedQuota = 120, IsActive = true },
-                    new() { SubTaxCode = "0100100008", SubCompanyName = "Chi nhánh Hải Phòng", AssignedQuota = 3000, UsedQuota = 45, IsActive = true }
-                }
-            });
-            await db.SaveChangesAsync();
         }
 
         if (!await db.TempInvoices.AnyAsync())
@@ -267,27 +238,253 @@ public static class Seeder
                 FormNo = "1",
                 Symbol = "1C26TAA",
                 InvoiceTGroupCode = "INVOICETEMGROUP_CUSTOMIZE",
-                BatchNo = "BK-TAM-2026-001",
+                BatchNo = "QDPH-2026-001",
                 StartInvoiceNo = 1,
                 EndInvoiceNo = 5000,
                 LastInvoiceNo = 3,
                 QtyUsed = 3,
                 QtyRemain = 4997,
                 FlagCqtCode = "C",
+                FlagStyleComma = "0",
                 FlagActive = "1",
                 Status = "ISSUED",
+                EffDateStart = DateTime.Today.AddDays(-10),
                 ReportbroJson = "{\"version\":2,\"documentProperties\":{\"pageFormat\":\"A4\",\"unit\":\"mm\",\"orientation\":\"portrait\"},\"docElements\":[{\"elementType\":\"text\",\"id\":1,\"content\":\"HÓA ĐƠN GIÁ TRỊ GIA TĂNG (MẪU REPORTBRO)\"}],\"parameters\":[]}",
-                TotalAmountWithoutVat = 25_000_000m,
-                TotalVatAmount = 2_500_000m,
-                TotalAmount = 27_500_000m,
-                Note = "Bảng kê mẫu khởi tạo ReportBro",
-                CreateBy = "seed",
-                Items = new List<TempInvoiceItem>
-                {
-                    new() { Idx = 1, ItemCode = "DV001", ItemName = "Dịch vụ bảo dưỡng định kỳ", Unit = "Gói", Quantity = 2, UnitPrice = 10_000_000m, AmountWithoutVat = 20_000_000m, VatRate = 10m, VatAmount = 2_000_000m, TotalAmount = 22_000_000m },
-                    new() { Idx = 2, ItemCode = "VT002", ItemName = "Phụ tùng chính hãng", Unit = "Bộ", Quantity = 1, UnitPrice = 5_000_000m, AmountWithoutVat = 5_000_000m, VatRate = 10m, VatAmount = 500_000m, TotalAmount = 5_500_000m }
-                }
+                Mst = primaryNnt?.Mst ?? "0101243150",
+                NntName = primaryNnt?.Name ?? "Công ty CP Ô tô Đông Đô",
+                NntAddress = primaryNnt?.Address,
+                NntPhone = primaryNnt?.NntPhone,
+                NntFax = primaryNnt?.NntFax,
+                NntEmail = primaryNnt?.Email,
+                NntWebsite = primaryNnt?.Website,
+                NntAccNo = primaryNnt?.AccNo,
+                NntBankName = primaryNnt?.BankName,
+                Note = "Mẫu hóa đơn GTGT khởi tạo ReportBro",
+                CreateBy = "seed"
             });
+            await db.SaveChangesAsync();
+        }
+
+        // Seed độc lập cho các bảng Wave 4 (idempotent với DB cũ)
+        if (!await db.ServicePackages.AnyAsync())
+        {
+            db.ServicePackages.AddRange(
+                new ServicePackage { PackageCode = "TVAN_300", PackageName = "Gói Q-Invoice 300 HĐĐT", Description = "Phát hành 300 hóa đơn điện tử chuẩn TT78/2021, lưu trữ 10 năm", InvoiceQuantity = 300, DurationMonths = 12, UnitPrice = 690_000m, VatRate = 10m, LicenseType = "INVOICE", IsDiscountable = true, IsActive = true },
+                new ServicePackage { PackageCode = "TVAN_1000", PackageName = "Gói Q-Invoice 1.000 HĐĐT", Description = "Phát hành 1.000 hóa đơn điện tử, hỗ trợ kết nối DMS & ERP", InvoiceQuantity = 1000, DurationMonths = 12, UnitPrice = 1_500_000m, VatRate = 10m, LicenseType = "INVOICE", IsDiscountable = true, IsActive = true },
+                new ServicePackage { PackageCode = "TVAN_5000", PackageName = "Gói Q-Invoice 5.000 HĐĐT", Description = "Phát hành 5.000 hóa đơn điện tử đa chi nhánh", InvoiceQuantity = 5000, DurationMonths = 24, UnitPrice = 4_800_000m, VatRate = 10m, LicenseType = "INVOICE", IsDiscountable = true, IsActive = true },
+                new ServicePackage { PackageCode = "TVAN_CA_HSM", PackageName = "Chứng thư số HSM ký tốc độ cao", Description = "Ký số tập trung qua API / DMS không cần USB Token", InvoiceQuantity = 0, DurationMonths = 12, UnitPrice = 1_800_000m, VatRate = 10m, LicenseType = "HSM", IsDiscountable = false, IsActive = true }
+            );
+            await db.SaveChangesAsync();
+        }
+
+        if (!await db.PackageOrders.AnyAsync())
+        {
+            var primaryNnt = await db.Nnts.FirstOrDefaultAsync(n => n.Mst == "0101243150") ?? await db.Nnts.FirstOrDefaultAsync();
+            var pkg = await db.ServicePackages.FirstOrDefaultAsync(p => p.PackageCode == "TVAN_1000") ?? await db.ServicePackages.FirstOrDefaultAsync();
+            if (primaryNnt != null && pkg != null)
+            {
+                db.PackageOrders.Add(new PackageOrder
+                {
+                    NntId = primaryNnt.Id,
+                    TaxCode = primaryNnt.Mst,
+                    OrderCode = "ORD202600001",
+                    PackageId = pkg.Id,
+                    PackageCode = pkg.PackageCode,
+                    PackageName = pkg.PackageName,
+                    Quantity = 1,
+                    InvoiceQuantity = pkg.InvoiceQuantity,
+                    DurationMonths = pkg.DurationMonths,
+                    UnitPrice = pkg.UnitPrice,
+                    SubTotal = pkg.UnitPrice,
+                    VatRate = pkg.VatRate,
+                    VatAmount = Math.Round(pkg.UnitPrice * pkg.VatRate / 100m, 0),
+                    TotalPrice = Math.Round(pkg.UnitPrice * (1 + pkg.VatRate / 100m), 0),
+                    OrderDate = DateTime.UtcNow.AddDays(-10),
+                    PaymentMethod = "BANK",
+                    PaymentStatus = 1,
+                    ActivationDate = DateTime.UtcNow.AddDays(-10),
+                    ExpiryDate = DateTime.UtcNow.AddDays(-10).AddMonths(pkg.DurationMonths),
+                    InvoiceBuyerName = primaryNnt.Name,
+                    InvoiceBuyerTaxCode = primaryNnt.Mst,
+                    InvoiceBuyerAddress = primaryNnt.Address,
+                    InvoiceBuyerEmail = primaryNnt.Email,
+                    Remark = "Đơn hàng khởi tạo gói cước mặc định",
+                    CreateBy = "seed"
+                });
+                await db.SaveChangesAsync();
+            }
+        }
+
+        if (!await db.DmsInvoices.AnyAsync())
+        {
+            var primaryNnt = await db.Nnts.FirstOrDefaultAsync(n => n.Mst == "0101243150") ?? await db.Nnts.FirstOrDefaultAsync();
+            if (primaryNnt != null)
+            {
+                db.DmsInvoices.AddRange(
+                    new DmsInvoice
+                    {
+                        NntId = primaryNnt.Id,
+                        RefId = "DMS-2026-0001",
+                        TransactionId = "TXN-DMS-20260001",
+                        TaxCode = primaryNnt.Mst,
+                        InvoiceTemplate = "1",
+                        InvoiceSeries = "1C26TAA",
+                        InvoiceNo = "00000101",
+                        InvoiceDate = DateTime.Today,
+                        BuyerTaxCode = "0312345678",
+                        BuyerName = "Nguyễn Hoàng Minh",
+                        BuyerUnitName = "Công ty TNHH Miền Nam",
+                        BuyerAddress = "120 Nguyễn Thị Minh Khai, Q.3, TP.HCM",
+                        BuyerEmail = "ketoan@miennam.vn",
+                        TotalAmountWithoutVat = 45_000_000m,
+                        VatRate = 10m,
+                        TotalVatAmount = 4_500_000m,
+                        TotalAmount = 49_500_000m,
+                        Status = 0,
+                        SourceType = "DMS",
+                        CreateBy = "seed"
+                    },
+                    new DmsInvoice
+                    {
+                        NntId = primaryNnt.Id,
+                        RefId = "DMS-2026-0002",
+                        TransactionId = "TXN-DMS-20260002",
+                        TaxCode = primaryNnt.Mst,
+                        InvoiceTemplate = "1",
+                        InvoiceSeries = "1C26TAA",
+                        InvoiceNo = "00000102",
+                        InvoiceDate = DateTime.Today.AddDays(-1),
+                        BuyerTaxCode = "8012345678",
+                        BuyerName = "Trần Minh Tuấn",
+                        BuyerUnitName = "Công ty CP Thương mại Hà Thành",
+                        BuyerAddress = "25 Lý Thường Kiệt, Hoàn Kiếm, Hà Nội",
+                        BuyerEmail = "tuan.tm@hathanh.vn",
+                        TotalAmountWithoutVat = 18_000_000m,
+                        VatRate = 8m,
+                        TotalVatAmount = 1_440_000m,
+                        TotalAmount = 19_440_000m,
+                        Status = 1,
+                        SourceType = "DMS",
+                        CreateBy = "seed"
+                    }
+                );
+                await db.SaveChangesAsync();
+            }
+        }
+
+        if (!await db.InvoiceTemplateConfigs.AnyAsync())
+        {
+            var primaryNnt = await db.Nnts.FirstOrDefaultAsync(n => n.Mst == "0101243150") ?? await db.Nnts.FirstOrDefaultAsync();
+            if (primaryNnt != null)
+            {
+                db.InvoiceTemplateConfigs.AddRange(
+                    new InvoiceTemplateConfig
+                    {
+                        NntId = primaryNnt.Id,
+                        TaxCode = primaryNnt.Mst,
+                        SellerName = primaryNnt.Name,
+                        SellerAddress = primaryNnt.Address,
+                        SellerPhone = primaryNnt.NntPhone,
+                        SellerBankAccount = $"{primaryNnt.AccNo} - {primaryNnt.BankName}",
+                        TemplateCode = "MAUNVAT_001",
+                        TemplateName = "Mẫu hóa đơn GTGT nhiều thuế suất chuẩn TT78",
+                        InvoiceTemplate = "1",
+                        InvoiceSeries = "1C26TAA",
+                        TemplateType = "C",
+                        GroupCode = "MAUNVAT",
+                        LogoPath = "/images/logo-dongdo.png",
+                        BackgroundFile = "/images/bg-nvat-tt78.png",
+                        FooterNote = "Đơn vị phát hành hóa đơn điện tử có mã CQT qua TVAN idocNet",
+                        IsDefault = true,
+                        IsActive = true,
+                        CreateBy = "seed"
+                    },
+                    new InvoiceTemplateConfig
+                    {
+                        NntId = primaryNnt.Id,
+                        TaxCode = primaryNnt.Mst,
+                        SellerName = primaryNnt.Name,
+                        SellerAddress = primaryNnt.Address,
+                        SellerPhone = primaryNnt.NntPhone,
+                        SellerBankAccount = $"{primaryNnt.AccNo} - {primaryNnt.BankName}",
+                        TemplateCode = "MAUNVAT_002",
+                        TemplateName = "Mẫu hóa đơn GTGT không mã CQT (dự phòng)",
+                        InvoiceTemplate = "1",
+                        InvoiceSeries = "1K26TBB",
+                        TemplateType = "K",
+                        GroupCode = "MAUNVAT",
+                        IsDefault = false,
+                        IsActive = true,
+                        CreateBy = "seed"
+                    }
+                );
+                await db.SaveChangesAsync();
+            }
+        }
+
+        if (!await db.InvoiceInputs.AnyAsync())
+        {
+            var primaryNnt = await db.Nnts.FirstOrDefaultAsync(n => n.Mst == "0101243150") ?? await db.Nnts.FirstOrDefaultAsync();
+            db.InvoiceInputs.AddRange(
+                new InvoiceInput
+                {
+                    NntId = primaryNnt?.Id,
+                    InvoiceCode = "INP-2026-00001",
+                    Mst = "0312345678",
+                    NntFullName = "Công ty TNHH Miền Nam",
+                    NntFullAddress = "120 Nguyễn Thị Minh Khai, Q.3, TP.HCM",
+                    NntPhone = "02838221100",
+                    NntEmail = "ketoan@miennam.vn",
+                    CustomerMst = primaryNnt?.Mst ?? "0101243150",
+                    CustomerNntCode = "CUST001",
+                    CustomerNntName = primaryNnt?.Name ?? "Công ty CP Ô tô Đông Đô",
+                    CustomerNntAddress = primaryNnt?.Address,
+                    CustomerNntBuyerName = "Phạm Thu Hằng",
+                    FormNo = "1",
+                    Sign = "1C26TNM",
+                    InvoiceNo = "00000456",
+                    InvoiceDateUtc = DateTime.Today.AddDays(-3),
+                    PaymentMethodCode = "CK",
+                    CurrencyCode = "VND",
+                    CurrencyRate = 1m,
+                    TotalValInvoice = 20_000_000m,
+                    TotalValVat = 2_000_000m,
+                    TotalValPmt = 22_000_000m,
+                    ValGoodsVat10 = 20_000_000m,
+                    ValVat10 = 2_000_000m,
+                    InvoiceVerifyCqtCode = "CQT-INP-88990011",
+                    InvoiceStatus = "APPROVED",
+                    Remark = "Hóa đơn đầu vào linh kiện tháng hiện tại",
+                    CreateBy = "seed"
+                },
+                new InvoiceInput
+                {
+                    NntId = primaryNnt?.Id,
+                    InvoiceCode = "INP-2026-00002",
+                    Mst = "8012345678",
+                    NntFullName = "Công ty CP Hạ tầng Số Việt",
+                    NntFullAddress = "88 Láng Hạ, Đống Đa, Hà Nội",
+                    CustomerMst = primaryNnt?.Mst ?? "0101243150",
+                    CustomerNntCode = "CUST002",
+                    CustomerNntName = primaryNnt?.Name ?? "Công ty CP Ô tô Đông Đô",
+                    CustomerNntAddress = primaryNnt?.Address,
+                    FormNo = "1",
+                    Sign = "1C26THS",
+                    InvoiceNo = "00000089",
+                    InvoiceDateUtc = DateTime.Today.AddDays(-1),
+                    PaymentMethodCode = "TMCK",
+                    CurrencyCode = "VND",
+                    CurrencyRate = 1m,
+                    TotalValInvoice = 10_000_000m,
+                    TotalValVat = 800_000m,
+                    TotalValPmt = 10_800_000m,
+                    ValGoodsVat8 = 10_000_000m,
+                    ValVat8 = 800_000m,
+                    InvoiceStatus = "PENDING",
+                    Remark = "Hóa đơn dịch vụ hạ tầng chờ kiểm tra",
+                    CreateBy = "seed"
+                }
+            );
             await db.SaveChangesAsync();
         }
     }
@@ -352,49 +549,13 @@ public static class Seeder
                 ""Subject"" TEXT NULL,
                 ""CaEffDTimeUtcStart"" TEXT NULL,
                 ""CaEffDTimeUtcEnd"" TEXT NULL,
+                ""CtsPath"" TEXT NULL,
+                ""CtsPwd"" TEXT NULL,
                 ""FlagActive"" TEXT NOT NULL DEFAULT '1',
                 ""CreatedAt"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 ""UpdatedAt"" TEXT NULL
             );
             CREATE UNIQUE INDEX IF NOT EXISTS ""IX_NntCks_OrgId_NntId_CaNumber"" ON ""NntCks"" (""OrgId"", ""NntId"", ""CaNumber"");
-            CREATE TABLE IF NOT EXISTS ""MasterRegistrations"" (
-                ""Id"" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
-                ""OrgId"" TEXT NOT NULL,
-                ""MasterCode"" TEXT NOT NULL DEFAULT '',
-                ""MasterName"" TEXT NOT NULL DEFAULT '',
-                ""MasterTaxCode"" TEXT NOT NULL DEFAULT '',
-                ""ContractNo"" TEXT NOT NULL DEFAULT '',
-                ""ContractDate"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                ""ExpiryDate"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                ""TotalAllocatedInvoices"" INTEGER NOT NULL DEFAULT 0,
-                ""PricePerInvoice"" TEXT NOT NULL DEFAULT '0',
-                ""TotalAmount"" TEXT NOT NULL DEFAULT '0',
-                ""DlCode"" TEXT NULL,
-                ""Address"" TEXT NULL,
-                ""ContactName"" TEXT NULL,
-                ""ContactPhone"" TEXT NULL,
-                ""ContactEmail"" TEXT NULL,
-                ""PackageIds"" TEXT NULL,
-                ""PaymentMethod"" TEXT NULL,
-                ""Status"" TEXT NOT NULL DEFAULT 'PENDING',
-                ""Remark"" TEXT NULL,
-                ""CreateBy"" TEXT NULL,
-                ""CreatedAt"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                ""UpdatedAt"" TEXT NULL
-            );
-            CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MasterRegistrations_OrgId_MasterCode"" ON ""MasterRegistrations"" (""OrgId"", ""MasterCode"");
-            CREATE TABLE IF NOT EXISTS ""MasterSubAccounts"" (
-                ""Id"" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
-                ""OrgId"" TEXT NOT NULL,
-                ""MasterRegistrationId"" INTEGER NOT NULL,
-                ""SubTaxCode"" TEXT NOT NULL DEFAULT '',
-                ""SubCompanyName"" TEXT NOT NULL DEFAULT '',
-                ""AssignedQuota"" INTEGER NOT NULL DEFAULT 0,
-                ""UsedQuota"" INTEGER NOT NULL DEFAULT 0,
-                ""IsActive"" INTEGER NOT NULL DEFAULT 1,
-                ""Remark"" TEXT NULL
-            );
-            CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MasterSubAccounts_OrgId_MasterRegistrationId_SubTaxCode"" ON ""MasterSubAccounts"" (""OrgId"", ""MasterRegistrationId"", ""SubTaxCode"");
             CREATE TABLE IF NOT EXISTS ""TempInvoices"" (
                 ""Id"" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
                 ""OrgId"" TEXT NOT NULL,
@@ -416,33 +577,177 @@ public static class Seeder
                 ""FlagStyleComma"" TEXT NOT NULL DEFAULT '0',
                 ""FlagActive"" TEXT NOT NULL DEFAULT '1',
                 ""Status"" TEXT NOT NULL DEFAULT 'DRAFT',
+                ""EffDateStart"" TEXT NULL,
                 ""ReportbroJson"" TEXT NULL,
-                ""TotalAmountWithoutVat"" TEXT NOT NULL DEFAULT '0',
-                ""TotalVatAmount"" TEXT NOT NULL DEFAULT '0',
-                ""TotalAmount"" TEXT NOT NULL DEFAULT '0',
+                ""Mst"" TEXT NULL,
+                ""NntName"" TEXT NULL,
+                ""NntAddress"" TEXT NULL,
+                ""NntPhone"" TEXT NULL,
+                ""NntFax"" TEXT NULL,
+                ""NntEmail"" TEXT NULL,
+                ""NntWebsite"" TEXT NULL,
+                ""NntAccNo"" TEXT NULL,
+                ""NntBankName"" TEXT NULL,
                 ""Note"" TEXT NULL,
                 ""CreateBy"" TEXT NULL,
                 ""CreatedAt"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 ""UpdatedAt"" TEXT NULL
             );
             CREATE UNIQUE INDEX IF NOT EXISTS ""IX_TempInvoices_OrgId_TInvoiceCode"" ON ""TempInvoices"" (""OrgId"", ""TInvoiceCode"");
-            CREATE TABLE IF NOT EXISTS ""TempInvoiceItems"" (
+            CREATE TABLE IF NOT EXISTS ""ServicePackages"" (
                 ""Id"" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
                 ""OrgId"" TEXT NOT NULL,
-                ""TempInvoiceId"" INTEGER NOT NULL,
-                ""Idx"" INTEGER NOT NULL DEFAULT 1,
-                ""ItemCode"" TEXT NULL,
-                ""ItemName"" TEXT NOT NULL DEFAULT '',
-                ""Unit"" TEXT NULL,
-                ""Quantity"" TEXT NOT NULL DEFAULT '0',
+                ""PackageCode"" TEXT NOT NULL DEFAULT '',
+                ""PackageName"" TEXT NOT NULL DEFAULT '',
+                ""Description"" TEXT NULL,
+                ""InvoiceQuantity"" INTEGER NOT NULL DEFAULT 0,
+                ""DurationMonths"" INTEGER NOT NULL DEFAULT 12,
                 ""UnitPrice"" TEXT NOT NULL DEFAULT '0',
-                ""AmountWithoutVat"" TEXT NOT NULL DEFAULT '0',
+                ""VatRate"" TEXT NOT NULL DEFAULT '10',
+                ""SolutionCode"" TEXT NOT NULL DEFAULT 'HDDT',
+                ""LicenseType"" TEXT NULL,
+                ""IsDiscountable"" INTEGER NOT NULL DEFAULT 1,
+                ""IsActive"" INTEGER NOT NULL DEFAULT 1,
+                ""CreatedAt"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS ""IX_ServicePackages_OrgId_PackageCode"" ON ""ServicePackages"" (""OrgId"", ""PackageCode"");
+            CREATE TABLE IF NOT EXISTS ""PackageOrders"" (
+                ""Id"" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+                ""OrgId"" TEXT NOT NULL,
+                ""NntId"" INTEGER NOT NULL,
+                ""TaxCode"" TEXT NOT NULL DEFAULT '',
+                ""OrderCode"" TEXT NOT NULL DEFAULT '',
+                ""PackageId"" INTEGER NOT NULL,
+                ""PackageCode"" TEXT NOT NULL DEFAULT '',
+                ""PackageName"" TEXT NOT NULL DEFAULT '',
+                ""Quantity"" INTEGER NOT NULL DEFAULT 1,
+                ""InvoiceQuantity"" INTEGER NOT NULL DEFAULT 0,
+                ""DurationMonths"" INTEGER NOT NULL DEFAULT 12,
+                ""UnitPrice"" TEXT NOT NULL DEFAULT '0',
+                ""SubTotal"" TEXT NOT NULL DEFAULT '0',
+                ""DiscountCode"" TEXT NULL,
+                ""DiscountAmount"" TEXT NOT NULL DEFAULT '0',
                 ""VatRate"" TEXT NOT NULL DEFAULT '10',
                 ""VatAmount"" TEXT NOT NULL DEFAULT '0',
-                ""TotalAmount"" TEXT NOT NULL DEFAULT '0',
-                ""Note"" TEXT NULL
+                ""TotalPrice"" TEXT NOT NULL DEFAULT '0',
+                ""OrderDate"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                ""PaymentMethod"" TEXT NOT NULL DEFAULT 'VNPAY',
+                ""PaymentStatus"" INTEGER NOT NULL DEFAULT 0,
+                ""ActivationDate"" TEXT NULL,
+                ""ExpiryDate"" TEXT NULL,
+                ""InvoiceBuyerName"" TEXT NULL,
+                ""InvoiceBuyerTaxCode"" TEXT NULL,
+                ""InvoiceBuyerAddress"" TEXT NULL,
+                ""InvoiceBuyerEmail"" TEXT NULL,
+                ""Remark"" TEXT NULL,
+                ""CreateBy"" TEXT NULL,
+                ""CreatedAt"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                ""UpdatedAt"" TEXT NULL
             );
-            CREATE INDEX IF NOT EXISTS ""IX_TempInvoiceItems_OrgId_TempInvoiceId_Idx"" ON ""TempInvoiceItems"" (""OrgId"", ""TempInvoiceId"", ""Idx"");
+            CREATE UNIQUE INDEX IF NOT EXISTS ""IX_PackageOrders_OrgId_OrderCode"" ON ""PackageOrders"" (""OrgId"", ""OrderCode"");
+            CREATE TABLE IF NOT EXISTS ""DmsInvoices"" (
+                ""Id"" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+                ""OrgId"" TEXT NOT NULL,
+                ""NntId"" INTEGER NULL,
+                ""RefId"" TEXT NOT NULL DEFAULT '',
+                ""TransactionId"" TEXT NOT NULL DEFAULT '',
+                ""TaxCode"" TEXT NOT NULL DEFAULT '',
+                ""InvoiceTemplate"" TEXT NOT NULL DEFAULT '1',
+                ""InvoiceSeries"" TEXT NOT NULL DEFAULT '1C26TAA',
+                ""InvoiceNo"" TEXT NULL,
+                ""InvoiceDate"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                ""BuyerTaxCode"" TEXT NULL,
+                ""BuyerName"" TEXT NOT NULL DEFAULT '',
+                ""BuyerUnitName"" TEXT NULL,
+                ""BuyerAddress"" TEXT NULL,
+                ""BuyerEmail"" TEXT NULL,
+                ""TotalAmountWithoutVat"" TEXT NOT NULL DEFAULT '0',
+                ""VatRate"" TEXT NOT NULL DEFAULT '10',
+                ""TotalVatAmount"" TEXT NOT NULL DEFAULT '0',
+                ""TotalAmount"" TEXT NOT NULL DEFAULT '0',
+                ""Status"" INTEGER NOT NULL DEFAULT 0,
+                ""IssuedInvoiceId"" INTEGER NULL,
+                ""SourceType"" TEXT NOT NULL DEFAULT 'DMS',
+                ""DetailErr"" TEXT NULL,
+                ""SerialNumberCa"" TEXT NULL,
+                ""SignedDate"" TEXT NULL,
+                ""CreateBy"" TEXT NULL,
+                ""CreatedAt"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                ""UpdatedAt"" TEXT NULL
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS ""IX_DmsInvoices_OrgId_TransactionId"" ON ""DmsInvoices"" (""OrgId"", ""TransactionId"");
+            CREATE TABLE IF NOT EXISTS ""InvoiceTemplateConfigs"" (
+                ""Id"" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+                ""OrgId"" TEXT NOT NULL,
+                ""NntId"" INTEGER NULL,
+                ""TaxCode"" TEXT NOT NULL DEFAULT '',
+                ""SellerName"" TEXT NOT NULL DEFAULT '',
+                ""SellerAddress"" TEXT NULL,
+                ""SellerPhone"" TEXT NULL,
+                ""SellerBankAccount"" TEXT NULL,
+                ""TemplateCode"" TEXT NOT NULL DEFAULT '',
+                ""TemplateName"" TEXT NOT NULL DEFAULT '',
+                ""InvoiceTemplate"" TEXT NOT NULL DEFAULT '1',
+                ""InvoiceSeries"" TEXT NOT NULL DEFAULT '1C26TAA',
+                ""TemplateType"" TEXT NOT NULL DEFAULT 'C',
+                ""GroupCode"" TEXT NOT NULL DEFAULT 'MAUNVAT',
+                ""LogoPath"" TEXT NULL,
+                ""BackgroundFile"" TEXT NULL,
+                ""FooterNote"" TEXT NULL,
+                ""IsDefault"" INTEGER NOT NULL DEFAULT 0,
+                ""IsActive"" INTEGER NOT NULL DEFAULT 1,
+                ""CreateBy"" TEXT NULL,
+                ""CreatedAt"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                ""UpdatedAt"" TEXT NULL
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS ""IX_InvoiceTemplateConfigs_OrgId_TemplateCode"" ON ""InvoiceTemplateConfigs"" (""OrgId"", ""TemplateCode"");
+            CREATE UNIQUE INDEX IF NOT EXISTS ""IX_InvoiceTemplateConfigs_OrgId_TaxCode_InvoiceTemplate_InvoiceSeries"" ON ""InvoiceTemplateConfigs"" (""OrgId"", ""TaxCode"", ""InvoiceTemplate"", ""InvoiceSeries"");
+            CREATE TABLE IF NOT EXISTS ""InvoiceInputs"" (
+                ""Id"" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+                ""OrgId"" TEXT NOT NULL,
+                ""NntId"" INTEGER NULL,
+                ""InvoiceCode"" TEXT NOT NULL DEFAULT '',
+                ""Mst"" TEXT NOT NULL DEFAULT '',
+                ""NntFullName"" TEXT NOT NULL DEFAULT '',
+                ""NntFullAddress"" TEXT NULL,
+                ""NntPhone"" TEXT NULL,
+                ""NntEmail"" TEXT NULL,
+                ""NntAccNo"" TEXT NULL,
+                ""NntBankName"" TEXT NULL,
+                ""CustomerMst"" TEXT NOT NULL DEFAULT '',
+                ""CustomerNntCode"" TEXT NULL,
+                ""CustomerNntName"" TEXT NOT NULL DEFAULT '',
+                ""CustomerNntAddress"" TEXT NULL,
+                ""CustomerNntBuyerName"" TEXT NULL,
+                ""FormNo"" TEXT NOT NULL DEFAULT '1',
+                ""Sign"" TEXT NOT NULL DEFAULT '1C26TAA',
+                ""InvoiceNo"" TEXT NOT NULL DEFAULT '',
+                ""InvoiceDateUtc"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                ""TInvoiceCode"" TEXT NULL,
+                ""PaymentMethodCode"" TEXT NOT NULL DEFAULT 'TMCK',
+                ""CurrencyCode"" TEXT NOT NULL DEFAULT 'VND',
+                ""CurrencyRate"" TEXT NOT NULL DEFAULT '1',
+                ""TotalValInvoice"" TEXT NOT NULL DEFAULT '0',
+                ""TotalValVat"" TEXT NOT NULL DEFAULT '0',
+                ""TotalValPmt"" TEXT NOT NULL DEFAULT '0',
+                ""ValGoodsNotTaxable"" TEXT NOT NULL DEFAULT '0',
+                ""ValGoodsNotChargeTax"" TEXT NOT NULL DEFAULT '0',
+                ""ValGoodsVat5"" TEXT NOT NULL DEFAULT '0',
+                ""ValVat5"" TEXT NOT NULL DEFAULT '0',
+                ""ValGoodsVat8"" TEXT NOT NULL DEFAULT '0',
+                ""ValVat8"" TEXT NOT NULL DEFAULT '0',
+                ""ValGoodsVat10"" TEXT NOT NULL DEFAULT '0',
+                ""ValVat10"" TEXT NOT NULL DEFAULT '0',
+                ""InvoiceVerifyCqtCode"" TEXT NULL,
+                ""InvoiceStatus"" TEXT NOT NULL DEFAULT 'PENDING',
+                ""FlagChange"" TEXT NOT NULL DEFAULT '1',
+                ""EmailSend"" TEXT NULL,
+                ""Remark"" TEXT NULL,
+                ""CreateBy"" TEXT NULL,
+                ""CreatedAt"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                ""UpdatedAt"" TEXT NULL
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS ""IX_InvoiceInputs_OrgId_InvoiceCode"" ON ""InvoiceInputs"" (""OrgId"", ""InvoiceCode"");
         ");
 
         await EnsureSqliteColumnsAsync(db, "Orgs", new (string col, string def)[]
@@ -510,7 +815,32 @@ public static class Seeder
             ("ContractStartDate", "TEXT NULL"),
             ("ContractEndDate", "TEXT NULL"),
             ("AgencyTaxCode", "TEXT NULL"),
-            ("PartnerCode", "TEXT NULL")
+            ("PartnerCode", "TEXT NULL"),
+            ("ParentOrgId", "TEXT NULL"),
+            ("InosNetworkCode", "TEXT NULL"),
+            ("PackageType", "TEXT NULL"),
+            ("IsAgreedTerms", "INTEGER NOT NULL DEFAULT 1"),
+            ("VerCode", "TEXT NULL")
+        });
+
+        await EnsureSqliteColumnsAsync(db, "NntCks", new (string col, string def)[]
+        {
+            ("CtsPath", "TEXT NULL"),
+            ("CtsPwd", "TEXT NULL")
+        });
+
+        await EnsureSqliteColumnsAsync(db, "TempInvoices", new (string col, string def)[]
+        {
+            ("EffDateStart", "TEXT NULL"),
+            ("Mst", "TEXT NULL"),
+            ("NntName", "TEXT NULL"),
+            ("NntAddress", "TEXT NULL"),
+            ("NntPhone", "TEXT NULL"),
+            ("NntFax", "TEXT NULL"),
+            ("NntEmail", "TEXT NULL"),
+            ("NntWebsite", "TEXT NULL"),
+            ("NntAccNo", "TEXT NULL"),
+            ("NntBankName", "TEXT NULL")
         });
 
         await EnsureSqliteColumnsAsync(db, "Invoices", new (string col, string def)[]
@@ -683,11 +1013,23 @@ public static class Seeder
         sql.Add("ALTER TABLE minitvan.\"Invoices\" ADD COLUMN IF NOT EXISTS \"SendEmailDTimeUtc\" timestamp NULL");
         sql.Add("ALTER TABLE minitvan.\"Invoices\" ADD COLUMN IF NOT EXISTS \"FlagChange\" text NOT NULL DEFAULT '1'");
         sql.Add("ALTER TABLE minitvan.\"Invoices\" ADD COLUMN IF NOT EXISTS \"IsLocked\" boolean NOT NULL DEFAULT false");
-        sql.Add("CREATE TABLE IF NOT EXISTS minitvan.\"NntCks\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"NntId\" int NOT NULL, \"CaNumber\" text NOT NULL DEFAULT '', \"CaOrg\" text NULL, \"Subject\" text NULL, \"CaEffDTimeUtcStart\" text NULL, \"CaEffDTimeUtcEnd\" text NULL, \"FlagActive\" text NOT NULL DEFAULT '1', \"CreatedAt\" timestamp NOT NULL DEFAULT now(), \"UpdatedAt\" timestamp NULL)");
-        sql.Add("CREATE TABLE IF NOT EXISTS minitvan.\"MasterRegistrations\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"MasterCode\" text NOT NULL DEFAULT '', \"MasterName\" text NOT NULL DEFAULT '', \"MasterTaxCode\" text NOT NULL DEFAULT '', \"ContractNo\" text NOT NULL DEFAULT '', \"ContractDate\" timestamp NOT NULL DEFAULT now(), \"ExpiryDate\" timestamp NOT NULL DEFAULT now(), \"TotalAllocatedInvoices\" int NOT NULL DEFAULT 0, \"PricePerInvoice\" numeric(18,2) NOT NULL DEFAULT 0, \"TotalAmount\" numeric(18,2) NOT NULL DEFAULT 0, \"DlCode\" text NULL, \"Address\" text NULL, \"ContactName\" text NULL, \"ContactPhone\" text NULL, \"ContactEmail\" text NULL, \"PackageIds\" text NULL, \"PaymentMethod\" text NULL, \"Status\" text NOT NULL DEFAULT 'PENDING', \"Remark\" text NULL, \"CreateBy\" text NULL, \"CreatedAt\" timestamp NOT NULL DEFAULT now(), \"UpdatedAt\" timestamp NULL)");
-        sql.Add("CREATE TABLE IF NOT EXISTS minitvan.\"MasterSubAccounts\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"MasterRegistrationId\" int NOT NULL, \"SubTaxCode\" text NOT NULL DEFAULT '', \"SubCompanyName\" text NOT NULL DEFAULT '', \"AssignedQuota\" int NOT NULL DEFAULT 0, \"UsedQuota\" int NOT NULL DEFAULT 0, \"IsActive\" boolean NOT NULL DEFAULT true, \"Remark\" text NULL)");
-        sql.Add("CREATE TABLE IF NOT EXISTS minitvan.\"TempInvoices\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"NntId\" int NULL, \"TInvoiceCode\" text NOT NULL DEFAULT '', \"TInvoiceName\" text NOT NULL DEFAULT '', \"InvoiceType\" text NOT NULL DEFAULT '01GTKT', \"FormNo\" text NOT NULL DEFAULT '1', \"Symbol\" text NOT NULL DEFAULT '1C26TAA', \"InvoiceTGroupCode\" text NOT NULL DEFAULT 'INVOICETEMGROUP_CUSTOMIZE', \"BatchNo\" text NULL, \"StartInvoiceNo\" int NOT NULL DEFAULT 1, \"EndInvoiceNo\" int NOT NULL DEFAULT 1000, \"LastInvoiceNo\" int NOT NULL DEFAULT 0, \"QtyUsed\" int NOT NULL DEFAULT 0, \"QtyCancel\" int NOT NULL DEFAULT 0, \"QtyRemain\" int NOT NULL DEFAULT 1000, \"FlagCqtCode\" text NOT NULL DEFAULT 'C', \"FlagStyleComma\" text NOT NULL DEFAULT '0', \"FlagActive\" text NOT NULL DEFAULT '1', \"Status\" text NOT NULL DEFAULT 'DRAFT', \"ReportbroJson\" text NULL, \"TotalAmountWithoutVat\" numeric(18,2) NOT NULL DEFAULT 0, \"TotalVatAmount\" numeric(18,2) NOT NULL DEFAULT 0, \"TotalAmount\" numeric(18,2) NOT NULL DEFAULT 0, \"Note\" text NULL, \"CreateBy\" text NULL, \"CreatedAt\" timestamp NOT NULL DEFAULT now(), \"UpdatedAt\" timestamp NULL)");
-        sql.Add("CREATE TABLE IF NOT EXISTS minitvan.\"TempInvoiceItems\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"TempInvoiceId\" int NOT NULL, \"Idx\" int NOT NULL DEFAULT 1, \"ItemCode\" text NULL, \"ItemName\" text NOT NULL DEFAULT '', \"Unit\" text NULL, \"Quantity\" numeric(18,4) NOT NULL DEFAULT 0, \"UnitPrice\" numeric(18,2) NOT NULL DEFAULT 0, \"AmountWithoutVat\" numeric(18,2) NOT NULL DEFAULT 0, \"VatRate\" numeric(9,2) NOT NULL DEFAULT 10, \"VatAmount\" numeric(18,2) NOT NULL DEFAULT 0, \"TotalAmount\" numeric(18,2) NOT NULL DEFAULT 0, \"Note\" text NULL)");
+        sql.Add("CREATE TABLE IF NOT EXISTS minitvan.\"NntCks\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"NntId\" int NOT NULL, \"CaNumber\" text NOT NULL DEFAULT '', \"CaOrg\" text NULL, \"Subject\" text NULL, \"CaEffDTimeUtcStart\" text NULL, \"CaEffDTimeUtcEnd\" text NULL, \"CtsPath\" text NULL, \"CtsPwd\" text NULL, \"FlagActive\" text NOT NULL DEFAULT '1', \"CreatedAt\" timestamp NOT NULL DEFAULT now(), \"UpdatedAt\" timestamp NULL)");
+        sql.Add("ALTER TABLE minitvan.\"NntCks\" ADD COLUMN IF NOT EXISTS \"CtsPath\" text NULL");
+        sql.Add("ALTER TABLE minitvan.\"NntCks\" ADD COLUMN IF NOT EXISTS \"CtsPwd\" text NULL");
+        sql.Add("CREATE TABLE IF NOT EXISTS minitvan.\"TempInvoices\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"NntId\" int NULL, \"TInvoiceCode\" text NOT NULL DEFAULT '', \"TInvoiceName\" text NOT NULL DEFAULT '', \"InvoiceType\" text NOT NULL DEFAULT '01GTKT', \"FormNo\" text NOT NULL DEFAULT '1', \"Symbol\" text NOT NULL DEFAULT '1C26TAA', \"InvoiceTGroupCode\" text NOT NULL DEFAULT 'INVOICETEMGROUP_CUSTOMIZE', \"BatchNo\" text NULL, \"StartInvoiceNo\" int NOT NULL DEFAULT 1, \"EndInvoiceNo\" int NOT NULL DEFAULT 1000, \"LastInvoiceNo\" int NOT NULL DEFAULT 0, \"QtyUsed\" int NOT NULL DEFAULT 0, \"QtyCancel\" int NOT NULL DEFAULT 0, \"QtyRemain\" int NOT NULL DEFAULT 1000, \"FlagCqtCode\" text NOT NULL DEFAULT 'C', \"FlagStyleComma\" text NOT NULL DEFAULT '0', \"FlagActive\" text NOT NULL DEFAULT '1', \"Status\" text NOT NULL DEFAULT 'DRAFT', \"EffDateStart\" timestamp NULL, \"ReportbroJson\" text NULL, \"Mst\" text NULL, \"NntName\" text NULL, \"NntAddress\" text NULL, \"NntPhone\" text NULL, \"NntFax\" text NULL, \"NntEmail\" text NULL, \"NntWebsite\" text NULL, \"NntAccNo\" text NULL, \"NntBankName\" text NULL, \"Note\" text NULL, \"CreateBy\" text NULL, \"CreatedAt\" timestamp NOT NULL DEFAULT now(), \"UpdatedAt\" timestamp NULL)");
+        sql.Add("ALTER TABLE minitvan.\"TempInvoices\" ADD COLUMN IF NOT EXISTS \"EffDateStart\" timestamp NULL");
+        foreach (var tc in new[] { "Mst", "NntName", "NntAddress", "NntPhone", "NntFax", "NntEmail", "NntWebsite", "NntAccNo", "NntBankName" })
+            sql.Add($"ALTER TABLE minitvan.\"TempInvoices\" ADD COLUMN IF NOT EXISTS \"{tc}\" text NULL");
+        sql.Add("ALTER TABLE minitvan.\"NetworkRegistrations\" ADD COLUMN IF NOT EXISTS \"VerCode\" text NULL");
+        sql.Add("ALTER TABLE minitvan.\"NetworkRegistrations\" ADD COLUMN IF NOT EXISTS \"ParentOrgId\" uuid NULL");
+        sql.Add("ALTER TABLE minitvan.\"NetworkRegistrations\" ADD COLUMN IF NOT EXISTS \"InosNetworkCode\" text NULL");
+        sql.Add("ALTER TABLE minitvan.\"NetworkRegistrations\" ADD COLUMN IF NOT EXISTS \"PackageType\" text NULL");
+        sql.Add("ALTER TABLE minitvan.\"NetworkRegistrations\" ADD COLUMN IF NOT EXISTS \"IsAgreedTerms\" boolean NOT NULL DEFAULT true");
+        sql.Add("CREATE TABLE IF NOT EXISTS minitvan.\"ServicePackages\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"PackageCode\" text NOT NULL DEFAULT '', \"PackageName\" text NOT NULL DEFAULT '', \"Description\" text NULL, \"InvoiceQuantity\" int NOT NULL DEFAULT 0, \"DurationMonths\" int NOT NULL DEFAULT 12, \"UnitPrice\" numeric(18,2) NOT NULL DEFAULT 0, \"VatRate\" numeric(9,2) NOT NULL DEFAULT 10, \"SolutionCode\" text NOT NULL DEFAULT 'HDDT', \"LicenseType\" text NULL, \"IsDiscountable\" boolean NOT NULL DEFAULT true, \"IsActive\" boolean NOT NULL DEFAULT true, \"CreatedAt\" timestamp NOT NULL DEFAULT now())");
+        sql.Add("CREATE TABLE IF NOT EXISTS minitvan.\"PackageOrders\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"NntId\" int NOT NULL, \"TaxCode\" text NOT NULL DEFAULT '', \"OrderCode\" text NOT NULL DEFAULT '', \"PackageId\" int NOT NULL, \"PackageCode\" text NOT NULL DEFAULT '', \"PackageName\" text NOT NULL DEFAULT '', \"Quantity\" int NOT NULL DEFAULT 1, \"InvoiceQuantity\" int NOT NULL DEFAULT 0, \"DurationMonths\" int NOT NULL DEFAULT 12, \"UnitPrice\" numeric(18,2) NOT NULL DEFAULT 0, \"SubTotal\" numeric(18,2) NOT NULL DEFAULT 0, \"DiscountCode\" text NULL, \"DiscountAmount\" numeric(18,2) NOT NULL DEFAULT 0, \"VatRate\" numeric(9,2) NOT NULL DEFAULT 10, \"VatAmount\" numeric(18,2) NOT NULL DEFAULT 0, \"TotalPrice\" numeric(18,2) NOT NULL DEFAULT 0, \"OrderDate\" timestamp NOT NULL DEFAULT now(), \"PaymentMethod\" text NOT NULL DEFAULT 'VNPAY', \"PaymentStatus\" int NOT NULL DEFAULT 0, \"ActivationDate\" timestamp NULL, \"ExpiryDate\" timestamp NULL, \"InvoiceBuyerName\" text NULL, \"InvoiceBuyerTaxCode\" text NULL, \"InvoiceBuyerAddress\" text NULL, \"InvoiceBuyerEmail\" text NULL, \"Remark\" text NULL, \"CreateBy\" text NULL, \"CreatedAt\" timestamp NOT NULL DEFAULT now(), \"UpdatedAt\" timestamp NULL)");
+        sql.Add("CREATE TABLE IF NOT EXISTS minitvan.\"DmsInvoices\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"NntId\" int NULL, \"RefId\" text NOT NULL DEFAULT '', \"TransactionId\" text NOT NULL DEFAULT '', \"TaxCode\" text NOT NULL DEFAULT '', \"InvoiceTemplate\" text NOT NULL DEFAULT '1', \"InvoiceSeries\" text NOT NULL DEFAULT '1C26TAA', \"InvoiceNo\" text NULL, \"InvoiceDate\" timestamp NOT NULL DEFAULT now(), \"BuyerTaxCode\" text NULL, \"BuyerName\" text NOT NULL DEFAULT '', \"BuyerUnitName\" text NULL, \"BuyerAddress\" text NULL, \"BuyerEmail\" text NULL, \"TotalAmountWithoutVat\" numeric(18,2) NOT NULL DEFAULT 0, \"VatRate\" numeric(9,2) NOT NULL DEFAULT 10, \"TotalVatAmount\" numeric(18,2) NOT NULL DEFAULT 0, \"TotalAmount\" numeric(18,2) NOT NULL DEFAULT 0, \"Status\" int NOT NULL DEFAULT 0, \"IssuedInvoiceId\" int NULL, \"SourceType\" text NOT NULL DEFAULT 'DMS', \"DetailErr\" text NULL, \"SerialNumberCa\" text NULL, \"SignedDate\" timestamp NULL, \"CreateBy\" text NULL, \"CreatedAt\" timestamp NOT NULL DEFAULT now(), \"UpdatedAt\" timestamp NULL)");
+        sql.Add("CREATE TABLE IF NOT EXISTS minitvan.\"InvoiceTemplateConfigs\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"NntId\" int NULL, \"TaxCode\" text NOT NULL DEFAULT '', \"SellerName\" text NOT NULL DEFAULT '', \"SellerAddress\" text NULL, \"SellerPhone\" text NULL, \"SellerBankAccount\" text NULL, \"TemplateCode\" text NOT NULL DEFAULT '', \"TemplateName\" text NOT NULL DEFAULT '', \"InvoiceTemplate\" text NOT NULL DEFAULT '1', \"InvoiceSeries\" text NOT NULL DEFAULT '1C26TAA', \"TemplateType\" text NOT NULL DEFAULT 'C', \"GroupCode\" text NOT NULL DEFAULT 'MAUNVAT', \"LogoPath\" text NULL, \"BackgroundFile\" text NULL, \"FooterNote\" text NULL, \"IsDefault\" boolean NOT NULL DEFAULT false, \"IsActive\" boolean NOT NULL DEFAULT true, \"CreateBy\" text NULL, \"CreatedAt\" timestamp NOT NULL DEFAULT now(), \"UpdatedAt\" timestamp NULL)");
+        sql.Add("CREATE TABLE IF NOT EXISTS minitvan.\"InvoiceInputs\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"NntId\" int NULL, \"InvoiceCode\" text NOT NULL DEFAULT '', \"Mst\" text NOT NULL DEFAULT '', \"NntFullName\" text NOT NULL DEFAULT '', \"NntFullAddress\" text NULL, \"NntPhone\" text NULL, \"NntEmail\" text NULL, \"NntAccNo\" text NULL, \"NntBankName\" text NULL, \"CustomerMst\" text NOT NULL DEFAULT '', \"CustomerNntCode\" text NULL, \"CustomerNntName\" text NOT NULL DEFAULT '', \"CustomerNntAddress\" text NULL, \"CustomerNntBuyerName\" text NULL, \"FormNo\" text NOT NULL DEFAULT '1', \"Sign\" text NOT NULL DEFAULT '1C26TAA', \"InvoiceNo\" text NOT NULL DEFAULT '', \"InvoiceDateUtc\" timestamp NOT NULL DEFAULT now(), \"TInvoiceCode\" text NULL, \"PaymentMethodCode\" text NOT NULL DEFAULT 'TMCK', \"CurrencyCode\" text NOT NULL DEFAULT 'VND', \"CurrencyRate\" numeric(18,4) NOT NULL DEFAULT 1, \"TotalValInvoice\" numeric(18,2) NOT NULL DEFAULT 0, \"TotalValVat\" numeric(18,2) NOT NULL DEFAULT 0, \"TotalValPmt\" numeric(18,2) NOT NULL DEFAULT 0, \"ValGoodsNotTaxable\" numeric(18,2) NOT NULL DEFAULT 0, \"ValGoodsNotChargeTax\" numeric(18,2) NOT NULL DEFAULT 0, \"ValGoodsVat5\" numeric(18,2) NOT NULL DEFAULT 0, \"ValVat5\" numeric(18,2) NOT NULL DEFAULT 0, \"ValGoodsVat8\" numeric(18,2) NOT NULL DEFAULT 0, \"ValVat8\" numeric(18,2) NOT NULL DEFAULT 0, \"ValGoodsVat10\" numeric(18,2) NOT NULL DEFAULT 0, \"ValVat10\" numeric(18,2) NOT NULL DEFAULT 0, \"InvoiceVerifyCqtCode\" text NULL, \"InvoiceStatus\" text NOT NULL DEFAULT 'PENDING', \"FlagChange\" text NOT NULL DEFAULT '1', \"EmailSend\" text NULL, \"Remark\" text NULL, \"CreateBy\" text NULL, \"CreatedAt\" timestamp NOT NULL DEFAULT now(), \"UpdatedAt\" timestamp NULL)");
 
         foreach (var s in sql) try { await db.Database.ExecuteSqlRawAsync(s); } catch { }
     }

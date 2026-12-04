@@ -1,0 +1,224 @@
+@model MiniTVAN.Models.InvoiceTemplateConfig
+@{
+    ViewData["Title"] = "Cấu hình mẫu hóa đơn GTGT nhiều thuế suất — MauNVAT";
+    var templates = ViewBag.Templates as List<MiniTVAN.Models.InvoiceTemplateConfig> ?? new();
+    var nnts = ViewBag.Nnts as List<MiniTVAN.Models.Nnt> ?? new();
+    string? filterTemplate = ViewBag.FilterTemplate as string;
+    string? filterSeries = ViewBag.FilterSeries as string;
+    string? filterName = ViewBag.FilterName as string;
+}
+
+<div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+    <div>
+        <h1 class="h4 fw-bold mb-1">Cấu hình mẫu hóa đơn GTGT nhiều thuế suất <small class="text-muted fw-normal fs-6">(port 1:1 MauNVAT.cshtml — InvoiceTemplateConfig)</small></h1>
+        <div class="text-muted small">Nguồn: <code>idN.TVAN.Web/Views/Register/MauNVAT.cshtml</code> · Bảng <code>Mst_Template</code> (<code>InvoiceTemplateConfigs</code>) · Định dạng Mẫu số/Ký hiệu chuẩn TT78/2021/TT-BTC</div>
+    </div>
+    <a href="/Register/MauNVAT" class="btn btn-outline-primary btn-sm"><i class="bi bi-plus-lg me-1"></i>Tạo mẫu mới</a>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-lg-6">
+        <div class="card p-4 h-100">
+            <form asp-controller="Register" asp-action="MauNVAT" asp-route-id="@(Model.Id > 0 ? Model.Id : null)" method="post" id="mauNvatForm">
+                @Html.AntiForgeryToken()
+                <h6 class="text-uppercase text-primary fw-bold small border-bottom pb-2 mb-3">Thông tin cấu hình mẫu hóa đơn GTGT (MauNVAT)</h6>
+                <div class="row g-2 mb-2">
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Mã mẫu (TemplateCode)</label>
+                        <input type="text" name="TemplateCode" class="form-control form-control-sm @(Model.Id > 0 ? "bg-light" : "")" value="@Model.TemplateCode" readonly="@(Model.Id > 0 ? "readonly" : null)" placeholder="Tự sinh nếu trống" />
+                    </div>
+                    <div class="col-md-8">
+                        <label class="form-label small fw-semibold">Tên mẫu hóa đơn (TemplateName) <span class="text-danger">*</span></label>
+                        <input type="text" id="TemplateName" name="TemplateName" class="form-control form-control-sm" value="@Model.TemplateName" required oninput="updateMauPreview()" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">MST đơn vị bán <span class="text-danger">*</span></label>
+                        <select name="TaxCode" id="TaxCode" class="form-select form-select-sm" required onchange="syncSellerMau()">
+                            @foreach (var n in nnts)
+                            {
+                                <option value="@n.Mst" data-name="@n.Name" data-addr="@n.Address" data-phone="@n.NntPhone" data-acc="@n.AccNo - @n.BankName" selected="@(n.Mst == Model.TaxCode ? "selected" : null)">@n.Mst — @n.Name</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small fw-semibold">Mẫu số (TT78) <span class="text-danger">*</span></label>
+                        <input type="text" id="InvoiceTemplate" name="InvoiceTemplate" class="form-control form-control-sm" value="@Model.InvoiceTemplate" placeholder="1 hoặc 1/001" required oninput="updateMauPreview()" />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small fw-semibold">Ký hiệu (TT78) <span class="text-danger">*</span></label>
+                        <input type="text" id="InvoiceSeries" name="InvoiceSeries" class="form-control form-control-sm" value="@Model.InvoiceSeries" placeholder="1C26TAA" required oninput="updateMauPreview()" />
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small fw-semibold">Loại mẫu</label>
+                        <select name="TemplateType" class="form-select form-select-sm">
+                            <option value="C" selected="@(Model.TemplateType == "C" ? "selected" : null)">C — Có mã</option>
+                            <option value="K" selected="@(Model.TemplateType == "K" ? "selected" : null)">K — Không mã</option>
+                        </select>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Tên đơn vị bán hiển thị</label>
+                        <input type="text" id="SellerName" name="SellerName" class="form-control form-control-sm" value="@Model.SellerName" oninput="updateMauPreview()" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Địa chỉ đơn vị bán</label>
+                        <input type="text" id="SellerAddress" name="SellerAddress" class="form-control form-control-sm" value="@Model.SellerAddress" oninput="updateMauPreview()" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Điện thoại</label>
+                        <input type="text" id="SellerPhone" name="SellerPhone" class="form-control form-control-sm" value="@Model.SellerPhone" />
+                    </div>
+                    <div class="col-md-8">
+                        <label class="form-label small fw-semibold">Tài khoản ngân hàng</label>
+                        <input type="text" id="SellerBankAccount" name="SellerBankAccount" class="form-control form-control-sm" value="@Model.SellerBankAccount" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Logo (.png/.jpg/.svg)</label>
+                        <input type="text" name="LogoPath" class="form-control form-control-sm" value="@Model.LogoPath" placeholder="/images/logo.png" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Hình nền (.png/.jpg/.svg)</label>
+                        <input type="text" name="BackgroundFile" class="form-control form-control-sm" value="@Model.BackgroundFile" placeholder="/images/bg.png" />
+                    </div>
+                    <div class="col-md-12">
+                        <label class="form-label small fw-semibold">Ghi chú chân trang</label>
+                        <input type="text" name="FooterNote" class="form-control form-control-sm" value="@Model.FooterNote" />
+                    </div>
+                    <div class="col-md-6">
+                        <div class="form-check mt-2">
+                            <input type="hidden" name="IsDefault" value="false" />
+                            <input type="checkbox" class="form-check-input" id="IsDefault" name="IsDefault" value="true" @(Model.IsDefault ? "checked" : "") />
+                            <label class="form-check-label small" for="IsDefault">Đặt làm mẫu mặc định</label>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="form-check mt-2">
+                            <input type="hidden" name="IsActive" value="false" />
+                            <input type="checkbox" class="form-check-input" id="IsActive" name="IsActive" value="true" @(Model.IsActive ? "checked" : "") />
+                            <label class="form-check-label small" for="IsActive">Kích hoạt sử dụng</label>
+                        </div>
+                    </div>
+                </div>
+                <div class="d-flex justify-content-end gap-2 mt-3">
+                    <button type="submit" class="btn btn-primary btn-sm px-4"><i class="bi bi-floppy me-1"></i> Lưu cấu hình mẫu</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card p-4 h-100 bg-white border">
+            <div class="d-flex justify-content-between align-items-start border-bottom pb-2 mb-2">
+                <div>
+                    <div class="fw-bold text-uppercase" id="pvSellerName">@Model.SellerName</div>
+                    <div class="small text-muted">MST: <span id="pvTaxCode">@Model.TaxCode</span></div>
+                    <div class="small text-muted" id="pvSellerAddr">@Model.SellerAddress</div>
+                </div>
+                <div class="text-end small">
+                    <div>Mẫu số: <strong id="pvFormNo">@Model.InvoiceTemplate</strong></div>
+                    <div>Ký hiệu: <strong id="pvSeries">@Model.InvoiceSeries</strong></div>
+                    <div>Số: <span class="text-danger fw-bold">00000001</span></div>
+                </div>
+            </div>
+            <div class="text-center my-2">
+                <div class="fw-bold fs-6 text-danger">HÓA ĐƠN GIÁ TRỊ GIA TĂNG (MẪU NVAT)</div>
+                <div class="small text-muted" id="pvTemplateName">@Model.TemplateName</div>
+            </div>
+            <table class="table table-bordered table-sm small mb-2">
+                <thead class="table-light text-center">
+                    <tr>
+                        <th>STT</th><th>Mã HH/DV</th><th>Tên hàng hóa dịch vụ</th><th>ĐVT</th><th>SL</th><th>Đơn giá</th><th>Thành tiền</th><th>Thuế suất</th>
+                    </tr>
+                    <tr class="text-muted"><th>(1)</th><th>(2)</th><th>(3)</th><th>(4)</th><th>(5)</th><th>(6)</th><th>(7)</th><th>(8)</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td class="text-center">1</td><td>SP01</td><td>Hàng hóa mẫu 10%</td><td>Cái</td><td class="text-end">2</td><td class="text-end">1.000.000</td><td class="text-end">2.000.000</td><td class="text-center">10%</td></tr>
+                    <tr><td class="text-center">2</td><td>SP02</td><td>Dịch vụ mẫu 8%</td><td>Gói</td><td class="text-end">1</td><td class="text-end">500.000</td><td class="text-end">500.000</td><td class="text-center">8%</td></tr>
+                </tbody>
+            </table>
+            <div class="small text-muted fst-italic">Xem trước bố cục 8 cột chuẩn <code>Register/MauNVAT.cshtml</code> (Thông tư 78/2021/TT-BTC).</div>
+        </div>
+    </div>
+</div>
+
+<div class="card p-3">
+    <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+        <h6 class="fw-bold mb-0">Danh sách mẫu hóa đơn GTGT (<code>Mst_Template</code>)</h6>
+        <form method="get" class="d-flex gap-2">
+            <input type="text" name="invoiceTemplate" value="@filterTemplate" class="form-control form-control-sm" placeholder="Mẫu số..." />
+            <input type="text" name="invoiceSeries" value="@filterSeries" class="form-control form-control-sm" placeholder="Ký hiệu..." />
+            <input type="text" name="templateName" value="@filterName" class="form-control form-control-sm" placeholder="Tên mẫu..." />
+            <button class="btn btn-outline-secondary btn-sm">Lọc</button>
+        </form>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>STT</th>
+                    <th>Mã mẫu</th>
+                    <th>Mẫu số / Ký hiệu</th>
+                    <th>Tên mẫu hóa đơn</th>
+                    <th>MST</th>
+                    <th>Mặc định</th>
+                    <th>Trạng thái</th>
+                    <th class="text-end">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                @{ int idx = 0; }
+                @foreach (var t in templates)
+                {
+                    idx++;
+                    <tr>
+                        <td>@idx</td>
+                        <td><code>@t.TemplateCode</code></td>
+                        <td><strong>@t.InvoiceTemplate</strong> / <code>@t.InvoiceSeries</code></td>
+                        <td>@t.TemplateName</td>
+                        <td>@t.TaxCode</td>
+                        <td>@(t.IsDefault ? Html.Raw("<span class=\"badge bg-primary\">Mặc định</span>") : Html.Raw("<span class=\"text-muted small\">-</span>"))</td>
+                        <td><span class="badge @(t.IsActive ? "bg-success" : "bg-secondary")">@(t.IsActive ? "Active" : "Inactive")</span></td>
+                        <td class="text-end text-nowrap">
+                            <a href="/Register/MauNVAT/@t.Id" class="btn btn-outline-primary btn-sm">Sửa</a>
+                            <form asp-controller="Register" asp-action="ActivateMauNVAT" asp-route-id="@t.Id" method="post" class="d-inline">
+                                @Html.AntiForgeryToken()
+                                <button class="btn btn-outline-success btn-sm">Kích hoạt</button>
+                            </form>
+                            <form asp-controller="Register" asp-action="DeleteMauNVAT" asp-route-id="@t.Id" method="post" class="d-inline">
+                                @Html.AntiForgeryToken()
+                                <button class="btn btn-outline-danger btn-sm">Xóa</button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+                @if (templates.Count == 0)
+                {
+                    <tr><td colspan="8" class="text-center text-muted py-3">Chưa có mẫu hóa đơn MauNVAT nào.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+function syncSellerMau() {
+    var sel = document.getElementById('TaxCode');
+    var opt = sel.options[sel.selectedIndex];
+    if (!opt) return;
+    document.getElementById('SellerName').value = opt.getAttribute('data-name') || '';
+    document.getElementById('SellerAddress').value = opt.getAttribute('data-addr') || '';
+    document.getElementById('SellerPhone').value = opt.getAttribute('data-phone') || '';
+    document.getElementById('SellerBankAccount').value = opt.getAttribute('data-acc') || '';
+    updateMauPreview();
+}
+function updateMauPreview() {
+    document.getElementById('pvSellerName').textContent = document.getElementById('SellerName').value || '';
+    document.getElementById('pvTaxCode').textContent = document.getElementById('TaxCode').value || '';
+    document.getElementById('pvSellerAddr').textContent = document.getElementById('SellerAddress').value || '';
+    document.getElementById('pvFormNo').textContent = document.getElementById('InvoiceTemplate').value || '';
+    document.getElementById('pvSeries').textContent = document.getElementById('InvoiceSeries').value || '';
+    document.getElementById('pvTemplateName').textContent = document.getElementById('TemplateName').value || '';
+}
+</script>
+}

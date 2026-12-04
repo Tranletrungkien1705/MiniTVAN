@@ -12,12 +12,14 @@ public class AppDbContext : DbContext
     public DbSet<Nnt> Nnts => Set<Nnt>();
     public DbSet<NntCks> NntCks => Set<NntCks>();
     public DbSet<NetworkRegistration> NetworkRegistrations => Set<NetworkRegistration>();
-    public DbSet<MasterRegistration> MasterRegistrations => Set<MasterRegistration>();
-    public DbSet<MasterSubAccount> MasterSubAccounts => Set<MasterSubAccount>();
     public DbSet<Invoice> Invoices => Set<Invoice>();
     public DbSet<InvoiceDtl> InvoiceDtls => Set<InvoiceDtl>();
     public DbSet<TempInvoice> TempInvoices => Set<TempInvoice>();
-    public DbSet<TempInvoiceItem> TempInvoiceItems => Set<TempInvoiceItem>();
+    public DbSet<ServicePackage> ServicePackages => Set<ServicePackage>();
+    public DbSet<PackageOrder> PackageOrders => Set<PackageOrder>();
+    public DbSet<DmsInvoice> DmsInvoices => Set<DmsInvoice>();
+    public DbSet<InvoiceTemplateConfig> InvoiceTemplateConfigs => Set<InvoiceTemplateConfig>();
+    public DbSet<InvoiceInput> InvoiceInputs => Set<InvoiceInput>();
     public DbSet<TranMessage> Messages => Set<TranMessage>();
 
     protected override void OnModelCreating(ModelBuilder b)
@@ -44,38 +46,10 @@ public class AppDbContext : DbContext
             e.HasOne(x => x.Nnt).WithMany().HasForeignKey(x => x.NntId);
             e.HasQueryFilter(x => x.OrgId == _orgId);
         });
-        b.Entity<MasterRegistration>(e =>
-        {
-            e.Property(x => x.PricePerInvoice).HasPrecision(18, 2);
-            e.Property(x => x.TotalAmount).HasPrecision(18, 2);
-            e.HasIndex(x => new { x.OrgId, x.MasterCode }).IsUnique();
-            e.HasMany(x => x.SubAccounts).WithOne(s => s.MasterRegistration).HasForeignKey(s => s.MasterRegistrationId).OnDelete(DeleteBehavior.Cascade);
-            e.HasQueryFilter(x => x.OrgId == _orgId);
-        });
-        b.Entity<MasterSubAccount>(e =>
-        {
-            e.HasIndex(x => new { x.OrgId, x.MasterRegistrationId, x.SubTaxCode }).IsUnique();
-            e.HasQueryFilter(x => x.OrgId == _orgId);
-        });
         b.Entity<TempInvoice>(e =>
         {
-            e.Property(x => x.TotalAmountWithoutVat).HasPrecision(18, 2);
-            e.Property(x => x.TotalVatAmount).HasPrecision(18, 2);
-            e.Property(x => x.TotalAmount).HasPrecision(18, 2);
             e.HasIndex(x => new { x.OrgId, x.TInvoiceCode }).IsUnique();
             e.HasOne(x => x.Nnt).WithMany().HasForeignKey(x => x.NntId);
-            e.HasMany(x => x.Items).WithOne(it => it.TempInvoice).HasForeignKey(it => it.TempInvoiceId).OnDelete(DeleteBehavior.Cascade);
-            e.HasQueryFilter(x => x.OrgId == _orgId);
-        });
-        b.Entity<TempInvoiceItem>(e =>
-        {
-            e.Property(x => x.Quantity).HasPrecision(18, 4);
-            e.Property(x => x.UnitPrice).HasPrecision(18, 2);
-            e.Property(x => x.AmountWithoutVat).HasPrecision(18, 2);
-            e.Property(x => x.VatRate).HasPrecision(9, 2);
-            e.Property(x => x.VatAmount).HasPrecision(18, 2);
-            e.Property(x => x.TotalAmount).HasPrecision(18, 2);
-            e.HasIndex(x => new { x.OrgId, x.TempInvoiceId, x.Idx });
             e.HasQueryFilter(x => x.OrgId == _orgId);
         });
         b.Entity<Invoice>(e =>
@@ -121,6 +95,61 @@ public class AppDbContext : DbContext
         b.Entity<TranMessage>(e =>
         {
             e.HasIndex(x => new { x.OrgId, x.InvoiceId });
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<ServicePackage>(e =>
+        {
+            e.Property(x => x.UnitPrice).HasPrecision(18, 2);
+            e.Property(x => x.VatRate).HasPrecision(9, 2);
+            e.HasIndex(x => new { x.OrgId, x.PackageCode }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<PackageOrder>(e =>
+        {
+            e.Property(x => x.UnitPrice).HasPrecision(18, 2);
+            e.Property(x => x.SubTotal).HasPrecision(18, 2);
+            e.Property(x => x.DiscountAmount).HasPrecision(18, 2);
+            e.Property(x => x.VatRate).HasPrecision(9, 2);
+            e.Property(x => x.VatAmount).HasPrecision(18, 2);
+            e.Property(x => x.TotalPrice).HasPrecision(18, 2);
+            e.HasIndex(x => new { x.OrgId, x.OrderCode }).IsUnique();
+            e.HasOne(x => x.Nnt).WithMany().HasForeignKey(x => x.NntId);
+            e.HasOne(x => x.Package).WithMany().HasForeignKey(x => x.PackageId);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<DmsInvoice>(e =>
+        {
+            e.Property(x => x.TotalAmountWithoutVat).HasPrecision(18, 2);
+            e.Property(x => x.VatRate).HasPrecision(9, 2);
+            e.Property(x => x.TotalVatAmount).HasPrecision(18, 2);
+            e.Property(x => x.TotalAmount).HasPrecision(18, 2);
+            e.HasIndex(x => new { x.OrgId, x.TransactionId }).IsUnique();
+            e.HasOne(x => x.Nnt).WithMany().HasForeignKey(x => x.NntId);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<InvoiceTemplateConfig>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.TemplateCode }).IsUnique();
+            e.HasIndex(x => new { x.OrgId, x.TaxCode, x.InvoiceTemplate, x.InvoiceSeries }).IsUnique();
+            e.HasOne(x => x.Nnt).WithMany().HasForeignKey(x => x.NntId);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<InvoiceInput>(e =>
+        {
+            e.Property(x => x.CurrencyRate).HasPrecision(18, 4);
+            e.Property(x => x.TotalValInvoice).HasPrecision(18, 2);
+            e.Property(x => x.TotalValVat).HasPrecision(18, 2);
+            e.Property(x => x.TotalValPmt).HasPrecision(18, 2);
+            e.Property(x => x.ValGoodsNotTaxable).HasPrecision(18, 2);
+            e.Property(x => x.ValGoodsNotChargeTax).HasPrecision(18, 2);
+            e.Property(x => x.ValGoodsVat5).HasPrecision(18, 2);
+            e.Property(x => x.ValVat5).HasPrecision(18, 2);
+            e.Property(x => x.ValGoodsVat8).HasPrecision(18, 2);
+            e.Property(x => x.ValVat8).HasPrecision(18, 2);
+            e.Property(x => x.ValGoodsVat10).HasPrecision(18, 2);
+            e.Property(x => x.ValVat10).HasPrecision(18, 2);
+            e.HasIndex(x => new { x.OrgId, x.InvoiceCode }).IsUnique();
+            e.HasOne(x => x.Nnt).WithMany().HasForeignKey(x => x.NntId);
             e.HasQueryFilter(x => x.OrgId == _orgId);
         });
     }

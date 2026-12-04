@@ -1,0 +1,134 @@
+@model List<MiniTVAN.Models.InvoiceInput>
+@{
+    ViewData["Title"] = "Quản lý Hóa đơn đầu vào — InvoiceOut";
+    var filter = ViewBag.Filter as MiniTVAN.Services.InvoiceInputFilter ?? new MiniTVAN.Services.InvoiceInputFilter();
+    var nnts = ViewBag.Nnts as List<MiniTVAN.Models.Nnt> ?? new();
+}
+
+<div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+    <div>
+        <h1 class="h4 fw-bold mb-1">Quản lý hóa đơn đầu vào <small class="text-muted fw-normal fs-6">(port 1:1 InvoiceOut.cshtml — InvoiceInput)</small></h1>
+        <div class="text-muted small">Nguồn: <code>idN.TVAN.Web/Views/Invoice_Invoice/InvoiceOut.cshtml</code> · Bảng <code>Invoice_InvoiceInput</code> (<code>InvoiceInputs</code>) · Tra cứu, đối chiếu &amp; xuất CSV hóa đơn đầu vào</div>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="/Invoice/ExportInvoiceOutCsv?CustomerMst=@filter.CustomerMst&Mst=@filter.Mst&Sign=@filter.Sign" class="btn btn-outline-success btn-sm"><i class="bi bi-file-earmark-excel me-1"></i>Xuất CSV</a>
+        <a href="/Invoice" class="btn btn-outline-primary btn-sm">Hóa đơn đầu ra</a>
+    </div>
+</div>
+
+<div class="card p-3 mb-3">
+    <form method="get" class="row g-2 align-items-end">
+        <div class="col-md-2">
+            <label class="form-label small fw-semibold">MST bên mua</label>
+            <select name="CustomerMst" class="form-select form-select-sm">
+                <option value="">-- Tất cả --</option>
+                @foreach (var n in nnts)
+                {
+                    <option value="@n.Mst" selected="@(filter.CustomerMst == n.Mst ? "selected" : null)">@n.Mst</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-2"><label class="form-label small fw-semibold">MST bên bán</label><input type="text" name="Mst" value="@filter.Mst" class="form-control form-control-sm" /></div>
+        <div class="col-md-2"><label class="form-label small fw-semibold">Tên bên bán</label><input type="text" name="NntFullName" value="@filter.NntFullName" class="form-control form-control-sm" /></div>
+        <div class="col-md-1"><label class="form-label small fw-semibold">Mẫu số</label><input type="text" name="FormNo" value="@filter.FormNo" class="form-control form-control-sm" /></div>
+        <div class="col-md-1"><label class="form-label small fw-semibold">Ký hiệu</label><input type="text" name="Sign" value="@filter.Sign" class="form-control form-control-sm" /></div>
+        <div class="col-md-1"><label class="form-label small fw-semibold">Số HĐ</label><input type="text" name="InvoiceNo" value="@filter.InvoiceNo" class="form-control form-control-sm" /></div>
+        <div class="col-md-1"><label class="form-label small fw-semibold">Từ ngày</label><input type="date" name="NgayHdFrom" value="@filter.NgayHdFrom?.ToString("yyyy-MM-dd")" class="form-control form-control-sm" /></div>
+        <div class="col-md-1"><label class="form-label small fw-semibold">Đến ngày</label><input type="date" name="NgayHdTo" value="@filter.NgayHdTo?.ToString("yyyy-MM-dd")" class="form-control form-control-sm" /></div>
+        <div class="col-md-1"><button class="btn btn-primary btn-sm w-100">Tìm</button></div>
+    </form>
+</div>
+
+<div class="card p-3 mb-4">
+    <h6 class="fw-bold small text-uppercase text-primary mb-2">Thêm / Nhập hóa đơn đầu vào (Invoice_InvoiceInput)</h6>
+    <form asp-controller="Invoice" asp-action="CreateInvoiceOut" method="post" class="row g-2">
+        @Html.AntiForgeryToken()
+        <div class="col-md-2"><label class="form-label small">MST bên bán *</label><input type="text" name="Mst" class="form-control form-control-sm" value="0312345678" required /></div>
+        <div class="col-md-3"><label class="form-label small">Tên bên bán *</label><input type="text" name="NntFullName" class="form-control form-control-sm" required /></div>
+        <div class="col-md-3"><label class="form-label small">Địa chỉ bên bán</label><input type="text" name="NntFullAddress" class="form-control form-control-sm" /></div>
+        <div class="col-md-2">
+            <label class="form-label small">MST bên mua *</label>
+            <select name="CustomerMst" class="form-select form-select-sm" required>
+                @foreach (var n in nnts)
+                {
+                    <option value="@n.Mst">@n.Mst — @n.Name</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-2"><label class="form-label small">Ngày lập HĐ</label><input type="date" name="InvoiceDateUtc" class="form-control form-control-sm" value="@DateTime.Today.ToString("yyyy-MM-dd")" /></div>
+
+        <div class="col-md-1"><label class="form-label small">Mẫu số *</label><input type="text" name="FormNo" class="form-control form-control-sm" value="1" required /></div>
+        <div class="col-md-2"><label class="form-label small">Ký hiệu *</label><input type="text" name="Sign" class="form-control form-control-sm" value="1C26TNM" required /></div>
+        <div class="col-md-2"><label class="form-label small">Số hóa đơn *</label><input type="text" name="InvoiceNo" class="form-control form-control-sm" required /></div>
+        <div class="col-md-2"><label class="form-label small">Tiền hàng *</label><input type="number" name="TotalValInvoice" class="form-control form-control-sm text-end" value="10000000" min="0" required /></div>
+        <div class="col-md-2"><label class="form-label small">Tiền thuế VAT</label><input type="number" name="TotalValVat" class="form-control form-control-sm text-end" value="1000000" min="0" /></div>
+        <div class="col-md-1">
+            <label class="form-label small">HTTT</label>
+            <select name="PaymentMethodCode" class="form-select form-select-sm">
+                <option value="TMCK">TMCK</option>
+                <option value="CK">CK</option>
+                <option value="TM">TM</option>
+            </select>
+        </div>
+        <div class="col-md-2 d-flex align-items-end"><button type="submit" class="btn btn-outline-primary btn-sm w-100">Lưu HĐ đầu vào</button></div>
+    </form>
+</div>
+
+<div class="card p-3">
+    <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>STT</th>
+                    <th>Mẫu số / Ký hiệu</th>
+                    <th>Số HĐ / Ngày HĐ</th>
+                    <th>Bên bán / MST</th>
+                    <th>Địa chỉ</th>
+                    <th class="text-end">Tiền hàng / Thuế</th>
+                    <th class="text-end">Tổng thanh toán</th>
+                    <th>HTTT</th>
+                    <th>Trạng thái</th>
+                    <th>Số tra cứu / CQT</th>
+                    <th class="text-end">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                @{ int stt = 0; }
+                @foreach (var r in Model)
+                {
+                    stt++;
+                    <tr>
+                        <td>@stt</td>
+                        <td><strong>@r.FormNo</strong><div class="small text-muted">@r.Sign</div></td>
+                        <td><div class="fw-semibold">@r.InvoiceNo</div><div class="small text-muted">@r.InvoiceDateUtc.ToString("dd/MM/yyyy")</div></td>
+                        <td><div class="fw-semibold small">@r.NntFullName</div><div class="small text-muted">MST: @r.Mst</div></td>
+                        <td class="small">@r.NntFullAddress</td>
+                        <td class="text-end small"><div>@r.TotalValInvoice.ToString("N0")đ</div><div class="text-muted">@r.TotalValVat.ToString("N0")đ</div></td>
+                        <td class="text-end fw-semibold text-primary">@r.TotalValPmt.ToString("N0")đ</td>
+                        <td class="small">@r.PaymentMethodCode</td>
+                        <td><span class="badge @(r.InvoiceStatus == "APPROVED" ? "bg-success" : r.InvoiceStatus == "REJECTED" ? "bg-danger" : "bg-warning text-dark")">@r.InvoiceStatus</span></td>
+                        <td class="small"><code>@r.InvoiceCode</code><div class="text-muted">@r.InvoiceVerifyCqtCode</div></td>
+                        <td class="text-end text-nowrap">
+                            @if (r.InvoiceStatus == "PENDING")
+                            {
+                                <form asp-controller="Invoice" asp-action="VerifyInvoiceOut" asp-route-id="@r.Id" method="post" class="d-inline">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="status" value="APPROVED" />
+                                    <button class="btn btn-outline-success btn-sm">Duyệt</button>
+                                </form>
+                                <form asp-controller="Invoice" asp-action="DeleteInvoiceOut" asp-route-id="@r.Id" method="post" class="d-inline">
+                                    @Html.AntiForgeryToken()
+                                    <button class="btn btn-outline-danger btn-sm">Xóa</button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+                @if (Model.Count == 0)
+                {
+                    <tr><td colspan="11" class="text-center text-muted py-3">Không có hóa đơn đầu vào nào.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

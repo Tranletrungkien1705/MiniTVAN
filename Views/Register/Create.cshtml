@@ -137,15 +137,19 @@
                 <input type="text" name="PresentBy" id="PresentBy" class="form-control form-control-sm" required />
             </div>
             <div class="col-md-3">
-                <label class="form-label small fw-semibold">Chức vụ (NNTPosition)</label>
-                <input type="text" name="NntPosition" id="NntPosition" class="form-control form-control-sm" value="Giám đốc" />
+                <label class="form-label small fw-semibold">Chức vụ (NNTPosition) <span class="text-danger">*</span></label>
+                <input type="text" name="NntPosition" id="NntPosition" class="form-control form-control-sm" value="Giám đốc" required />
             </div>
 
-            <div class="col-md-3">
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Giấy phép KD (BusinessRegNo)</label>
+                <input type="text" name="BusinessRegNo" id="BusinessRegNo" class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-2">
                 <label class="form-label small fw-semibold">CMND/CCCD đại diện (PresentIDNo)</label>
                 <input type="text" name="PresentIdNo" class="form-control form-control-sm" />
             </div>
-            <div class="col-md-3">
+            <div class="col-md-2">
                 <label class="form-label small fw-semibold">Loại giấy tờ</label>
                 <select name="PresentIdType" class="form-select form-select-sm">
                     <option value="CCCD">CCCD</option>
@@ -165,6 +169,29 @@
                 <label class="form-label small fw-semibold">CQT quản lý (GovTaxID) <span class="text-danger">*</span></label>
                 <input type="text" name="GovTaxId" id="GovTaxId" class="form-control form-control-sm" placeholder="10100" required />
             </div>
+
+            <div class="col-md-2"><label class="form-label small fw-semibold">ĐT Di động (NNTMobile)</label><input type="text" name="NntMobile" class="form-control form-control-sm" /></div>
+            <div class="col-md-2"><label class="form-label small fw-semibold">ĐT Cố định (NNTPhone)</label><input type="text" name="NntPhone" class="form-control form-control-sm" /></div>
+            <div class="col-md-2"><label class="form-label small fw-semibold">Fax (NNTFax)</label><input type="text" name="NntFax" class="form-control form-control-sm" /></div>
+            <div class="col-md-2"><label class="form-label small fw-semibold">Website</label><input type="text" name="Website" class="form-control form-control-sm" /></div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Loại hình (BizType)</label>
+                <select name="BizType" class="form-select form-select-sm">
+                    <option value="CP">CP</option>
+                    <option value="TNHH">TNHH</option>
+                    <option value="DNTN">DNTN</option>
+                </select>
+            </div>
+            <div class="col-md-1"><label class="form-label small fw-semibold">Lĩnh vực</label><input type="text" name="BizFieldCode" class="form-control form-control-sm" /></div>
+            <div class="col-md-1"><label class="form-label small fw-semibold">Quy mô</label><input type="text" name="BizSizeCode" class="form-control form-control-sm" /></div>
+
+            <div class="col-md-2"><label class="form-label small fw-semibold">Số TK NH (AccNo)</label><input type="text" name="AccNo" class="form-control form-control-sm" /></div>
+            <div class="col-md-2"><label class="form-label small fw-semibold">Chủ TK (AccHolder)</label><input type="text" name="AccHolder" class="form-control form-control-sm" /></div>
+            <div class="col-md-2"><label class="form-label small fw-semibold">Ngân hàng (BankName)</label><input type="text" name="BankName" class="form-control form-control-sm" /></div>
+            <div class="col-md-2"><label class="form-label small fw-semibold">Số seri CTS (CANumber)</label><input type="text" name="CaNumber" class="form-control form-control-sm" /></div>
+            <div class="col-md-2"><label class="form-label small fw-semibold">Tổ chức CA (CAOrg)</label><input type="text" name="CaOrg" class="form-control form-control-sm" /></div>
+            <div class="col-md-1"><label class="form-label small fw-semibold">CA Từ</label><input type="text" name="CaEffDTimeUtcStart" class="form-control form-control-sm" placeholder="yyyy-MM-dd" /></div>
+            <div class="col-md-1"><label class="form-label small fw-semibold">CA Đến</label><input type="text" name="CaEffDTimeUtcEnd" class="form-control form-control-sm" placeholder="yyyy-MM-dd" /></div>
 
             <div class="col-md-3">
                 <label class="form-label small fw-semibold">Người liên hệ (ContactName) <span class="text-danger">*</span></label>
@@ -187,24 +214,33 @@
         <h6 class="text-uppercase text-primary fw-bold small border-bottom pb-2 mb-3">Bước 3 — Tài khoản quản trị doanh nghiệp (OS_Inos_User)</h6>
         <div class="row g-2 mb-3">
             <div class="col-md-3">
-                <label class="form-label small fw-semibold">Tên đăng nhập (Email) <span class="text-danger">*</span></label>
+                <label class="form-label small fw-semibold">Tên đăng nhập (Usercode) <span class="text-danger">*</span></label>
                 <input type="text" name="userCode" id="userCode" class="form-control form-control-sm" required />
             </div>
-            <div class="col-md-3">
+            <div class="col-md-2">
                 <label class="form-label small fw-semibold">Họ tên tài khoản</label>
                 <input type="text" name="userFullName" id="userFullName" class="form-control form-control-sm" />
             </div>
             <div class="col-md-3">
+                <label class="form-label small fw-semibold">Mã xác thực Email (VerCode) <span class="text-danger">*</span></label>
+                <input type="text" name="verCode" id="verCode" class="form-control form-control-sm" placeholder="Nhập mã xác thực" required />
+            </div>
+            <div class="col-md-2">
                 <label class="form-label small fw-semibold">Mật khẩu (&gt;= 6 ký tự) <span class="text-danger">*</span></label>
                 <input type="password" name="password" id="password" class="form-control form-control-sm" minlength="6" required />
             </div>
-            <div class="col-md-3">
+            <div class="col-md-2">
                 <label class="form-label small fw-semibold">Nhập lại mật khẩu <span class="text-danger">*</span></label>
                 <input type="password" name="confirmPassword" id="confirmPassword" class="form-control form-control-sm" minlength="6" required />
             </div>
         </div>
 
-        <div class="d-flex justify-content-end gap-2">
+        <div class="d-flex justify-content-between align-items-center pt-2 border-top">
+            <div class="form-check">
+                <input type="hidden" name="isAgreedTerms" value="false" />
+                <input type="checkbox" class="form-check-input" id="agree" name="isAgreedTerms" value="true" checked />
+                <label class="form-check-label small" for="agree">Tôi đồng ý với điều khoản và thỏa thuận sử dụng dịch vụ</label>
+            </div>
             <button type="submit" class="btn btn-primary px-4"><i class="bi bi-check2-circle me-1"></i> Gửi đăng ký dịch vụ HĐĐT</button>
         </div>
     </form>
@@ -296,6 +332,15 @@
         var mst = document.getElementById('Mst').value;
         if (!validateMstMod11(mst)) {
             alert('ERR_TAXCODE_INVALID: Mã số thuế không đúng định dạng checksum Mod 11!');
+            return false;
+        }
+        if (!document.getElementById('verCode').value.trim()) {
+            alert('Mã xác thực (VerCode) không được trống!');
+            return false;
+        }
+        var agree = document.getElementById('agree');
+        if (agree && !agree.checked) {
+            alert('Vui lòng đồng ý điều khoản sử dụng!');
             return false;
         }
         var p1 = document.getElementById('password').value;
