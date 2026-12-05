@@ -43,12 +43,14 @@
 </div>
 
 <div class="row g-3 mb-3">
-    <div class="col-md-2"><div class="card p-3"><div class="text-muted small">Tổng License đã mua</div><div class="stat-num text-primary">@Model.TotalPurchased.ToString("N0")</div></div></div>
-    <div class="col-md-2"><div class="card p-3"><div class="text-muted small">Số lượng đã cấp</div><div class="stat-num">@Model.TotalIssued.ToString("N0")</div></div></div>
-    <div class="col-md-2"><div class="card p-3"><div class="text-muted small">Đã sử dụng</div><div class="stat-num text-success">@Model.TotalUsed.ToString("N0")</div></div></div>
-    <div class="col-md-2"><div class="card p-3"><div class="text-muted small">Còn lại (Remain)</div><div class="stat-num text-warning">@Model.TotalRemain.ToString("N0")</div></div></div>
-    <div class="col-md-2"><div class="card p-3"><div class="text-muted small">Tạo hôm nay</div><div class="stat-num">@Model.TodayCreatedCount</div></div></div>
-    <div class="col-md-2"><div class="card p-3"><div class="text-muted small">Chờ ký / phát hành</div><div class="stat-num text-danger">@Model.PendingSignCount</div></div></div>
+    <div class="col-md-3 col-xl-2"><div class="card p-3"><div class="text-muted small">Tổng License đã mua</div><div class="stat-num text-primary">@Model.TotalPurchased.ToString("N0")</div></div></div>
+    <div class="col-md-3 col-xl-2"><div class="card p-3"><div class="text-muted small">Số lượng đã phát hành</div><div class="stat-num">@Model.TotalIssued.ToString("N0")</div></div></div>
+    <div class="col-md-3 col-xl-2"><div class="card p-3"><div class="text-muted small">Chưa phát hành</div><div class="stat-num text-info">@Model.TotalUnissued.ToString("N0")</div></div></div>
+    <div class="col-md-3 col-xl-2"><div class="card p-3"><div class="text-muted small">Đã sử dụng</div><div class="stat-num text-success">@Model.TotalUsed.ToString("N0")</div></div></div>
+    <div class="col-md-3 col-xl-2"><div class="card p-3"><div class="text-muted small">SL đã hủy</div><div class="stat-num text-secondary">@Model.TotalCancel.ToString("N0")</div></div></div>
+    <div class="col-md-3 col-xl-2"><div class="card p-3"><div class="text-muted small">Còn lại (Remain)</div><div class="stat-num text-warning">@Model.TotalRemain.ToString("N0")</div></div></div>
+    <div class="col-md-6"><div class="card p-3"><div class="text-muted small">Hóa đơn tạo hôm nay</div><div class="stat-num">@Model.TodayCreatedCount</div></div></div>
+    <div class="col-md-6"><div class="card p-3"><div class="text-muted small">Hóa đơn chờ ký / phát hành</div><div class="stat-num text-danger">@Model.PendingSignCount</div></div></div>
 </div>
 
 <div class="row g-3 mb-3">
@@ -91,7 +93,10 @@
                     <th>NetworkID</th>
                     <th>ParentID</th>
                     <th class="text-end">Đã mua</th>
+                    <th class="text-end">Đã phát hành</th>
+                    <th class="text-end">Chưa phát hành</th>
                     <th class="text-end">Đã dùng</th>
+                    <th class="text-end">Đã hủy</th>
                     <th class="text-end">Còn lại</th>
                     <th>Trạng thái</th>
                 </tr>
@@ -104,7 +109,10 @@
                         <td>@l.NetworkId</td>
                         <td>@l.ParentId</td>
                         <td class="text-end">@l.TotalQty.ToString("N0")</td>
+                        <td class="text-end">@l.TotalQtyIssued.ToString("N0")</td>
+                        <td class="text-end">@Math.Max(0, l.TotalQty - l.TotalQtyIssued).ToString("N0")</td>
                         <td class="text-end">@l.TotalQtyUsed.ToString("N0")</td>
+                        <td class="text-end">@l.TotalQtyCancel.ToString("N0")</td>
                         <td class="text-end fw-bold">@l.QtyRemain.ToString("N0")</td>
                         <td>@(l.FlagActive == "1" ? "Hoạt động" : "Ngưng")</td>
                     </tr>

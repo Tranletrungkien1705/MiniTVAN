@@ -222,7 +222,10 @@ public class Wave7Tests
             var (okInc, _, lic) = await svc.IncreaseLicenseQtyAsync("0101243150", 200);
             Assert.True(okInc);
             Assert.Equal(700, lic!.TotalQty);
-            Assert.Equal(580, lic.QtyRemain);
+            Assert.Equal(500, lic.TotalQtyIssued);
+            Assert.Equal(380, lic.QtyRemain);
+            var dashAfter = await svc.GetDashboardLicenseAsync("0101243150");
+            Assert.Equal(200, dashAfter.TotalUnissued);
 
             // Promotion create & apply (including voucher negative test)
             var (okPrm, _, prm) = await svc.CreatePromotionAsync(new PrmPromotion

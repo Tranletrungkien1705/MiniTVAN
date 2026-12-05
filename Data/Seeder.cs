@@ -1490,6 +1490,9 @@ public static class Seeder
                 ""MprmptPrmPrmTypeName"" TEXT NULL,
                 ""Remark"" TEXT NULL,
                 ""FlagActive"" TEXT NOT NULL DEFAULT '1',
+                ""CreateBy"" TEXT NULL,
+                ""LogLuDTimeUtc"" TEXT NULL,
+                ""LogLuBy"" TEXT NULL,
                 ""CreatedAt"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             );
             CREATE UNIQUE INDEX IF NOT EXISTS ""IX_PrmPromotions_OrgId_PrmCodeSys"" ON ""PrmPromotions"" (""OrgId"", ""PrmCodeSys"");
@@ -1701,7 +1704,12 @@ public static class Seeder
             ("LogLuBy", "TEXT NULL"),
             ("SendEmailDTimeUtc", "TEXT NULL"),
             ("FlagChange", "TEXT NOT NULL DEFAULT '1'"),
-            ("IsLocked", "INTEGER NOT NULL DEFAULT 0")
+            ("IsLocked", "INTEGER NOT NULL DEFAULT 0"),
+            ("TctRefNo", "TEXT NULL"),
+            ("TctChapNhan", "TEXT NULL"),
+            ("TctMaLoi", "TEXT NULL"),
+            ("TctLyDo", "TEXT NULL"),
+            ("TctCachXuLy", "TEXT NULL")
         });
 
         await EnsureSqliteColumnsAsync(db, "InvoiceDtls", new (string col, string def)[]
@@ -1732,6 +1740,13 @@ public static class Seeder
             ("InvoiceDcf3", "TEXT NULL"),
             ("InvoiceDcf4", "TEXT NULL"),
             ("InvoiceDcf5", "TEXT NULL")
+        });
+
+        await EnsureSqliteColumnsAsync(db, "PrmPromotions", new (string col, string def)[]
+        {
+            ("CreateBy", "TEXT NULL"),
+            ("LogLuDTimeUtc", "TEXT NULL"),
+            ("LogLuBy", "TEXT NULL")
         });
     }
 
@@ -1821,6 +1836,8 @@ public static class Seeder
         sql.Add("ALTER TABLE minitvan.\"Invoices\" ADD COLUMN IF NOT EXISTS \"SendEmailDTimeUtc\" timestamp NULL");
         sql.Add("ALTER TABLE minitvan.\"Invoices\" ADD COLUMN IF NOT EXISTS \"FlagChange\" text NOT NULL DEFAULT '1'");
         sql.Add("ALTER TABLE minitvan.\"Invoices\" ADD COLUMN IF NOT EXISTS \"IsLocked\" boolean NOT NULL DEFAULT false");
+        foreach (var tctCol in new[] { "TctRefNo", "TctChapNhan", "TctMaLoi", "TctLyDo", "TctCachXuLy" })
+            sql.Add($"ALTER TABLE minitvan.\"Invoices\" ADD COLUMN IF NOT EXISTS \"{tctCol}\" text NULL");
         sql.Add("CREATE TABLE IF NOT EXISTS minitvan.\"NntCks\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"NntId\" int NOT NULL, \"CaNumber\" text NOT NULL DEFAULT '', \"CaOrg\" text NULL, \"Subject\" text NULL, \"CaEffDTimeUtcStart\" text NULL, \"CaEffDTimeUtcEnd\" text NULL, \"CtsPath\" text NULL, \"CtsPwd\" text NULL, \"FlagActive\" text NOT NULL DEFAULT '1', \"CreatedAt\" timestamp NOT NULL DEFAULT now(), \"UpdatedAt\" timestamp NULL)");
         sql.Add("ALTER TABLE minitvan.\"NntCks\" ADD COLUMN IF NOT EXISTS \"CtsPath\" text NULL");
         sql.Add("ALTER TABLE minitvan.\"NntCks\" ADD COLUMN IF NOT EXISTS \"CtsPwd\" text NULL");
@@ -1857,7 +1874,10 @@ public static class Seeder
         sql.Add("CREATE TABLE IF NOT EXISTS minitvan.\"MstInvoiceTypes\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"InvoiceType\" text NOT NULL DEFAULT '', \"NetworkId\" text NULL, \"InvoiceTypeName\" text NOT NULL DEFAULT '', \"Remark\" text NULL, \"FlagActive\" text NOT NULL DEFAULT '1', \"TtType\" text NOT NULL DEFAULT 'TT78', \"LogLuDTimeUtc\" timestamp NULL, \"LogLuBy\" text NULL, \"CreatedAt\" timestamp NOT NULL DEFAULT now())");
         sql.Add("CREATE TABLE IF NOT EXISTS minitvan.\"PrdProductIds\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"ProductId\" text NOT NULL DEFAULT '', \"NetworkProductIdCode\" text NULL, \"SpecCode\" text NOT NULL DEFAULT '', \"MsSpecName\" text NULL, \"PrdCustomFieldCode\" text NULL, \"ProductionDate\" timestamp NULL, \"LotNo\" text NULL, \"BuyDate\" timestamp NULL, \"SecretNo\" text NULL, \"WarrantyStartDate\" timestamp NULL, \"WarrantyExpiredDate\" timestamp NULL, \"WarrantyDuration\" int NULL, \"RefNo1\" text NULL, \"RefBiz1\" text NULL, \"RefNo2\" text NULL, \"RefBiz2\" text NULL, \"RefNo3\" text NULL, \"RefBiz3\" text NULL, \"Buyer\" text NULL, \"ProductIdStatus\" text NOT NULL DEFAULT 'ACTIVE', \"CustomField1\" text NULL, \"CustomField2\" text NULL, \"CustomField3\" text NULL, \"CustomField4\" text NULL, \"CustomField5\" text NULL, \"MspUnitCode\" text NULL, \"MspUnitName\" text NULL, \"MsCustomField1\" text NULL, \"FlagActive\" text NOT NULL DEFAULT '1', \"LogLuDTimeUtc\" timestamp NULL, \"LogLuBy\" text NULL, \"CreatedAt\" timestamp NOT NULL DEFAULT now())");
         sql.Add("CREATE TABLE IF NOT EXISTS minitvan.\"InvoiceLicenses\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"NntId\" int NULL, \"Mst\" text NOT NULL DEFAULT '', \"NetworkId\" text NULL, \"ParentId\" text NULL, \"TotalQty\" int NOT NULL DEFAULT 0, \"TotalQtyIssued\" int NOT NULL DEFAULT 0, \"TotalQtyUsed\" int NOT NULL DEFAULT 0, \"TotalQtyCancel\" int NOT NULL DEFAULT 0, \"QtyRemain\" int NOT NULL DEFAULT 0, \"FlagActive\" text NOT NULL DEFAULT '1', \"LogLuDTimeUtc\" timestamp NULL, \"LogLuBy\" text NULL, \"CreatedAt\" timestamp NOT NULL DEFAULT now())");
-        sql.Add("CREATE TABLE IF NOT EXISTS minitvan.\"PrmPromotions\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"PrmCodeSys\" text NOT NULL DEFAULT '', \"NetworkId\" text NULL, \"PrmCode\" text NOT NULL DEFAULT '', \"PrmMainType\" text NOT NULL DEFAULT 'PRODUCT', \"PrmPrdType\" text NOT NULL DEFAULT 'PRODUCTUPDCBYQTY', \"PrmName\" text NOT NULL DEFAULT '', \"BudgetVal\" numeric(18,2) NOT NULL DEFAULT 0, \"EffDTimeStart\" timestamp NULL, \"EffDTimeEnd\" timestamp NULL, \"FlagParallel\" text NOT NULL DEFAULT '1', \"FlagMulti\" text NOT NULL DEFAULT '0', \"FlagAllOrg\" text NOT NULL DEFAULT '1', \"PrmStatus\" text NOT NULL DEFAULT 'APPROVE', \"FlagShow\" text NOT NULL DEFAULT '1', \"MprmptPrmPrmTypeName\" text NULL, \"Remark\" text NULL, \"FlagActive\" text NOT NULL DEFAULT '1', \"CreatedAt\" timestamp NOT NULL DEFAULT now())");
+        sql.Add("CREATE TABLE IF NOT EXISTS minitvan.\"PrmPromotions\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"PrmCodeSys\" text NOT NULL DEFAULT '', \"NetworkId\" text NULL, \"PrmCode\" text NOT NULL DEFAULT '', \"PrmMainType\" text NOT NULL DEFAULT 'PRODUCT', \"PrmPrdType\" text NOT NULL DEFAULT 'PRODUCTUPDCBYQTY', \"PrmName\" text NOT NULL DEFAULT '', \"BudgetVal\" numeric(18,2) NOT NULL DEFAULT 0, \"EffDTimeStart\" timestamp NULL, \"EffDTimeEnd\" timestamp NULL, \"FlagParallel\" text NOT NULL DEFAULT '1', \"FlagMulti\" text NOT NULL DEFAULT '0', \"FlagAllOrg\" text NOT NULL DEFAULT '1', \"PrmStatus\" text NOT NULL DEFAULT 'APPROVE', \"FlagShow\" text NOT NULL DEFAULT '1', \"MprmptPrmPrmTypeName\" text NULL, \"Remark\" text NULL, \"FlagActive\" text NOT NULL DEFAULT '1', \"CreateBy\" text NULL, \"LogLuDTimeUtc\" timestamp NULL, \"LogLuBy\" text NULL, \"CreatedAt\" timestamp NOT NULL DEFAULT now())");
+        sql.Add("ALTER TABLE minitvan.\"PrmPromotions\" ADD COLUMN IF NOT EXISTS \"CreateBy\" text NULL");
+        sql.Add("ALTER TABLE minitvan.\"PrmPromotions\" ADD COLUMN IF NOT EXISTS \"LogLuDTimeUtc\" timestamp NULL");
+        sql.Add("ALTER TABLE minitvan.\"PrmPromotions\" ADD COLUMN IF NOT EXISTS \"LogLuBy\" text NULL");
         sql.Add("CREATE TABLE IF NOT EXISTS minitvan.\"PrmPromotionPrms\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"PrmPromotionId\" int NOT NULL, \"PrmCodeSys\" text NOT NULL DEFAULT '', \"Idx\" int NOT NULL DEFAULT 1, \"MapIdx\" int NOT NULL DEFAULT 1, \"Qty\" numeric(18,4) NOT NULL DEFAULT 1, \"UpDc\" numeric(18,2) NULL, \"UpRateDc\" numeric(9,2) NULL, \"UpDcMax\" numeric(18,2) NULL, \"ValOrdDc\" numeric(18,2) NULL, \"ValOrdRateDc\" numeric(9,2) NULL, \"ValOrdDcMax\" numeric(18,2) NULL, \"CurrencyCode\" text NOT NULL DEFAULT 'VND', \"ExchangeRate\" numeric(18,4) NOT NULL DEFAULT 1, \"FlagOverwriteUpSell\" text NOT NULL DEFAULT '0', \"SetCountOrd\" numeric(18,2) NOT NULL DEFAULT 1, \"FlagActive\" text NOT NULL DEFAULT '1\")");
         sql.Add("CREATE TABLE IF NOT EXISTS minitvan.\"PrmPromotionPrmSpecs\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"PrmPromotionId\" int NOT NULL, \"PrmCodeSys\" text NOT NULL DEFAULT '', \"Idx\" int NOT NULL DEFAULT 1, \"MapIdx\" int NOT NULL DEFAULT 1, \"RefCode\" text NOT NULL DEFAULT '', \"RefType\" text NOT NULL DEFAULT 'PRODUCT', \"URefCode\" text NULL, \"URefName\" text NULL, \"UUnitCode\" text NULL, \"UVatRateCode\" text NULL, \"UVatRate\" numeric(9,2) NULL, \"ProductImagePath\" text NULL, \"FlagActive\" text NOT NULL DEFAULT '1\")");
 

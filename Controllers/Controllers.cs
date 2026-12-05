@@ -850,28 +850,31 @@ public class InvoiceController(ITvanService svc) : Controller
 
     [HttpPost("/Invoice/ProvideNo/{id:int}")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> ProvideNo(int id)
+    public async Task<IActionResult> ProvideNo(int id, string? returnUrl = null)
     {
         var (ok, msg, _) = await svc.ProvideInvoiceNoAsync(id, User?.Identity?.Name ?? "admin");
         TempData[ok ? "Success" : "Error"] = msg;
+        if (!string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl)) return Redirect(returnUrl);
         return RedirectToAction(nameof(Index));
     }
 
     [HttpPost("/Invoice/DeleteDraft/{id:int}")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> DeleteDraft(int id)
+    public async Task<IActionResult> DeleteDraft(int id, string? returnUrl = null)
     {
         var (ok, msg) = await svc.DeleteDraftInvoiceAsync(id, User?.Identity?.Name ?? "admin");
         TempData[ok ? "Success" : "Error"] = msg;
+        if (ok && !string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl)) return Redirect(returnUrl);
         return RedirectToAction(nameof(Index));
     }
 
     [HttpPost("/Invoice/ToggleLock/{id:int}")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> ToggleLock(int id, bool isLocked)
+    public async Task<IActionResult> ToggleLock(int id, bool isLocked, string? returnUrl = null)
     {
         var (ok, msg, _) = await svc.SetInvoiceLockAsync(id, isLocked, User?.Identity?.Name ?? "admin");
         TempData[ok ? "Success" : "Error"] = msg;
+        if (!string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl)) return Redirect(returnUrl);
         return RedirectToAction(nameof(Index));
     }
 
@@ -1283,12 +1286,94 @@ public class InvoiceController(ITvanService svc) : Controller
         };
     }
 
-    public async Task<IActionResult> Detail(int id)
+    // Wave 8 Screen 1: Port 1:1 Views/Invoice_Invoice/Detail.cshtml — Invoice_Invoice
+    [HttpGet("/Invoice/Detail/{id:int?}")]
+    [HttpGet("/Invoice_Invoice/Detail/{id:int?}")]
+    public async Task<IActionResult> Detail(int? id = null, string? invoiceCode = null)
+    {
+        Invoice? inv = null;
+        if (id.HasValue && id.Value > 0)
+            inv = await svc.GetInvoiceAsync(id.Value);
+        else if (!string.IsNullOrWhiteSpace(invoiceCode))
+            inv = await svc.GetInvoiceByCodeAsync(invoiceCode);
+        else
+            inv = (await svc.InvoicesAsync(null, null)).FirstOrDefault();
+
+        if (inv == null) return NotFound();
+        ViewBag.Messages = await svc.MessagesAsync(inv.Id);
+        ViewBag.RenderModel = await svc.GetInvoiceRenderAsync(inv.Id);
+        ViewBag.AllInvoices = await svc.InvoicesAsync(null, null);
+        return View("~/Views/Invoice_Invoice/Detail.cshtml", inv);
+    }
+
+    // Wave 8 Screen 2: Port 1:1 Views/Invoice_Invoice/Search.cshtml — Invoice_Invoice
+    [HttpGet("/Invoice/Search")]
+    [HttpGet("/Invoice_Invoice/Search")]
+    public async Task<IActionResult> Search([FromQuery] InvoiceFilter filter)
+    {
+        var paged = await svc.SearchInvoicesPagedAsync(filter);
+        ViewBag.Filter = filter;
+        ViewBag.Nnts = await svc.NntsAsync();
+        ViewBag.Page = paged.Page;
+        ViewBag.PageSize = paged.PageSize;
+        ViewBag.TotalCount = paged.TotalCount;
+        ViewBag.TotalPages = paged.TotalPages;
+        return View("~/Views/Invoice_Invoice/Search.cshtml", paged.Items);
+    }
+
+    // Wave 8 Screen 3: Port 1:1 Views/Invoice_Invoice/ViewInvoice.cshtml — Invoice_Invoice
+    [HttpGet("/Invoice/ViewInvoice/{id:int?}")]
+    [HttpGet("/Invoice_Invoice/ViewInvoice/{id:int?}")]
+    public async Task<IActionResult> ViewInvoice(int? id = null, string? invoiceCode = null, int pageSize = 50, int page = 1)
+    {
+        if (id.HasValue && id.Value > 0 && await svc.GetInvoiceAsync(id.Value) == null)
+            return NotFound();
+        ViewBag.Invoices = await svc.InvoicesAsync(null, null);
+        var model = await svc.GetInvoiceRenderAsync(id, invoiceCode, pageSize, page);
+        return View("~/Views/Invoice_Invoice/ViewInvoice.cshtml", model);
+    }
+
+    [HttpGet("/Invoice/DownloadXml/{id:int}")]
+    [HttpGet("/Invoice_Invoice/DownloadXml/{id:int}")]
+    public async Task<IActionResult> DownloadXml(int id)
     {
         var inv = await svc.GetInvoiceAsync(id);
         if (inv == null) return NotFound();
-        ViewBag.Messages = await svc.MessagesAsync(id);
-        return View(inv);
+        var xml = svc.BuildInvoiceXml(inv);
+        var bytes = System.Text.Encoding.UTF8.GetBytes(xml);
+        var safeNo = string.IsNullOrWhiteSpace(inv.No) ? inv.Id.ToString() : inv.No;
+        return File(bytes, "application/xml; charset=utf-8", $"invoice-{inv.Symbol}-{safeNo}.xml");
+    }
+
+    [HttpGet("/Invoice/DownloadPdf/{id:int}")]
+    [HttpGet("/Invoice_Invoice/DownloadPdf/{id:int}")]
+    public async Task<IActionResult> DownloadPdf(int id)
+    {
+        var render = await svc.GetInvoiceRenderAsync(id);
+        if (render == null) return NotFound();
+        var bytes = svc.BuildInvoicePdfBytes(render);
+        var safeNo = string.IsNullOrWhiteSpace(render.Invoice.No) ? id.ToString() : render.Invoice.No;
+        return File(bytes, "application/pdf", $"invoice-{render.Invoice.Symbol}-{safeNo}.pdf");
+    }
+
+    [HttpPost("/Invoice/Sign/{id:int}")]
+    [HttpPost("/Invoice_Invoice/Sign/{id:int}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Sign(int id, DateTime? signedDate, string? serialNumberCa)
+    {
+        var (ok, msg, _) = await svc.SignInvoiceAsync(id, signedDate, serialNumberCa, User?.Identity?.Name ?? "admin");
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(Detail), new { id });
+    }
+
+    [HttpPost("/Invoice/PrintConverted/{id:int}")]
+    [HttpPost("/Invoice_Invoice/PrintConverted/{id:int}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> PrintConverted(int id)
+    {
+        var (ok, msg, _) = await svc.MarkPrintConvertedAsync(id, User?.Identity?.Name ?? "admin");
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(Detail), new { id });
     }
 
     [HttpPost, ValidateAntiForgeryToken]
@@ -2165,6 +2250,10 @@ public class LicenseController(ITvanService svc) : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> CreatePromotion(PrmPromotion input)
     {
+        var actor = User?.Identity?.Name ?? "admin";
+        input.CreateBy = actor;
+        input.LogLuBy = actor;
+        input.LogLuDTimeUtc = DateTime.UtcNow;
         var (ok, msg, _) = await svc.CreatePromotionAsync(input);
         TempData[ok ? "Success" : "Error"] = msg;
         return RedirectToAction(nameof(LoadProductOfPromotion));

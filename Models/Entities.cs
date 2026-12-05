@@ -279,6 +279,11 @@ public class Invoice : IOrgOwned
     public DateTime? SendEmailDTimeUtc { get; set; } // SendEmailDTimeUTC — Thời gian gửi email cho khách hàng (Invoice_Invoice/Index.cshtml)
     public string FlagChange { get; set; } = "1";    // FlagChange — Trạng thái in chuyển đổi ("1"=Chưa in, "0"=Đã in)
     public bool IsLocked { get; set; }               // IsLocked — Khóa kỳ kê khai / khóa hóa đơn
+    public string? TctRefNo { get; set; }            // TCTRefNo — Mã tham chiếu thông điệp gửi/nhận CQT
+    public string? TctChapNhan { get; set; }         // TCTChapNhan — Kết quả CQT chấp nhận ("1"/"0")
+    public string? TctMaLoi { get; set; }            // TCTMaLoi — Mã lỗi CQT trả về
+    public string? TctLyDo { get; set; }             // TCTLyDo — Lý do CQT chấp nhận / từ chối
+    public string? TctCachXuLy { get; set; }         // TCTCachXuLy — Hướng dẫn xử lý lỗi từ CQT
 
     public List<InvoiceDtl> Details { get; set; } = new();
 
@@ -766,6 +771,7 @@ public class InvoiceImportRow : IOrgOwned
 public static class ErridNTVAN
 {
     // Invoice_Invoice
+    public const string Invoice_Invoice_Get = "ErridNTVAN.Invoice_Invoice_Get";
     public const string Invoice_Invoice_CheckDB_InvoiceNotFound = "ErridNTVAN.Invoice_Invoice_CheckDB_InvoiceNotFound";
     public const string Invoice_Invoice_CheckDB_CheckDB_InvoiceStatusNotMatched = "ErridNTVAN.Invoice_Invoice_CheckDB_CheckDB_InvoiceStatusNotMatched";
     public const string Invoice_Invoice_SaveX_StatusNotMatched = "ErridNTVAN.Invoice_Invoice_SaveX_StatusNotMatched";
@@ -958,6 +964,9 @@ public class PrmPromotion : IOrgOwned
     public string? MprmptPrmPrmTypeName { get; set; } // mprmpt_PRMPrmTypeName — Tên hình thức KM
     public string? Remark { get; set; }              // Remark — Mô tả
     public string FlagActive { get; set; } = "1";    // FlagActive — Cờ hoạt động
+    public string? CreateBy { get; set; }            // CreateBy — Người tạo CTKM
+    public DateTime? LogLuDTimeUtc { get; set; }     // LogLUDTimeUTC — Thời điểm cập nhật cuối
+    public string? LogLuBy { get; set; }             // LogLUBy — Người cập nhật cuối
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public List<PrmPromotionPrm> Items { get; set; } = new();
     public List<PrmPromotionPrmSpec> Specs { get; set; } = new();

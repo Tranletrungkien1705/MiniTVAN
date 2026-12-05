@@ -61,17 +61,19 @@
                 <div class="col-md-4">
                     <label class="form-label small fw-semibold">Loại chính (PrmMainType)</label>
                     <select name="PrmMainType" class="form-select form-select-sm">
-                        <option value="KM_ALL">KM_ALL</option>
-                        <option value="KM_LICENSE">KM_LICENSE</option>
+                        <option value="PRODUCT">PRODUCT (Theo sản phẩm)</option>
+                        <option value="ORDER">ORDER (Theo đơn hàng)</option>
+                        <option value="PRODUCTANDORDER">PRODUCTANDORDER (SP &amp; Đơn hàng)</option>
                     </select>
                 </div>
                 <div class="col-md-4">
                     <label class="form-label small fw-semibold">Hình thức (PrmPrdType)</label>
                     <select name="PrmPrdType" class="form-select form-select-sm">
-                        <option value="GG_DONHANG">GG_DONHANG (%)</option>
-                        <option value="GIAMTIEN">GIAMTIEN (VNĐ)</option>
-                        <option value="TANGHD">TANGHD (Tặng HĐ)</option>
-                        <option value="VOUCHER">VOUCHER</option>
+                        <option value="PRODUCTUPDCBYQTY">PRODUCTUPDCBYQTY (Giảm theo SL)</option>
+                        <option value="PRODUCTUPDC">PRODUCTUPDC (Giảm giá SP)</option>
+                        <option value="PRODUCT">PRODUCT (Tặng sản phẩm)</option>
+                        <option value="VOUCHER">VOUCHER (Mã giảm giá)</option>
+                        <option value="ORDER">ORDER (Giảm theo đơn hàng)</option>
                     </select>
                 </div>
                 <div class="col-md-8">
@@ -81,6 +83,38 @@
                 <div class="col-md-4">
                     <label class="form-label small fw-semibold">Ngân sách tối đa</label>
                     <input name="BudgetVal" type="number" class="form-control form-control-sm text-end" value="5000000" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">Giảm tiền SP (UpDc)</label>
+                    <input name="Items[0].UpDc" type="number" step="1000" class="form-control form-control-sm text-end" placeholder="0" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">Giảm % SP (UpRateDc)</label>
+                    <input name="Items[0].UpRateDc" type="number" step="0.1" class="form-control form-control-sm text-end" placeholder="0" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">Giảm đơn (ValOrdDc)</label>
+                    <input name="Items[0].ValOrdDc" type="number" step="1000" class="form-control form-control-sm text-end" placeholder="0" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">SL tặng/ĐK (Qty)</label>
+                    <input name="Items[0].Qty" type="number" min="1" step="1" class="form-control form-control-sm text-end" value="1" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">Mã SP / Voucher (Specs[0].RefCode)</label>
+                    <input name="Specs[0].RefCode" class="form-control form-control-sm" placeholder="VD: TVAN_1000 hoặc VOUCHER01" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">Loại tham chiếu (RefType)</label>
+                    <select name="Specs[0].RefType" class="form-select form-select-sm">
+                        <option value="PRODUCT">PRODUCT</option>
+                        <option value="VOUCHERISSUE">VOUCHERISSUE</option>
+                        <option value="VOUCHERUSE">VOUCHERUSE</option>
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">Tên SP / Voucher (URefName)</label>
+                    <input name="Specs[0].URefName" class="form-control form-control-sm" placeholder="Tên sản phẩm / voucher" />
                 </div>
                 <div class="col-md-6 d-flex gap-3 align-items-center">
                     <label class="form-check-label small">

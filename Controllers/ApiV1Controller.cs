@@ -920,8 +920,11 @@ public class ApiV1Controller(ITvanService svc, ICache cache, ITenantContext tena
         [FromQuery] string? customerNntBuyerName = null,
         [FromQuery] string? govId = null,
         [FromQuery] string? sourceInvoiceCode = null,
+        [FromQuery] string? invoiceAdjType = null,
         [FromQuery] string? invoiceStatus = null,
         [FromQuery] string? invoiceCode = null,
+        [FromQuery] string? tctCode = null,
+        [FromQuery] string? tInvoiceCode = null,
         [FromQuery] string? flagCktm = null,
         [FromQuery] bool? isprovide = null,
         [FromQuery] bool? issign = null,
@@ -943,13 +946,81 @@ public class ApiV1Controller(ITvanService svc, ICache cache, ITenantContext tena
             CustomerNntBuyerName = customerNntBuyerName,
             GovId = govId,
             SourceInvoiceCode = sourceInvoiceCode,
+            InvoiceAdjType = invoiceAdjType,
             InvoiceStatusText = invoiceStatus,
             InvoiceCode = invoiceCode,
+            TctCode = tctCode,
+            TInvoiceCode = tInvoiceCode,
             FlagCktm = flagCktm,
             IsProvide = isprovide,
             IsSign = issign,
             Q = q
         })).Select(ToDto));
+
+    // Port 1:1 Invoice_Invoice/Search.cshtml — Tìm kiếm hóa đơn phân trang (exact == vs LIKE)
+    [HttpGet("invoices/search")]
+    public async Task<IActionResult> SearchInvoices(
+        [FromQuery] InvoiceStatus? status,
+        [FromQuery] int? nntId,
+        [FromQuery] string? mst = null,
+        [FromQuery] DateTime? fromDate = null,
+        [FromQuery] DateTime? toDate = null,
+        [FromQuery] DateTime? ngayHdFrom = null,
+        [FromQuery] DateTime? ngayHdTo = null,
+        [FromQuery] string? formNo = null,
+        [FromQuery] string? sign = null,
+        [FromQuery] string? invoiceNo = null,
+        [FromQuery] string? customerNntName = null,
+        [FromQuery] string? customerMst = null,
+        [FromQuery] string? customerNntBuyerName = null,
+        [FromQuery] string? govId = null,
+        [FromQuery] string? sourceInvoiceCode = null,
+        [FromQuery] string? invoiceAdjType = null,
+        [FromQuery] string? invoiceStatus = null,
+        [FromQuery] string? invoiceCode = null,
+        [FromQuery] string? tctCode = null,
+        [FromQuery] string? tInvoiceCode = null,
+        [FromQuery] string? flagCktm = null,
+        [FromQuery] string? q = null,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 10)
+    {
+        var paged = await svc.SearchInvoicesPagedAsync(new InvoiceFilter
+        {
+            Status = status,
+            NntId = nntId,
+            Mst = mst,
+            FromDate = fromDate,
+            ToDate = toDate,
+            NgayHdFrom = ngayHdFrom,
+            NgayHdTo = ngayHdTo,
+            FormNo = formNo,
+            Sign = sign,
+            InvoiceNo = invoiceNo,
+            CustomerNntName = customerNntName,
+            CustomerMst = customerMst,
+            CustomerNntBuyerName = customerNntBuyerName,
+            GovId = govId,
+            SourceInvoiceCode = sourceInvoiceCode,
+            InvoiceAdjType = invoiceAdjType,
+            InvoiceStatusText = invoiceStatus,
+            InvoiceCode = invoiceCode,
+            TctCode = tctCode,
+            TInvoiceCode = tInvoiceCode,
+            FlagCktm = flagCktm,
+            Q = q,
+            Page = page,
+            PageSize = pageSize
+        });
+        return Ok(new
+        {
+            totalCount = paged.TotalCount,
+            page = paged.Page,
+            pageSize = paged.PageSize,
+            totalPages = paged.TotalPages,
+            items = paged.Items.Select(ToDto)
+        });
+    }
 
     [HttpPost("invoices/{id:int}/provide-no")]
     public async Task<IActionResult> ProvideInvoiceNo(int id)
@@ -1101,13 +1172,127 @@ public class ApiV1Controller(ITvanService svc, ICache cache, ITenantContext tena
     public async Task<IActionResult> Invoice(int id)
     {
         var i = await svc.GetInvoiceAsync(id);
-        if (i == null) return NotFound(new { error = "Không tìm thấy hóa đơn." });
+        if (i == null) return NotFound(new { ok = false, error = $"{ErridNTVAN.Invoice_Invoice_CheckDB_InvoiceNotFound}: Không tìm thấy hóa đơn." });
         var msgs = await svc.MessagesAsync(id);
         return Ok(new
         {
             invoice = ToDto(i),
             messages = msgs.Select(m => new { type = m.Type.ToString(), dir = m.Dir == MsgDir.Out ? "Gửi TCT" : "TCT phản hồi", m.Code, m.Text, m.CreatedAt })
         });
+    }
+
+    // Partial PUT anti-wipe cho Invoice_Invoice/Detail
+    [HttpPut("invoices/{id:int}")]
+    public async Task<IActionResult> UpdateInvoicePartial(int id, [FromBody] InvoicePartialUpdateReq r)
+    {
+        var input = new InvoicePartialUpdateInput
+        {
+            BuyerName = r.BuyerName,
+            CustomerNntBuyerName = r.CustomerNntBuyerName,
+            BuyerMst = r.BuyerMst,
+            BuyerAddress = r.BuyerAddress,
+            CustomerNntPhone = r.CustomerNntPhone,
+            CustomerNntEmail = r.CustomerNntEmail,
+            EmailSend = r.EmailSend,
+            CustomerNntAccNo = r.CustomerNntAccNo,
+            CustomerNntBankName = r.CustomerNntBankName,
+            PaymentMethodCode = r.PaymentMethodCode,
+            Remark = r.Remark,
+            DeleteReason = r.DeleteReason,
+            FlagChange = r.FlagChange,
+            InvoiceCf1 = r.InvoiceCf1,
+            InvoiceCf2 = r.InvoiceCf2,
+            InvoiceCf3 = r.InvoiceCf3,
+            InvoiceCf4 = r.InvoiceCf4,
+            InvoiceCf5 = r.InvoiceCf5,
+            InvoiceCf6 = r.InvoiceCf6,
+            InvoiceCf7 = r.InvoiceCf7,
+            InvoiceCf8 = r.InvoiceCf8,
+            InvoiceCf9 = r.InvoiceCf9,
+            InvoiceCf10 = r.InvoiceCf10,
+            TctRefNo = r.TctRefNo,
+            TctChapNhan = r.TctChapNhan,
+            TctMaLoi = r.TctMaLoi,
+            TctLyDo = r.TctLyDo,
+            TctCachXuLy = r.TctCachXuLy
+        };
+        var actor = User?.Identity?.Name ?? Request.Headers["X-User"].FirstOrDefault() ?? "admin";
+        var (ok, msg, updated) = await svc.UpdateInvoicePartialAsync(id, input, actor);
+        if (!ok && msg.Contains(ErridNTVAN.Invoice_Invoice_CheckDB_InvoiceNotFound))
+            return NotFound(new { ok = false, error = msg });
+        return ok ? Ok(new { ok, msg, invoice = ToDto(updated!) }) : BadRequest(new { ok, error = msg });
+    }
+
+    // Port 1:1 Invoice_Invoice/ViewInvoice.cshtml — Render 4 nhóm thuế + QR + Bằng chữ
+    [HttpGet("invoices/{id:int}/view")]
+    public async Task<IActionResult> ViewInvoiceJson(int id, [FromQuery] int pageSize = 50, [FromQuery] int page = 1)
+    {
+        var existing = await svc.GetInvoiceAsync(id);
+        if (existing == null)
+            return NotFound(new { ok = false, error = $"{ErridNTVAN.Invoice_Invoice_CheckDB_InvoiceNotFound}: Không tìm thấy hóa đơn." });
+        var model = await svc.GetInvoiceRenderAsync(id, null, pageSize, page);
+        return Ok(new
+        {
+            ok = true,
+            invoice = ToDto(model!.Invoice),
+            seller = model.Seller == null ? null : ToNntDto(model.Seller),
+            taxSummary = new
+            {
+                model.ValGoodsNotDeclareTax,
+                model.ValGoodsNotTaxable,
+                model.ValGoodsNotChargeTax,
+                model.ValGoodsVat5,
+                model.ValVat5,
+                model.ValGoodsVat8,
+                model.ValVat8,
+                model.ValGoodsVat10,
+                model.ValVat10,
+                model.TotalWithoutTax,
+                model.TotalTax,
+                model.TotalPayment
+            },
+            model.AmountInWords,
+            model.QrPayload,
+            model.QrDataUri,
+            model.Page,
+            model.PageSize,
+            model.TotalPages,
+            details = model.PageDetails.Select(ToInvoiceDtlDto),
+            messages = model.Messages.Select(m => new { type = m.Type.ToString(), dir = m.Dir == MsgDir.Out ? "Gửi TCT" : "TCT phản hồi", m.Code, m.Text, m.CreatedAt })
+        });
+    }
+
+    [HttpGet("invoices/{id:int}/xml")]
+    public async Task<IActionResult> DownloadInvoiceXml(int id)
+    {
+        var inv = await svc.GetInvoiceAsync(id);
+        if (inv == null)
+            return NotFound(new { ok = false, error = $"{ErridNTVAN.Invoice_Invoice_CheckDB_InvoiceNotFound}: Không tìm thấy hóa đơn." });
+        var xml = svc.BuildInvoiceXml(inv);
+        var bytes = System.Text.Encoding.UTF8.GetBytes(xml);
+        var safeNo = string.IsNullOrWhiteSpace(inv.No) ? inv.Id.ToString() : inv.No;
+        return File(bytes, "application/xml; charset=utf-8", $"invoice-{inv.Symbol}-{safeNo}.xml");
+    }
+
+    [HttpGet("invoices/{id:int}/pdf")]
+    public async Task<IActionResult> DownloadInvoicePdf(int id)
+    {
+        var render = await svc.GetInvoiceRenderAsync(id);
+        if (render == null)
+            return NotFound(new { ok = false, error = $"{ErridNTVAN.Invoice_Invoice_CheckDB_InvoiceNotFound}: Không tìm thấy hóa đơn." });
+        var bytes = svc.BuildInvoicePdfBytes(render);
+        var safeNo = string.IsNullOrWhiteSpace(render.Invoice.No) ? id.ToString() : render.Invoice.No;
+        return File(bytes, "application/pdf", $"invoice-{render.Invoice.Symbol}-{safeNo}.pdf");
+    }
+
+    [HttpPost("invoices/{id:int}/print-converted")]
+    public async Task<IActionResult> MarkPrintConverted(int id)
+    {
+        var actor = User?.Identity?.Name ?? Request.Headers["X-User"].FirstOrDefault() ?? "admin";
+        var (ok, msg, inv) = await svc.MarkPrintConvertedAsync(id, actor);
+        if (!ok && msg.Contains(ErridNTVAN.Invoice_Invoice_CheckDB_InvoiceNotFound))
+            return NotFound(new { ok = false, error = msg });
+        return ok ? Ok(new { ok, msg, invoice = ToDto(inv!) }) : BadRequest(new { ok, error = msg });
     }
 
     [HttpPost("invoices")]
@@ -1932,7 +2117,8 @@ public class ApiV1Controller(ITvanService svc, ICache cache, ITenantContext tena
         i.SignedDate, i.SerialNumberCa, i.CreateBy,
         i.SendEmailDTimeUtc, i.FlagChange, i.IsLocked,
         status = (int)i.Status, statusText = Ui.Inv(i.Status).text, statusCss = Ui.Inv(i.Status).css,
-        i.TctCode, i.RejectReason, i.IssuedDate, i.SentAt, i.CreatedAt, i.LogLuDTimeUtc, i.LogLuBy,
+        i.TctCode, i.TctRefNo, i.TctChapNhan, i.TctMaLoi, i.TctLyDo, i.TctCachXuLy,
+        i.RejectReason, i.IssuedDate, i.SentAt, i.CreatedAt, i.LogLuDTimeUtc, i.LogLuBy,
         details = i.Details.OrderBy(d => d.Idx).Select(ToInvoiceDtlDto)
     };
 
@@ -2004,7 +2190,8 @@ public class ApiV1Controller(ITvanService svc, ICache cache, ITenantContext tena
     {
         p.Id, p.PrmCodeSys, p.NetworkId, p.PrmCode, p.PrmMainType, p.PrmPrdType, p.PrmName,
         p.BudgetVal, p.EffDTimeStart, p.EffDTimeEnd, p.FlagParallel, p.FlagMulti, p.FlagAllOrg,
-        p.PrmStatus, p.FlagShow, p.MprmptPrmPrmTypeName, p.Remark, p.FlagActive, p.CreatedAt,
+        p.PrmStatus, p.FlagShow, p.MprmptPrmPrmTypeName, p.Remark, p.FlagActive,
+        p.CreateBy, p.LogLuDTimeUtc, p.LogLuBy, p.CreatedAt,
         items = p.Items.Select(i => new { i.Id, i.Idx, i.MapIdx, i.Qty, i.UpDc, i.UpRateDc, i.UpDcMax, i.ValOrdDc, i.ValOrdRateDc, i.ValOrdDcMax, i.CurrencyCode, i.ExchangeRate, i.FlagOverwriteUpSell, i.SetCountOrd, i.FlagActive }),
         specs = p.Specs.Select(s => new { s.Id, s.Idx, s.MapIdx, s.RefCode, s.RefType, s.URefCode, s.URefName, s.UUnitCode, s.UVatRateCode, s.UVatRate, s.ProductImagePath, s.FlagActive })
     };
@@ -2640,3 +2827,35 @@ public class Create1VatInvoiceReq
 }
 
 public class IncreaseLicenseReq { public string? Mst { get; set; } public int AddQty { get; set; } }
+
+public class InvoicePartialUpdateReq
+{
+    public string? BuyerName { get; set; }
+    public string? CustomerNntBuyerName { get; set; }
+    public string? BuyerMst { get; set; }
+    public string? BuyerAddress { get; set; }
+    public string? CustomerNntPhone { get; set; }
+    public string? CustomerNntEmail { get; set; }
+    public string? EmailSend { get; set; }
+    public string? CustomerNntAccNo { get; set; }
+    public string? CustomerNntBankName { get; set; }
+    public string? PaymentMethodCode { get; set; }
+    public string? Remark { get; set; }
+    public string? DeleteReason { get; set; }
+    public string? FlagChange { get; set; }
+    public string? InvoiceCf1 { get; set; }
+    public string? InvoiceCf2 { get; set; }
+    public string? InvoiceCf3 { get; set; }
+    public string? InvoiceCf4 { get; set; }
+    public string? InvoiceCf5 { get; set; }
+    public string? InvoiceCf6 { get; set; }
+    public string? InvoiceCf7 { get; set; }
+    public string? InvoiceCf8 { get; set; }
+    public string? InvoiceCf9 { get; set; }
+    public string? InvoiceCf10 { get; set; }
+    public string? TctRefNo { get; set; }
+    public string? TctChapNhan { get; set; }
+    public string? TctMaLoi { get; set; }
+    public string? TctLyDo { get; set; }
+    public string? TctCachXuLy { get; set; }
+}
