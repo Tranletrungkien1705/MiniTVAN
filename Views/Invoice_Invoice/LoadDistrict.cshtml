@@ -1,0 +1,135 @@
+@using MiniTVAN.Models
+@model List<MstDistrict>
+@{
+    ViewData["Title"] = "Danh mục Quận/Huyện theo Tỉnh (LoadDistrict)";
+    var provinces = ViewBag.Provinces as List<MstProvince> ?? new();
+    string provinceCode = ViewBag.ProvinceCode as string ?? "";
+    string q = ViewBag.Query as string ?? "";
+    bool activeOnly = ViewBag.ActiveOnly is bool b && b;
+    int page = ViewBag.Page is int p ? p : 1;
+    int pageSize = ViewBag.PageSize is int ps ? ps : 20;
+    int totalCount = ViewBag.TotalCount is int tc ? tc : Model.Count;
+    int totalPages = ViewBag.TotalPages is int tp ? tp : 1;
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h1 class="h4 mb-1 fw-bold">Danh mục Quận / Huyện — port 1:1 LoadDistrict.cshtml — Mst_District</h1>
+        <div class="text-muted small">Nguồn: <code>idN.TVAN.Web/Views/Invoice_Invoice/LoadDistrict.cshtml</code> · Quy tắc 1:1: trả rỗng khi chưa chọn Tỉnh/TP</div>
+    </div>
+    <a href="/Invoice_Invoice/LoadProvince" class="btn btn-outline-primary btn-sm">Danh mục Tỉnh/TP</a>
+</div>
+
+<div class="row g-3">
+    <div class="col-md-4">
+        <div class="card p-3">
+            <h6 class="fw-bold mb-2">Thêm Quận / Huyện</h6>
+            <form method="post" action="/Invoice_Invoice/LoadDistrict" class="row g-2">
+                @Html.AntiForgeryToken()
+                <div class="col-12">
+                    <label class="form-label small fw-semibold">Thuộc Tỉnh/TP (ProvinceCode) *</label>
+                    <select name="ProvinceCode" class="form-select form-select-sm" required>
+                        <option value="">-- Chọn Tỉnh/TP --</option>
+                        @foreach (var pr in provinces)
+                        {
+                            <option value="@pr.ProvinceCode" selected="@(provinceCode == pr.ProvinceCode)">@pr.ProvinceCode — @pr.ProvinceName</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-12">
+                    <label class="form-label small fw-semibold">Mã Quận/Huyện (DistrictCode) *</label>
+                    <input name="DistrictCode" class="form-control form-control-sm" required placeholder="VD: 0105" />
+                </div>
+                <div class="col-12">
+                    <label class="form-label small fw-semibold">Tên Quận/Huyện (DistrictName) *</label>
+                    <input name="DistrictName" class="form-control form-control-sm" required placeholder="VD: Quận Cầu Giấy" />
+                </div>
+                <div class="col-12">
+                    <label class="form-label small fw-semibold">Trạng thái</label>
+                    <select name="FlagActive" class="form-select form-select-sm">
+                        <option value="1" selected>1 — Hoạt động</option>
+                        <option value="0">0 — Ngưng</option>
+                    </select>
+                </div>
+                <div class="col-12">
+                    <button type="submit" class="btn btn-primary btn-sm w-100">Lưu Quận/Huyện</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-md-8">
+        <div class="card p-3">
+            <form method="get" action="/Invoice_Invoice/LoadDistrict" class="row g-2 mb-3 align-items-end">
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">Tỉnh / Thành phố *</label>
+                    <select name="provinceCode" class="form-select form-select-sm">
+                        <option value="">-- Chọn Tỉnh/TP --</option>
+                        @foreach (var pr in provinces)
+                        {
+                            <option value="@pr.ProvinceCode" selected="@(provinceCode == pr.ProvinceCode)">@pr.ProvinceCode — @pr.ProvinceName</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">Từ khóa Quận/Huyện</label>
+                    <input name="q" class="form-control form-control-sm" value="@q" placeholder="Tên hoặc mã..." />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-check-label small">
+                        <input type="checkbox" class="form-check-input" name="activeOnly" value="true" checked="@activeOnly" />
+                        <input type="hidden" name="activeOnly" value="false" />
+                        Active
+                    </label>
+                </div>
+                <div class="col-md-2 text-end">
+                    <button type="submit" class="btn btn-outline-primary btn-sm">Lọc</button>
+                </div>
+            </form>
+
+            @if (string.IsNullOrWhiteSpace(provinceCode))
+            {
+                <div class="alert alert-info mb-2">Chưa chọn Tỉnh/Thành phố (`provinceCode` trống) — danh sách quận/huyện trả về rỗng `[]` theo đúng hành vi V22.Dev.</div>
+            }
+
+            <div class="table-responsive">
+                <table class="table table-sm table-bordered table-hover mb-2">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Mã tỉnh</th>
+                            <th>Mã Quận/Huyện</th>
+                            <th>Tên Quận/Huyện</th>
+                            <th>Trạng thái</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var d in Model)
+                        {
+                            <tr>
+                                <td><code>@d.ProvinceCode</code></td>
+                                <td><code>@d.DistrictCode</code></td>
+                                <td>@d.DistrictName</td>
+                                <td>@(d.FlagActive == "1" ? "Hoạt động" : "Ngưng")</td>
+                            </tr>
+                        }
+                        @if (Model.Count == 0)
+                        {
+                            <tr><td colspan="4" class="text-center text-muted py-3">Không có dữ liệu quận/huyện.</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="d-flex justify-content-between align-items-center small">
+                <span>Tổng: @totalCount · Trang @(page) / @totalPages</span>
+                <div class="btn-group btn-group-sm">
+                    @for (int i = 1; i <= totalPages; i++)
+                    {
+                        var cls = i == page ? "btn btn-primary" : "btn btn-outline-secondary";
+                        <a class="@cls" href="/Invoice_Invoice/LoadDistrict?provinceCode=@Uri.EscapeDataString(provinceCode)&q=@Uri.EscapeDataString(q)&activeOnly=@activeOnly.ToString().ToLowerInvariant()&page=@i&pageSize=@pageSize">@i</a>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

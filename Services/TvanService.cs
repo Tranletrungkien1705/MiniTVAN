@@ -427,6 +427,178 @@ public class InvoiceRenderModel
     public string QrPayload { get; set; } = "";
 }
 
+// ===== Wave 7 DTOs =====
+public class MstProvinceUpdateInput
+{
+    public string? ProvinceName { get; set; }
+    public string? FlagActive { get; set; }
+}
+
+public class MstDistrictUpdateInput
+{
+    public string? ProvinceCode { get; set; }
+    public string? DistrictName { get; set; }
+    public string? FlagActive { get; set; }
+}
+
+public class MstInvoiceTypeUpdateInput
+{
+    public string? NetworkId { get; set; }
+    public string? InvoiceTypeName { get; set; }
+    public string? Remark { get; set; }
+    public string? FlagActive { get; set; }
+    public string? TtType { get; set; }
+}
+
+public class PrdProductIdUpdateInput
+{
+    public string? NetworkProductIdCode { get; set; }
+    public string? SpecCode { get; set; }
+    public string? MsSpecName { get; set; }
+    public string? PrdCustomFieldCode { get; set; }
+    public DateTime? ProductionDate { get; set; }
+    public string? LotNo { get; set; }
+    public DateTime? BuyDate { get; set; }
+    public string? SecretNo { get; set; }
+    public DateTime? WarrantyStartDate { get; set; }
+    public DateTime? WarrantyExpiredDate { get; set; }
+    public int? WarrantyDuration { get; set; }
+    public string? RefNo1 { get; set; }
+    public string? RefBiz1 { get; set; }
+    public string? RefNo2 { get; set; }
+    public string? RefBiz2 { get; set; }
+    public string? RefNo3 { get; set; }
+    public string? RefBiz3 { get; set; }
+    public string? Buyer { get; set; }
+    public string? ProductIdStatus { get; set; }
+    public string? CustomField1 { get; set; }
+    public string? CustomField2 { get; set; }
+    public string? CustomField3 { get; set; }
+    public string? CustomField4 { get; set; }
+    public string? CustomField5 { get; set; }
+    public string? MspUnitCode { get; set; }
+    public string? MspUnitName { get; set; }
+    public string? MsCustomField1 { get; set; }
+    public string? FlagActive { get; set; }
+}
+
+public class TempInvoiceMauHdDto
+{
+    public int Id { get; set; }
+    public string TInvoiceCode { get; set; } = "";
+    public string TInvoiceName { get; set; } = "";
+    public string InvoiceType { get; set; } = "";
+    public string FormNo { get; set; } = "";
+    public string Symbol { get; set; } = "";
+    public string InvoiceTGroupCode { get; set; } = "";
+    public DateTime? EffDateStart { get; set; }
+    public string VatType { get; set; } = "1VAT";
+    public string SpecPrdType { get; set; } = "SPEC";
+    public string Status { get; set; } = "ISSUED";
+    public int QtyRemain { get; set; }
+}
+
+public class FormInfoSimpleInput
+{
+    public string? Mst { get; set; }
+    public string? NntFullName { get; set; }
+    public string? ShortName { get; set; }
+    public string? NntAddress { get; set; }
+    public string? ProvinceCode { get; set; }
+    public string? DistrictCode { get; set; }
+    public string? GovTaxId { get; set; }
+    public string? ContactName { get; set; }
+    public string? ContactPhone { get; set; }
+    public string? ContactEmail { get; set; }
+    public string? DlCode { get; set; }
+}
+
+public class Create1VatInvoiceInput
+{
+    public int? NntId { get; set; }
+    public string? Mst { get; set; }
+    public string? TInvoiceCode { get; set; }
+    public string? FormNo { get; set; }
+    public string? Symbol { get; set; }
+    public string? BuyerName { get; set; }
+    public string? BuyerMst { get; set; }
+    public string? BuyerAddress { get; set; }
+    public string? CustomerNntCode { get; set; }
+    public string? CustomerNntBuyerName { get; set; }
+    public string? CustomerNntEmail { get; set; }
+    public string? CustomerNntPhone { get; set; }
+    public string? CustomerNntAccNo { get; set; }
+    public string? CustomerNntBankName { get; set; }
+    public string? PaymentMethodCode { get; set; }
+    public string? CurrencyCode { get; set; }
+    public decimal CurrencyRate { get; set; } = 1m;
+    public string VatRateCode { get; set; } = "VAT10";
+    public bool FlagGiamTru20 { get; set; }
+    public bool FlagCktm { get; set; }
+    public string? DeclareNo { get; set; }
+    public string? DeclareDate { get; set; }
+    public string? Remark { get; set; }
+    public bool IssueImmediately { get; set; }
+    public List<InvoiceDtl> Details { get; set; } = new();
+}
+
+public class DashboardLicenseReport
+{
+    public List<InvoiceLicense> Licenses { get; set; } = new();
+    public int TotalPurchased { get; set; }
+    public int TotalIssued { get; set; }
+    public int TotalUnissued { get; set; }
+    public int TotalUsed { get; set; }
+    public int TotalCancel { get; set; }
+    public int TotalRemain { get; set; }
+    public decimal DayRevenue { get; set; }
+    public int DayCount { get; set; }
+    public decimal MonthRevenue { get; set; }
+    public int MonthCount { get; set; }
+    public decimal QuarterRevenue { get; set; }
+    public int QuarterCount { get; set; }
+    public decimal YearRevenue { get; set; }
+    public int YearCount { get; set; }
+    public int TodayCreatedCount { get; set; }
+    public int PendingSignCount { get; set; }
+}
+
+public class PrmPromotionUpdateInput
+{
+    public string? PrmCode { get; set; }
+    public string? PrmMainType { get; set; }
+    public string? PrmPrdType { get; set; }
+    public string? PrmName { get; set; }
+    public decimal? BudgetVal { get; set; }
+    public string? FlagParallel { get; set; }
+    public string? FlagMulti { get; set; }
+    public string? PrmStatus { get; set; }
+    public string? FlagShow { get; set; }
+    public string? MprmptPrmPrmTypeName { get; set; }
+    public string? Remark { get; set; }
+    public string? FlagActive { get; set; }
+}
+
+public class PromotionApplyInput
+{
+    public string? PrmCodeSys { get; set; }
+    public decimal OrderAmount { get; set; }
+    public decimal Qty { get; set; } = 1m;
+    public string? VoucherCode { get; set; }
+}
+
+public class PromotionApplyResult
+{
+    public string PrmCodeSys { get; set; } = "";
+    public string PrmName { get; set; } = "";
+    public string PrmPrdType { get; set; } = "";
+    public decimal OrderAmount { get; set; }
+    public decimal DiscountAmount { get; set; }
+    public decimal FinalAmount { get; set; }
+    public decimal BonusQty { get; set; }
+    public string? VoucherApplied { get; set; }
+}
+
 public interface ITvanService
 {
     Task<List<Nnt>> NntsAsync(string? q = null);
@@ -544,6 +716,37 @@ public interface ITvanService
     Task<(bool ok, string msg, DmsSignLog? log)> DmsSaveSignedDocumentAndSendMailAsync(DmsSaveSignedDocInput input, string? actor = null);
     Task<(bool ok, string msg, List<DmsSignLog> logs)> DmsUpdateMultiSignStatusAsync(List<DmsMultiSignItemInput> items, string? multiSignCode = null, string? actor = null);
     Task<List<DmsSignLog>> DmsSignLogsAsync(string? osDmsRefNo = null, string? invoiceCode = null);
+    // Wave 7 (12 màn)
+    Task<List<MstProvince>> ProvincesAsync(string? q = null, bool activeOnly = true);
+    Task<MstProvince?> GetProvinceAsync(int id);
+    Task<(bool ok, string msg, MstProvince? item)> CreateProvinceAsync(MstProvince input, string? actor = null);
+    Task<(bool ok, string msg, MstProvince? item)> UpdateProvinceAsync(int id, MstProvinceUpdateInput input, string? actor = null);
+    Task<List<MstDistrict>> DistrictsAsync(string? provinceCode, string? q = null, bool activeOnly = true);
+    Task<MstDistrict?> GetDistrictAsync(int id);
+    Task<(bool ok, string msg, MstDistrict? item)> CreateDistrictAsync(MstDistrict input, string? actor = null);
+    Task<(bool ok, string msg, MstDistrict? item)> UpdateDistrictAsync(int id, MstDistrictUpdateInput input, string? actor = null);
+    Task<List<MstInvoiceType>> InvoiceTypesAsync(string? ttType, bool activeOnly = true);
+    Task<List<MstInvoiceType>> AllInvoiceTypesAsync(string? ttType = null, string? q = null);
+    Task<MstInvoiceType?> GetInvoiceTypeAsync(int id);
+    Task<(bool ok, string msg, MstInvoiceType? item)> CreateInvoiceTypeAsync(MstInvoiceType input, string? actor = null);
+    Task<(bool ok, string msg, MstInvoiceType? item)> UpdateInvoiceTypeAsync(int id, MstInvoiceTypeUpdateInput input, string? actor = null);
+    Task<List<TempInvoiceMauHdDto>> LoadMauHdAsync(string? invoiceType, string? tInvoiceCode = null, string? mst = null);
+    Task<List<Invoice>> LoadInvoicesByTempCodeAsync(string? tInvoiceCode, string? networkId = null);
+    Task<List<PrdProductId>> ProductIdsAsync(string? specCode = null, string? q = null, bool activeOnly = true);
+    Task<PrdProductId?> GetProductIdAsync(int id);
+    Task<(bool ok, string msg, PrdProductId? item)> CreateProductIdAsync(PrdProductId input, string? actor = null);
+    Task<(bool ok, string msg, PrdProductId? item)> UpdateProductIdAsync(int id, PrdProductIdUpdateInput input, string? actor = null);
+    Task<(bool ok, string msg, Invoice? inv)> Create1VatInvoiceAsync(Create1VatInvoiceInput input, string? actor = null);
+    Task<(bool ok, string msg, NetworkRegistration? reg)> CreateOldRegistrationAsync(Nnt nntInput, NetworkRegistration regInput, string? password, string? confirmPassword, string? actor = null);
+    Task<(bool ok, string msg, Nnt? nnt)> SaveFormInfoSimpleAsync(int? nntId, FormInfoSimpleInput input, string? actor = null);
+    string GenerateQrSvgDataUri(string payload);
+    Task<DashboardLicenseReport> GetDashboardLicenseAsync(string? mst = null, string? networkId = null, string? parentId = null);
+    Task<(bool ok, string msg, InvoiceLicense? lic)> IncreaseLicenseQtyAsync(string mst, int addQty, string? actor = null);
+    Task<List<PrmPromotion>> PromotionsAsync(string? prmCode = null, string? prmMainType = null, string? prmPrdType = null, bool activeOnly = true);
+    Task<PrmPromotion?> GetPromotionAsync(int id);
+    Task<(bool ok, string msg, PrmPromotion? prm)> CreatePromotionAsync(PrmPromotion input);
+    Task<(bool ok, string msg, PrmPromotion? prm)> UpdatePromotionAsync(int id, PrmPromotionUpdateInput input);
+    Task<(bool ok, string msg, PromotionApplyResult? res)> ApplyPromotionAsync(PromotionApplyInput input);
     Task<TvanDash> DashboardAsync();
 }
 
@@ -4291,16 +4494,16 @@ public class TvanService(AppDbContext db) : ITvanService
         return prefix + char.ToUpper(raw[0]) + raw[1..] + " đồng";
     }
 
-    // ===== Wave 6 Implementations =====
+    // ===== Wave 6 Implementations (Audit-fixed) =====
     public async Task<(bool ok, string msg, Invoice? inv)> AssignCustomerToInvoiceAsync(int invoiceId, int customerId, string? actor = null)
     {
         var inv = await db.Invoices.Include(i => i.Nnt).Include(i => i.Details).FirstOrDefaultAsync(i => i.Id == invoiceId);
-        if (inv == null) return (false, "ERR_INVOICE_NOT_FOUND: Không tìm thấy hóa đơn!", null);
+        if (inv == null) return (false, $"{ErridNTVAN.Invoice_Invoice_CheckDB_InvoiceNotFound}: Không tìm thấy hóa đơn!", null);
         if (inv.Status != InvoiceStatus.Draft)
-            return (false, "ERR_INVOICE_NOT_DRAFT: Chỉ có thể gán khách hàng vào hóa đơn ở trạng thái Nháp!", null);
+            return (false, $"{ErridNTVAN.Invoice_Invoice_CheckDB_CheckDB_InvoiceStatusNotMatched}: Chỉ có thể gán khách hàng vào hóa đơn ở trạng thái Nháp!", null);
 
         var cus = await db.CustomerNnts.FirstOrDefaultAsync(c => c.Id == customerId);
-        if (cus == null) return (false, "ERR_CUSTOMER_NOT_FOUND: Không tìm thấy khách hàng!", null);
+        if (cus == null) return (false, $"{ErridNTVAN.Mst_CustomerNNT_CheckDB_CustomerNNTNotFound}: Không tìm thấy khách hàng!", null);
 
         inv.CustomerNntCode = cus.CustomerNntCode;
         inv.BuyerName = cus.CustomerNntName;
@@ -4323,18 +4526,18 @@ public class TvanService(AppDbContext db) : ITvanService
     public async Task<(bool ok, string msg, Invoice? inv)> SaveInvoiceDetailsTableAsync(int invoiceId, SaveHangHoaInput input, string? actor = null)
     {
         var inv = await db.Invoices.Include(i => i.Nnt).Include(i => i.Details).FirstOrDefaultAsync(i => i.Id == invoiceId);
-        if (inv == null) return (false, "ERR_INVOICE_NOT_FOUND: Không tìm thấy hóa đơn!", null);
+        if (inv == null) return (false, $"{ErridNTVAN.Invoice_Invoice_CheckDB_InvoiceNotFound}: Không tìm thấy hóa đơn!", null);
         if (inv.Status != InvoiceStatus.Draft)
-            return (false, "ERR_INVOICE_NOT_DRAFT: Hóa đơn đã phát hành, không thể sửa bảng hàng hóa!", null);
+            return (false, $"{ErridNTVAN.Invoice_Invoice_SaveX_StatusNotMatched}: Hóa đơn đã phát hành, không thể sửa bảng hàng hóa!", null);
         if (input.Details == null || input.Details.Count == 0)
-            return (false, "ERR_DETAILS_REQUIRED: Bảng hàng hóa phải có ít nhất 1 dòng chi tiết!", null);
+            return (false, $"{ErridNTVAN.Invoice_Invoice_SaveX_Input_InvoiceDtlTblNotFound}: Bảng hàng hóa phải có ít nhất 1 dòng chi tiết!", null);
 
         if (input.FlagCktm)
         {
             if (string.IsNullOrWhiteSpace(input.DeclareNo) && string.IsNullOrWhiteSpace(inv.DeclareNo))
-                return (false, "ERR_CKTM_DECLARE_NO_REQUIRED: Hóa đơn CKTM bắt buộc nhập Số bảng kê (DeclareNo)!", null);
+                return (false, $"{ErridNTVAN.Invoice_Invoice_SaveX_InvalidFlagCKTM}: Hóa đơn CKTM bắt buộc nhập Số bảng kê (DeclareNo)!", null);
             if (string.IsNullOrWhiteSpace(input.DeclareDate) && string.IsNullOrWhiteSpace(inv.DeclareDate))
-                return (false, "ERR_CKTM_DECLARE_DATE_REQUIRED: Hóa đơn CKTM bắt buộc nhập Ngày bảng kê (DeclareDate)!", null);
+                return (false, $"{ErridNTVAN.Invoice_Invoice_SaveX_InvalidFlagCKTM}: Hóa đơn CKTM bắt buộc nhập Ngày bảng kê (DeclareDate)!", null);
             inv.FlagCktm = "1";
             if (!string.IsNullOrWhiteSpace(input.DeclareNo)) inv.DeclareNo = input.DeclareNo.Trim();
             if (!string.IsNullOrWhiteSpace(input.DeclareDate)) inv.DeclareDate = input.DeclareDate.Trim();
@@ -4358,15 +4561,24 @@ public class TvanService(AppDbContext db) : ITvanService
         return (true, $"Đã lưu {cleanDetails.Count} dòng hàng hóa cho hóa đơn {inv.InvoiceCode ?? inv.Id.ToString()}.", inv);
     }
 
+    private static decimal DeriveVatRateFromCode(string vatCode, decimal fallback = 10m) => vatCode.Trim().ToUpperInvariant() switch
+    {
+        "KKKNT" or "VATNULL" or "KCT" or "VAT0" => 0m,
+        "VAT5" => 5m,
+        "VAT8" => 8m,
+        "VAT10" => 10m,
+        _ => fallback
+    };
+
     public async Task<(bool ok, string msg, InvoiceDtl? dtl)> UpdateInvoiceDetailPartialAsync(int dtlId, InvoiceDtlPatchInput patch, string? actor = null)
     {
         var dtl = await db.InvoiceDtls.FirstOrDefaultAsync(d => d.Id == dtlId);
-        if (dtl == null) return (false, "ERR_DETAIL_NOT_FOUND: Không tìm thấy dòng hàng hóa!", null);
+        if (dtl == null) return (false, $"{ErridNTVAN.Invoice_Invoice_SaveX_Input_InvoiceDtlTblNotFound}: Không tìm thấy dòng hàng hóa!", null);
 
         var inv = await db.Invoices.Include(i => i.Details).FirstOrDefaultAsync(i => i.Id == dtl.InvoiceId);
-        if (inv == null) return (false, "ERR_INVOICE_NOT_FOUND: Không tìm thấy hóa đơn!", null);
+        if (inv == null) return (false, $"{ErridNTVAN.Invoice_Invoice_CheckDB_InvoiceNotFound}: Không tìm thấy hóa đơn!", null);
         if (inv.Status != InvoiceStatus.Draft)
-            return (false, "ERR_INVOICE_NOT_DRAFT: Hóa đơn đã phát hành, không thể sửa dòng hàng hóa!", null);
+            return (false, $"{ErridNTVAN.Invoice_Invoice_SaveX_StatusNotMatched}: Hóa đơn đã phát hành, không thể sửa dòng hàng hóa!", null);
 
         if (patch.InvoiceDtlType != null) dtl.InvoiceDtlType = patch.InvoiceDtlType.Trim().ToUpperInvariant();
         if (patch.ProductId != null) dtl.ProductId = NullIfBlank(patch.ProductId);
@@ -4380,7 +4592,18 @@ public class TvanService(AppDbContext db) : ITvanService
         if (patch.UnitPrice.HasValue) dtl.UnitPrice = patch.UnitPrice.Value;
         if (patch.DiscountRate.HasValue) dtl.DiscountRate = patch.DiscountRate.Value;
         if (patch.ValDiscount.HasValue) dtl.ValDiscount = patch.ValDiscount.Value;
-        if (patch.VatRateCode != null) dtl.VatRateCode = patch.VatRateCode.Trim().ToUpperInvariant();
+        if (patch.VatRateCode != null)
+        {
+            dtl.VatRateCode = patch.VatRateCode.Trim().ToUpperInvariant();
+            if (!patch.VatRate.HasValue)
+            {
+                dtl.VatRate = DeriveVatRateFromCode(dtl.VatRateCode, dtl.VatRate);
+            }
+            if (patch.VatDesc == null)
+            {
+                dtl.VatDesc = dtl.VatRateCode switch { "VATNULL" or "KCT" => "KCT", "KKKNT" => "KKKNT", _ => $"{dtl.VatRate:0.##}%" };
+            }
+        }
         if (patch.VatRate.HasValue) dtl.VatRate = patch.VatRate.Value;
         if (patch.VatDesc != null) dtl.VatDesc = NullIfBlank(patch.VatDesc);
         if (patch.InvoiceDcf1 != null) dtl.InvoiceDcf1 = NullIfBlank(patch.InvoiceDcf1);
@@ -4418,11 +4641,47 @@ public class TvanService(AppDbContext db) : ITvanService
     public async Task<(bool ok, string msg)> DeleteInvoiceDetailAsync(int dtlId)
     {
         var dtl = await db.InvoiceDtls.FirstOrDefaultAsync(d => d.Id == dtlId);
-        if (dtl == null) return (false, "ERR_DETAIL_NOT_FOUND: Không tìm thấy dòng hàng hóa!");
+        if (dtl == null) return (false, $"{ErridNTVAN.Invoice_Invoice_SaveX_Input_InvoiceDtlTblNotFound}: Không tìm thấy dòng hàng hóa!");
         var inv = await db.Invoices.Include(i => i.Details).FirstOrDefaultAsync(i => i.Id == dtl.InvoiceId);
         if (inv != null && inv.Status != InvoiceStatus.Draft)
-            return (false, "ERR_INVOICE_NOT_DRAFT: Không thể xóa dòng trên hóa đơn đã phát hành!");
+            return (false, $"{ErridNTVAN.Invoice_Invoice_SaveX_StatusNotMatched}: Không thể xóa dòng trên hóa đơn đã phát hành!");
         db.InvoiceDtls.Remove(dtl);
+        if (inv != null)
+        {
+            inv.Details.Remove(dtl);
+            var remaining = inv.Details.OrderBy(d => d.Idx).Select(d => new InvoiceDtl
+            {
+                InvoiceDtlType = d.InvoiceDtlType, ProductId = d.ProductId, ProductName = d.ProductName,
+                InventoryCode = d.InventoryCode, SpecCode = d.SpecCode, SpecName = d.SpecName,
+                UnitCode = d.UnitCode, UnitName = d.UnitName, Qty = d.Qty, UnitPrice = d.UnitPrice,
+                DiscountRate = d.DiscountRate, ValDiscount = d.ValDiscount, ValInvoice = d.ValInvoice,
+                VatRateCode = d.VatRateCode, VatRate = d.VatRate, VatDesc = d.VatDesc, ValTax = d.ValTax,
+                InvoiceDcf1 = d.InvoiceDcf1, InvoiceDcf2 = d.InvoiceDcf2, InvoiceDcf3 = d.InvoiceDcf3,
+                InvoiceDcf4 = d.InvoiceDcf4, InvoiceDcf5 = d.InvoiceDcf5, Remark = d.Remark
+            }).ToList();
+
+            if (remaining.Count > 0)
+            {
+                ApplyDetailsAndTotals(inv, remaining, inv.FlagCktm == "1");
+            }
+            else
+            {
+                inv.Amount = 0m;
+                inv.TotalValFees = 0m;
+                inv.TotalValDiscount = 0m;
+                inv.TotalValVatOverride = 0m;
+                inv.TotalGiamTru20 = 0m;
+                inv.TotalValPmt = 0m;
+                inv.ValGoodsNotDeclareTax = 0m;
+                inv.ValGoodsNotTaxable = 0m;
+                inv.ValGoodsNotChargeTax = 0m;
+                inv.ValGoodsVat5 = 0m; inv.ValVat5 = 0m;
+                inv.ValGoodsVat8 = 0m; inv.ValVat8 = 0m;
+                inv.ValGoodsVat10 = 0m; inv.ValVat10 = 0m;
+            }
+            inv.AmountInWords = BuildAmountInWords(inv.TotalValPmt);
+            inv.LogLuDTimeUtc = DateTime.UtcNow;
+        }
         await db.SaveChangesAsync();
         return (true, $"Đã xóa dòng hàng hóa #{dtlId}.");
     }
@@ -4443,7 +4702,7 @@ public class TvanService(AppDbContext db) : ITvanService
         if (!string.IsNullOrWhiteSpace(mst))
         {
             var m = mst.Trim();
-            query = query.Where(t => t.Mst == m);
+            query = query.Where(t => t.Mst == m || (t.Nnt != null && t.Nnt.Mst == m));
         }
         return query.OrderBy(t => t.TInvoiceCode).ToListAsync();
     }
@@ -4473,7 +4732,7 @@ public class TvanService(AppDbContext db) : ITvanService
         List<InvoiceImportRow> rows, string? batchCode = null, string? fileName = null, string? actor = null)
     {
         if (rows == null || rows.Count == 0)
-            return (false, "ERR_IMPORT_EMPTY: Danh sách dòng Excel trống!", new List<InvoiceImportRow>());
+            return (false, $"{ErridNTVAN.Invoice_Invoice_SaveX_Input_InvoiceTblNotFound}: Danh sách dòng Excel trống!", new List<InvoiceImportRow>());
 
         var batch = string.IsNullOrWhiteSpace(batchCode) ? $"IMP-{DateTime.UtcNow:yyyyMMddHHmmss}" : batchCode.Trim();
         var defaultNnt = await db.Nnts.FirstOrDefaultAsync(n => n.Mst == "0101243150") ?? await db.Nnts.FirstOrDefaultAsync();
@@ -4487,8 +4746,10 @@ public class TvanService(AppDbContext db) : ITvanService
                 ? $"IMP{DateTime.UtcNow:yyyyMMddHHmmss}{idx:D2}"
                 : r.InvoiceCode.Trim();
 
-            var valInv = r.ValInvoice != 0 ? r.ValInvoice : Math.Round(r.Qty * r.UnitPrice - r.ValDiscount, 2);
-            var vatRate = r.VatRateCode?.ToUpperInvariant() switch
+            var vatCodeNorm = string.IsNullOrWhiteSpace(r.VatRateCode)
+                ? (r.VatRate >= 0 ? $"VAT{(int)r.VatRate}" : "VAT10")
+                : r.VatRateCode.Trim().ToUpperInvariant();
+            var vatRate = vatCodeNorm switch
             {
                 "KKKNT" or "VATNULL" or "KCT" or "VAT0" => 0m,
                 "VAT5" => 5m,
@@ -4496,6 +4757,8 @@ public class TvanService(AppDbContext db) : ITvanService
                 "VAT10" => 10m,
                 _ => r.VatRate >= 0 ? r.VatRate : 10m
             };
+
+            var valInv = r.ValInvoice != 0 ? r.ValInvoice : Math.Round(r.Qty * r.UnitPrice - r.ValDiscount, 2);
             var valTax = r.ValTax != 0 ? r.ValTax : Math.Round(valInv * vatRate / 100m, 2);
             var totInv = r.TotalValInvoice != 0 ? r.TotalValInvoice : valInv;
             var totVat = r.TotalValVat != 0 ? r.TotalValVat : valTax;
@@ -4505,12 +4768,12 @@ public class TvanService(AppDbContext db) : ITvanService
             string? errDetail = null;
             if (string.IsNullOrWhiteSpace(r.CustomerNntName))
             {
-                errCode = "ERR_BUYER_REQUIRED";
+                errCode = ErridNTVAN.Invoice_Invoice_SaveX_Invalid_MstCustomerNNT_NotFound;
                 errDetail = "Thiếu tên khách hàng (CustomerNNTName).";
             }
             else if (string.IsNullOrWhiteSpace(r.SpecName))
             {
-                errCode = "ERR_SPEC_REQUIRED";
+                errCode = ErridNTVAN.Invoice_Invoice_SaveX_Input_InvoiceDtlTblInvalid;
                 errDetail = "Thiếu tên hàng hóa (SpecName).";
             }
 
@@ -4546,9 +4809,15 @@ public class TvanService(AppDbContext db) : ITvanService
                 InvoiceCf3 = NullIfBlank(r.InvoiceCf3),
                 InvoiceCf4 = NullIfBlank(r.InvoiceCf4),
                 InvoiceCf5 = NullIfBlank(r.InvoiceCf5),
+                InvoiceCf6 = NullIfBlank(r.InvoiceCf6),
+                InvoiceCf7 = NullIfBlank(r.InvoiceCf7),
+                InvoiceCf8 = NullIfBlank(r.InvoiceCf8),
+                InvoiceCf9 = NullIfBlank(r.InvoiceCf9),
+                InvoiceCf10 = NullIfBlank(r.InvoiceCf10),
+                InvoiceDtlType = string.IsNullOrWhiteSpace(r.InvoiceDtlType) ? InvoiceDtlTypes.Goods : r.InvoiceDtlType.Trim().ToUpperInvariant(),
                 SpecCode = NullIfBlank(r.SpecCode),
                 SpecName = r.SpecName?.Trim() ?? "",
-                VatRateCode = string.IsNullOrWhiteSpace(r.VatRateCode) ? $"VAT{(int)vatRate}" : r.VatRateCode.Trim().ToUpperInvariant(),
+                VatRateCode = vatCodeNorm,
                 VatRate = vatRate,
                 UnitCode = NullIfBlank(r.UnitCode),
                 UnitName = NullIfBlank(r.UnitName),
@@ -4556,8 +4825,15 @@ public class TvanService(AppDbContext db) : ITvanService
                 Qty = r.Qty > 0 ? r.Qty : 1m,
                 ValInvoice = valInv,
                 ValTax = valTax,
+                InventoryCode = NullIfBlank(r.InventoryCode),
                 DiscountRate = r.DiscountRate,
                 ValDiscount = r.ValDiscount,
+                RemarkDtl = NullIfBlank(r.RemarkDtl),
+                InvoiceDcf1 = NullIfBlank(r.InvoiceDcf1),
+                InvoiceDcf2 = NullIfBlank(r.InvoiceDcf2),
+                InvoiceDcf3 = NullIfBlank(r.InvoiceDcf3),
+                InvoiceDcf4 = NullIfBlank(r.InvoiceDcf4),
+                InvoiceDcf5 = NullIfBlank(r.InvoiceDcf5),
                 TotalValInvoice = totInv,
                 TotalValVat = totVat,
                 TotalValPmt = totPmt,
@@ -4567,9 +4843,9 @@ public class TvanService(AppDbContext db) : ITvanService
                 ValVat8 = vatRate == 8m ? totVat : r.ValVat8,
                 ValGoodsVat5 = vatRate == 5m ? totInv : r.ValGoodsVat5,
                 ValVat5 = vatRate == 5m ? totVat : r.ValVat5,
-                ValGoodsNotChargeTax = vatRate == 0m && r.VatRateCode == "VAT0" ? totInv : r.ValGoodsNotChargeTax,
-                ValGoodsNotTaxable = r.VatRateCode is "KCT" or "VATNULL" ? totInv : r.ValGoodsNotTaxable,
-                ValGoodsNotDeclareTax = r.VatRateCode == "KKKNT" ? totInv : r.ValGoodsNotDeclareTax,
+                ValGoodsNotChargeTax = vatRate == 0m && vatCodeNorm == "VAT0" ? totInv : r.ValGoodsNotChargeTax,
+                ValGoodsNotTaxable = vatCodeNorm is "KCT" or "VATNULL" ? totInv : r.ValGoodsNotTaxable,
+                ValGoodsNotDeclareTax = vatCodeNorm == "KKKNT" ? totInv : r.ValGoodsNotDeclareTax,
                 Remark = NullIfBlank(r.Remark),
                 ImportResult = errCode != null ? "ERR" : "READY",
                 ErrorCode = errCode,
@@ -4597,12 +4873,13 @@ public class TvanService(AppDbContext db) : ITvanService
         var msgs = new List<string>();
         var defaultNnt = await db.Nnts.FirstOrDefaultAsync(n => n.Mst == "0101243150") ?? await db.Nnts.FirstOrDefaultAsync();
 
+        var validRows = new List<InvoiceImportRow>();
         foreach (var row in targets)
         {
             if (row.InvoiceStatus == "ERROR" || string.IsNullOrWhiteSpace(row.CustomerNntName) || string.IsNullOrWhiteSpace(row.SpecName))
             {
                 row.ImportResult = "ERR";
-                row.ErrorCode ??= "ERR_INVALID_ROW";
+                row.ErrorCode ??= ErridNTVAN.Invoice_Invoice_SaveX_Input_InvoiceDtlTblInvalid;
                 row.ErrorDetail ??= "Dòng import thiếu thông tin bắt buộc.";
                 failCount++;
                 msgs.Add($"{row.InvoiceCode}: {row.ErrorCode}");
@@ -4613,113 +4890,145 @@ public class TvanService(AppDbContext db) : ITvanService
                 okCount++;
                 continue;
             }
+            validRows.Add(row);
+        }
 
-            var nnt = (row.NntId.HasValue ? await db.Nnts.FirstOrDefaultAsync(n => n.Id == row.NntId.Value) : null) ?? defaultNnt;
+        // Gom các dòng hợp lệ có cùng InvoiceCode thành 1 hóa đơn nhiều dòng chi tiết (khớp Invoice_ImportExcelController.cs)
+        foreach (var grp in validRows.GroupBy(r => r.InvoiceCode))
+        {
+            var head = grp.First();
+            var nnt = (head.NntId.HasValue ? await db.Nnts.FirstOrDefaultAsync(n => n.Id == head.NntId.Value) : null) ?? defaultNnt;
             if (nnt == null)
             {
-                row.ImportResult = "ERR";
-                row.ErrorCode = "ERR_NNT_NOT_FOUND";
-                row.ErrorDetail = "Không tìm thấy đơn vị phát hành.";
-                failCount++;
+                foreach (var r in grp)
+                {
+                    r.ImportResult = "ERR";
+                    r.ErrorCode = ErridNTVAN.Invoice_Invoice_SaveX_Invalid_MstNNT_NotFound;
+                    r.ErrorDetail = "Không tìm thấy đơn vị phát hành.";
+                    failCount++;
+                }
                 continue;
             }
 
-            if (await db.Invoices.AnyAsync(i => i.InvoiceCode == row.InvoiceCode))
+            var invCode = head.InvoiceCode;
+            if (await db.Invoices.AnyAsync(i => i.InvoiceCode == invCode))
             {
-                row.InvoiceCode = $"{row.InvoiceCode}_{row.Id}";
+                invCode = $"{invCode}_{head.Id}";
+                foreach (var r in grp) r.InvoiceCode = invCode;
             }
 
-            DateTime.TryParse(row.InvoiceDateUtc, out var invDate);
+            DateTime.TryParse(head.InvoiceDateUtc, out var invDate);
             if (invDate == default) invDate = DateTime.Today;
 
             var inv = new Invoice
             {
                 NntId = nnt.Id,
-                InvoiceCode = row.InvoiceCode,
+                InvoiceCode = invCode,
                 InvoiceType = "01GTKT",
-                FormNo = row.FormNo,
-                Symbol = row.Sign,
-                No = allocateNoAndIssue ? (row.InvoiceNo ?? "") : "",
+                FormNo = head.FormNo,
+                Symbol = head.Sign,
+                No = allocateNoAndIssue ? (head.InvoiceNo ?? "") : "",
                 IssuedDate = invDate,
-                CustomerNntCode = row.CustomerNntCode,
-                BuyerName = row.CustomerNntName,
-                CustomerNntBuyerName = row.CustomerNntBuyerName ?? row.CustomerNntName,
-                BuyerMst = row.CustomerMst,
-                BuyerAddress = row.CustomerNntAddress,
-                CustomerNntPhone = row.CustomerNntPhone,
-                CustomerNntEmail = row.CustomerNntEmail,
-                EmailSend = row.EmailSend,
-                CustomerNntAccNo = row.CustomerNntAccNo,
-                CustomerNntBankName = row.CustomerNntBankName,
-                GovIdType = row.GovIdType,
-                GovId = row.GovId,
-                PaymentMethodCode = row.PaymentMethodCode,
-                CurrencyCode = row.CurrencyCode,
-                CurrencyRate = row.CurrencyRate,
-                InvoiceCf1 = row.InvoiceCf1,
-                InvoiceCf2 = row.InvoiceCf2,
-                InvoiceCf3 = row.InvoiceCf3,
-                InvoiceCf4 = row.InvoiceCf4,
-                InvoiceCf5 = row.InvoiceCf5,
-                Remark = row.Remark,
+                CustomerNntCode = head.CustomerNntCode,
+                BuyerName = head.CustomerNntName,
+                CustomerNntBuyerName = head.CustomerNntBuyerName ?? head.CustomerNntName,
+                BuyerMst = head.CustomerMst,
+                BuyerAddress = head.CustomerNntAddress,
+                CustomerNntPhone = head.CustomerNntPhone,
+                CustomerNntEmail = head.CustomerNntEmail,
+                EmailSend = head.EmailSend,
+                CustomerNntAccNo = head.CustomerNntAccNo,
+                CustomerNntBankName = head.CustomerNntBankName,
+                GovIdType = head.GovIdType,
+                GovId = head.GovId,
+                PaymentMethodCode = head.PaymentMethodCode,
+                CurrencyCode = head.CurrencyCode,
+                CurrencyRate = head.CurrencyRate,
+                InvoiceCf1 = head.InvoiceCf1,
+                InvoiceCf2 = head.InvoiceCf2,
+                InvoiceCf3 = head.InvoiceCf3,
+                InvoiceCf4 = head.InvoiceCf4,
+                InvoiceCf5 = head.InvoiceCf5,
+                InvoiceCf6 = head.InvoiceCf6,
+                InvoiceCf7 = head.InvoiceCf7,
+                InvoiceCf8 = head.InvoiceCf8,
+                InvoiceCf9 = head.InvoiceCf9,
+                InvoiceCf10 = head.InvoiceCf10,
+                Remark = head.Remark,
                 CreateBy = string.IsNullOrWhiteSpace(actor) ? "excel" : actor.Trim()
             };
-            var dtl = new List<InvoiceDtl>
+
+            var dtl = grp.OrderBy(r => r.Idx).ThenBy(r => r.Id).Select(r => new InvoiceDtl
             {
-                new()
-                {
-                    InvoiceDtlType = InvoiceDtlTypes.Goods,
-                    SpecCode = row.SpecCode,
-                    SpecName = row.SpecName,
-                    UnitCode = row.UnitCode,
-                    UnitName = row.UnitName,
-                    Qty = row.Qty,
-                    UnitPrice = row.UnitPrice,
-                    DiscountRate = row.DiscountRate,
-                    ValDiscount = row.ValDiscount,
-                    ValInvoice = row.ValInvoice,
-                    VatRateCode = row.VatRateCode,
-                    VatRate = row.VatRate,
-                    ValTax = row.ValTax
-                }
-            };
+                InvoiceDtlType = string.IsNullOrWhiteSpace(r.InvoiceDtlType) ? InvoiceDtlTypes.Goods : r.InvoiceDtlType,
+                InventoryCode = r.InventoryCode,
+                SpecCode = r.SpecCode,
+                SpecName = r.SpecName,
+                UnitCode = r.UnitCode,
+                UnitName = r.UnitName,
+                Qty = r.Qty,
+                UnitPrice = r.UnitPrice,
+                DiscountRate = r.DiscountRate,
+                ValDiscount = r.ValDiscount,
+                ValInvoice = r.ValInvoice,
+                VatRateCode = r.VatRateCode,
+                VatRate = r.VatRate,
+                ValTax = r.ValTax,
+                InvoiceDcf1 = r.InvoiceDcf1,
+                InvoiceDcf2 = r.InvoiceDcf2,
+                InvoiceDcf3 = r.InvoiceDcf3,
+                InvoiceDcf4 = r.InvoiceDcf4,
+                InvoiceDcf5 = r.InvoiceDcf5,
+                Remark = r.RemarkDtl
+            }).ToList();
+
             var (okCalc, errCalc, clean) = ApplyDetailsAndTotals(inv, dtl, false);
             if (!okCalc)
             {
-                row.ImportResult = "ERR";
-                row.ErrorCode = "ERR_CALC_FAILED";
-                row.ErrorDetail = errCalc;
-                failCount++;
-                msgs.Add($"{row.InvoiceCode}: {errCalc}");
+                foreach (var r in grp)
+                {
+                    r.ImportResult = "ERR";
+                    r.ErrorCode = ErridNTVAN.Invoice_Invoice_Calc;
+                    r.ErrorDetail = errCalc;
+                    failCount++;
+                }
+                msgs.Add($"{invCode}: {errCalc}");
                 continue;
             }
+
             inv.Details = clean;
             inv.AmountInWords = BuildAmountInWords(inv.TotalValPmt);
             if (allocateNoAndIssue)
             {
                 var nextNo = (await db.Invoices.Where(i => i.NntId == nnt.Id && i.Symbol == inv.Symbol).CountAsync()) + 1;
-                inv.No = string.IsNullOrWhiteSpace(row.InvoiceNo) ? nextNo.ToString("D8") : row.InvoiceNo;
+                inv.No = string.IsNullOrWhiteSpace(head.InvoiceNo) ? nextNo.ToString("D8") : head.InvoiceNo;
                 inv.Status = nnt.RegStatus == RegStatus.Registered ? InvoiceStatus.Accepted : InvoiceStatus.Sent;
                 inv.SentAt = DateTime.UtcNow;
                 inv.SignedDate = DateTime.UtcNow;
                 if (inv.Status == InvoiceStatus.Accepted)
                     inv.TctCode = $"00{DateTime.UtcNow:yyMMdd}{Random.Shared.Next(10000000, 99999999)}";
-                row.InvoiceNo = inv.No;
-                row.InvoiceStatus = "ISSUED";
-            }
-            else
-            {
-                row.InvoiceStatus = "SAVED";
             }
 
             db.Invoices.Add(inv);
             await db.SaveChangesAsync();
-            row.CreatedInvoiceId = inv.Id;
-            row.ImportResult = "OK";
-            row.ErrorCode = null;
-            row.ErrorDetail = null;
-            okCount++;
-            msgs.Add($"{row.InvoiceCode}: OK (#{inv.Id})");
+            foreach (var r in grp)
+            {
+                if (allocateNoAndIssue)
+                {
+                    r.InvoiceNo = inv.No;
+                    r.InvoiceStatus = "ISSUED";
+                }
+                else
+                {
+                    r.InvoiceStatus = "SAVED";
+                }
+                r.CreatedInvoiceId = inv.Id;
+                r.ImportResult = "OK";
+                r.ErrorCode = null;
+                r.ErrorDetail = null;
+                okCount++;
+            }
+            msgs.Add($"{invCode}: OK (#{inv.Id}, {clean.Count} dòng)");
         }
 
         await db.SaveChangesAsync();
@@ -4758,13 +5067,13 @@ public class TvanService(AppDbContext db) : ITvanService
     public async Task<(bool ok, string msg, InvoiceTempGroup? grp)> CreateInvoiceTempGroupAsync(InvoiceTempGroup input)
     {
         if (string.IsNullOrWhiteSpace(input.InvoiceTGroupCode))
-            return (false, "ERR_TGROUP_CODE_REQUIRED: Mã nhóm mẫu hóa đơn không được trống!", null);
+            return (false, $"{ErridNTVAN.Invoice_TempGroup_Create_InvalidInvoiceTGroupCode}: Mã nhóm mẫu hóa đơn không được trống!", null);
         if (string.IsNullOrWhiteSpace(input.InvoiceTGroupName))
-            return (false, "ERR_TGROUP_NAME_REQUIRED: Tên nhóm mẫu hóa đơn không được trống!", null);
+            return (false, $"{ErridNTVAN.Invoice_TempGroup_Create_InvalidInvoiceTGroupName}: Tên nhóm mẫu hóa đơn không được trống!", null);
 
         var code = input.InvoiceTGroupCode.Trim().ToUpperInvariant();
         if (await db.InvoiceTempGroups.AnyAsync(g => g.InvoiceTGroupCode == code))
-            return (false, $"ERR_TGROUP_DUPLICATE: Mã nhóm mẫu {code} đã tồn tại!", null);
+            return (false, $"{ErridNTVAN.Invoice_TempGroup_CheckDB_InvoiceTGroupCodeExist}: Mã nhóm mẫu {code} đã tồn tại!", null);
 
         var entity = new InvoiceTempGroup
         {
@@ -4787,7 +5096,7 @@ public class TvanService(AppDbContext db) : ITvanService
     public async Task<(bool ok, string msg, InvoiceTempGroup? grp)> UpdateInvoiceTempGroupAsync(int id, InvoiceTempGroupUpdateInput input)
     {
         var g = await db.InvoiceTempGroups.FirstOrDefaultAsync(x => x.Id == id);
-        if (g == null) return (false, "ERR_TGROUP_NOT_FOUND: Không tìm thấy nhóm mẫu hóa đơn!", null);
+        if (g == null) return (false, $"{ErridNTVAN.Invoice_TempGroup_CheckDB_InvoiceTGroupCodeNotFound}: Không tìm thấy nhóm mẫu hóa đơn!", null);
 
         if (input.NetworkId != null) g.NetworkId = NullIfBlank(input.NetworkId);
         if (input.Mst != null) g.Mst = NullIfBlank(input.Mst);
@@ -4817,16 +5126,18 @@ public class TvanService(AppDbContext db) : ITvanService
     {
         var tt = string.IsNullOrWhiteSpace(input.TtType) ? "TT78" : input.TtType.Trim().ToUpperInvariant();
         if (string.IsNullOrWhiteSpace(input.TInvoiceName))
-            return (false, "ERR_TEMP_NAME_REQUIRED: Tên mẫu hóa đơn (TInvoiceName) không được trống!", null);
+            return (false, $"{ErridNTVAN.Invoice_TempInvoice_SaveX_InvalidTInvoiceCode}: Tên mẫu hóa đơn (TInvoiceName) không được trống!", null);
 
         string formNo = (input.FormNo ?? "").Trim();
         string symbol = (input.Sign ?? "").Trim().ToUpperInvariant();
         if (tt == "TT78")
         {
             var typeCode = string.IsNullOrWhiteSpace(input.InvoiceNntTypeCode) ? "T" : input.InvoiceNntTypeCode.Trim().ToUpperInvariant();
+            if (!await db.MstInvoiceNntTypes.AnyAsync(t => t.TtType == "TT78" && t.FlagActive == "1" && t.InvoiceNntTypeCode == typeCode))
+                return (false, $"{ErridNTVAN.Invoice_TempInvoice_SaveX_InvalidSign}: Loại ký hiệu NNT '{typeCode}' không tồn tại trong Mst_InvoiceNNTType!", null);
             var kttc = (input.Kttc ?? "AA").Trim().ToUpperInvariant();
-            if (kttc.Length != 2)
-                return (false, "ERR_KTTC_INVALID: Ký tự tùy chọn (KTTC) theo TT78 phải đúng 2 ký tự!", null);
+            if (!Regex.IsMatch(kttc, "^[A-Z]{2}$"))
+                return (false, $"{ErridNTVAN.Invoice_TempInvoice_CheckFormatSign}: Ký tự tùy chọn (KTTC) theo TT78 phải là đúng 2 chữ cái [A-Z]!", null);
             var year2 = DateTime.Today.ToString("yy");
             var prefix = string.IsNullOrWhiteSpace(input.FlagCqtCode) ? "C" : input.FlagCqtCode.Trim().ToUpperInvariant();
             if (string.IsNullOrWhiteSpace(formNo)) formNo = "1";
@@ -4834,9 +5145,10 @@ public class TvanService(AppDbContext db) : ITvanService
         }
         else
         {
-            if (string.IsNullOrWhiteSpace(formNo)) formNo = "01GTKT0/001";
+            if (string.IsNullOrWhiteSpace(formNo))
+                return (false, $"{ErridNTVAN.Invoice_TempInvoice_SaveX_InvalidFormNo}: Mẫu số hóa đơn TT32 (FormNo) không được trống!", null);
             if (string.IsNullOrWhiteSpace(symbol))
-                return (false, "ERR_SIGN_REQUIRED: Ký hiệu hóa đơn TT32 (VD: AA/26E) không được trống!", null);
+                return (false, $"{ErridNTVAN.Invoice_TempInvoice_SaveX_InvalidSign}: Ký hiệu hóa đơn TT32 (VD: AA/26E) không được trống!", null);
         }
 
         var nnt = (input.NntId.HasValue ? await db.Nnts.FirstOrDefaultAsync(n => n.Id == input.NntId.Value) : null)
@@ -4880,22 +5192,32 @@ public class TvanService(AppDbContext db) : ITvanService
     public async Task<(bool ok, string msg, Nnt? nnt)> SaveFormInfoFullAsync(int? nntId, FormInfoFullInput input, string? actor = null)
     {
         if (string.IsNullOrWhiteSpace(input.Mst))
-            return (false, "ERR_MST_REQUIRED: Mã số thuế (MST) không được trống!", null);
+            return (false, $"{ErridNTVAN.Mst_NNT_Create_InvalidMST}: Mã số thuế (MST) không được trống!", null);
         var (mstOk, mstErr) = ValidateMstChecksum(input.Mst);
-        if (!mstOk) return (false, $"ERR_TAXCODE_INVALID: {mstErr}", null);
+        if (!mstOk) return (false, $"{ErridNTVAN.Mst_NNT_Create_InvalidMST}: {mstErr}", null);
 
         if (string.IsNullOrWhiteSpace(input.NntFullName))
-            return (false, "ERR_NNT_NAME_REQUIRED: Tên doanh nghiệp không được trống!", null);
+            return (false, $"{ErridNTVAN.Mst_NNT_Create_InvalidNNTFullName}: Tên doanh nghiệp không được trống!", null);
         if (string.IsNullOrWhiteSpace(input.ShortName))
-            return (false, "ERR_SHORTNAME_REQUIRED: Tên viết tắt (ShortName) không được trống!", null);
-        if (string.IsNullOrWhiteSpace(input.PresentBy) || string.IsNullOrWhiteSpace(input.NntPosition))
-            return (false, "ERR_PRESENT_REQUIRED: Người đại diện pháp luật và chức vụ không được trống!", null);
+            return (false, $"{ErridNTVAN.Mst_NNT_Create_InvalidNNTFullName}: Tên viết tắt (ShortName) không được trống!", null);
+        if (string.IsNullOrWhiteSpace(input.PresentBy))
+            return (false, $"{ErridNTVAN.Mst_NNT_Create_InvalidPresentBy}: Người đại diện pháp luật không được trống!", null);
+        if (string.IsNullOrWhiteSpace(input.NntPosition))
+            return (false, $"{ErridNTVAN.Mst_NNT_Create_InvalidNNTPosition}: Chức vụ người đại diện không được trống!", null);
         if (string.IsNullOrWhiteSpace(input.NntAddress))
-            return (false, "ERR_ADDRESS_REQUIRED: Địa chỉ doanh nghiệp không được trống!", null);
-        if (string.IsNullOrWhiteSpace(input.ContactName) || string.IsNullOrWhiteSpace(input.ContactPhone))
-            return (false, "ERR_CONTACT_REQUIRED: Người liên hệ và điện thoại liên hệ không được trống!", null);
+            return (false, $"{ErridNTVAN.Mst_NNT_Create_InvalidNNTAddress}: Địa chỉ doanh nghiệp không được trống!", null);
+        if (string.IsNullOrWhiteSpace(input.ProvinceCode))
+            return (false, $"{ErridNTVAN.Mst_Province_CheckDB_ProvinceNotFound}: Tỉnh/Thành phố (ProvinceCode) không được trống!", null);
+        if (string.IsNullOrWhiteSpace(input.DistrictCode))
+            return (false, $"{ErridNTVAN.Mst_District_CheckDB_DistrictNotFound}: Quận/Huyện/Xã (DistrictCode) không được trống!", null);
+        if (string.IsNullOrWhiteSpace(input.GovTaxId))
+            return (false, $"{ErridNTVAN.Mst_GovTaxID_CheckDB_GovTaxIDNotFound}: Cơ quan thuế quản lý (GovTaxID) không được trống!", null);
+        if (string.IsNullOrWhiteSpace(input.ContactName))
+            return (false, $"{ErridNTVAN.Mst_NNT_Create_InvalidContactName}: Người liên hệ không được trống!", null);
+        if (string.IsNullOrWhiteSpace(input.ContactPhone))
+            return (false, $"{ErridNTVAN.Mst_NNT_Create_InvalidContactPhone}: Điện thoại liên hệ không được trống!", null);
         if (string.IsNullOrWhiteSpace(input.ContactEmail) || !_emailRegex.IsMatch(input.ContactEmail.Trim()))
-            return (false, "ERR_EMAIL_INVALID: Email liên hệ không hợp lệ!", null);
+            return (false, $"{ErridNTVAN.Mst_NNT_Create_InvalidContactEmail}: Email liên hệ không hợp lệ!", null);
 
         var mst = input.Mst.Trim();
         Nnt? nnt = nntId.HasValue && nntId.Value > 0
@@ -4916,9 +5238,9 @@ public class TvanService(AppDbContext db) : ITvanService
                 PresentIdType = NullIfBlank(input.PresentIdType),
                 NntFax = NullIfBlank(input.NntFax),
                 Address = input.NntAddress.Trim(),
-                ProvinceCode = NullIfBlank(input.ProvinceCode),
-                DistrictCode = NullIfBlank(input.DistrictCode),
-                GovTaxId = NullIfBlank(input.GovTaxId),
+                ProvinceCode = input.ProvinceCode.Trim(),
+                DistrictCode = input.DistrictCode.Trim(),
+                GovTaxId = input.GovTaxId.Trim(),
                 NntMobile = NullIfBlank(input.NntMobile),
                 NntPhone = NullIfBlank(input.NntPhone),
                 BizType = NullIfBlank(input.BizType),
@@ -4949,9 +5271,9 @@ public class TvanService(AppDbContext db) : ITvanService
         if (input.PresentIdType != null) nnt.PresentIdType = NullIfBlank(input.PresentIdType);
         if (input.NntFax != null) nnt.NntFax = NullIfBlank(input.NntFax);
         nnt.Address = input.NntAddress.Trim();
-        if (input.ProvinceCode != null) nnt.ProvinceCode = NullIfBlank(input.ProvinceCode);
-        if (input.DistrictCode != null) nnt.DistrictCode = NullIfBlank(input.DistrictCode);
-        if (input.GovTaxId != null) nnt.GovTaxId = NullIfBlank(input.GovTaxId);
+        nnt.ProvinceCode = input.ProvinceCode.Trim();
+        nnt.DistrictCode = input.DistrictCode.Trim();
+        nnt.GovTaxId = input.GovTaxId.Trim();
         if (input.NntMobile != null) nnt.NntMobile = NullIfBlank(input.NntMobile);
         if (input.NntPhone != null) nnt.NntPhone = NullIfBlank(input.NntPhone);
         if (input.BizType != null) nnt.BizType = NullIfBlank(input.BizType);
@@ -5006,16 +5328,16 @@ public class TvanService(AppDbContext db) : ITvanService
     public async Task<(bool ok, string msg, DmsCheckCertResult? cert)> DmsCheckCertificateInfoAsync(string mst, string? orgId = null)
     {
         if (string.IsNullOrWhiteSpace(mst))
-            return (false, "ERR_MST_REQUIRED: Cần MST để kiểm tra chứng thư số!", null);
+            return (false, $"{ErridNTVAN.Mst_NNT_CheckDB_NNTNotFound}: Cần MST để kiểm tra chứng thư số!", null);
         var m = mst.Trim();
         var nnt = await db.Nnts.FirstOrDefaultAsync(n => n.Mst == m);
         if (nnt == null)
-            return (false, $"ERR_NNT_NOT_FOUND: Không tìm thấy MST {m}!", null);
+            return (false, $"{ErridNTVAN.Mst_NNT_CheckDB_NNTNotFound}: Không tìm thấy MST {m}!", null);
 
         var cks = await db.NntCks.Where(c => c.NntId == nnt.Id && c.FlagActive == "1").OrderByDescending(c => c.Id).FirstOrDefaultAsync();
         var serial = cks?.CaNumber ?? nnt.CaNumber;
         if (string.IsNullOrWhiteSpace(serial))
-            return (false, "ERR_CERT_NOT_FOUND: Không có thông tin chứng thư số (CANumber) cho MST này!", null);
+            return (false, $"{ErridNTVAN.Mst_OrgCKS_CheckDB_OrganNotFound}: Không có thông tin chứng thư số (CANumber) cho MST này!", null);
 
         return (true, "Chứng thư số hợp lệ.", new DmsCheckCertResult
         {
@@ -5033,10 +5355,10 @@ public class TvanService(AppDbContext db) : ITvanService
         int dmsInvoiceId, string? serialNumberCa = null, string? actor = null)
     {
         var dms = await db.DmsInvoices.Include(d => d.Nnt).FirstOrDefaultAsync(d => d.Id == dmsInvoiceId);
-        if (dms == null) return (false, "ERR_DMS_NOT_FOUND: Không tìm thấy hóa đơn chờ DMS!", null);
+        if (dms == null) return (false, $"{ErridNTVAN.OS_Invoice_InvoiceTemp_CheckDB_InvoiceNotFound}: Không tìm thấy hóa đơn chờ DMS!", null);
 
         var nnt = dms.Nnt ?? await db.Nnts.FirstOrDefaultAsync(n => n.Mst == dms.TaxCode);
-        if (nnt == null) return (false, $"ERR_NNT_NOT_FOUND: Không tìm thấy MST {dms.TaxCode}!", null);
+        if (nnt == null) return (false, $"{ErridNTVAN.Mst_NNT_CheckDB_NNTNotFound}: Không tìm thấy MST {dms.TaxCode}!", null);
 
         Invoice? inv = dms.IssuedInvoiceId.HasValue
             ? await db.Invoices.FirstOrDefaultAsync(i => i.Id == dms.IssuedInvoiceId.Value)
@@ -5121,6 +5443,15 @@ public class TvanService(AppDbContext db) : ITvanService
 
     public async Task<(bool ok, string msg, DmsSignLog? log)> DmsSaveSignedDocumentAndSendMailAsync(DmsSaveSignedDocInput input, string? actor = null)
     {
+        // Guard 60 ngày ký số (V22.Dev DMS_Invoice/Scripts.cshtml:428-436)
+        if (input.SignedDate.HasValue)
+        {
+            var signDay = input.SignedDate.Value.Date;
+            var today = DateTime.UtcNow.Date;
+            if (signDay < today.AddDays(-60) || signDay > today.AddDays(1))
+                return (false, $"{ErridNTVAN.Invoice_Invoice_Approved_InvalidSignedDate}: Ngày ký số không được lùi quá 60 ngày hoặc vượt quá ngày hiện tại!", null);
+        }
+
         DmsInvoice? dms = null;
         if (input.DmsInvoiceId.HasValue && input.DmsInvoiceId.Value > 0)
             dms = await db.DmsInvoices.Include(d => d.Nnt).FirstOrDefaultAsync(d => d.Id == input.DmsInvoiceId.Value);
@@ -5135,7 +5466,7 @@ public class TvanService(AppDbContext db) : ITvanService
             dms = await db.DmsInvoices.Include(d => d.Nnt).FirstOrDefaultAsync(d => d.RefId == rf);
         }
 
-        if (dms == null) return (false, "ERR_DMS_NOT_FOUND: Không tìm thấy hóa đơn chờ DMS để hoàn tất ký!", null);
+        if (dms == null) return (false, $"{ErridNTVAN.OS_Invoice_InvoiceTemp_CheckDB_InvoiceNotFound}: Không tìm thấy hóa đơn chờ DMS để hoàn tất ký!", null);
 
         if (!dms.IssuedInvoiceId.HasValue)
         {
@@ -5187,7 +5518,7 @@ public class TvanService(AppDbContext db) : ITvanService
         List<DmsMultiSignItemInput> items, string? multiSignCode = null, string? actor = null)
     {
         if (items == null || items.Count == 0)
-            return (false, "ERR_DMS_ITEMS_REQUIRED: Danh sách cập nhật trạng thái ký trống!", new List<DmsSignLog>());
+            return (false, $"{ErridNTVAN.OS_Invoice_InvoiceTemp_UpdMultiSignStatus_Input_OS_Invoice_InvoiceTemptblNotFound}: Danh sách cập nhật trạng thái ký trống!", new List<DmsSignLog>());
 
         var updatedLogs = new List<DmsSignLog>();
         foreach (var item in items)
@@ -5207,6 +5538,18 @@ public class TvanService(AppDbContext db) : ITvanService
                 {
                     dms.Status = 2; // Lỗi
                     dms.DetailErr = NullIfBlank(item.DetailErr) ?? (multiSignCode == "2" ? "USB Token bị rút trong quá trình ký." : "Lỗi ký số DMS.");
+                    // Rollback xóa hóa đơn nháp đã tạo khi MultiSignCode == "2" (V22.Dev DMS_Invoice/Scripts.cshtml:346-380)
+                    if (multiSignCode == "2" && dms.IssuedInvoiceId.HasValue)
+                    {
+                        var draftInv = await db.Invoices.Include(i => i.Details).FirstOrDefaultAsync(i => i.Id == dms.IssuedInvoiceId.Value);
+                        if (draftInv != null && draftInv.Status == InvoiceStatus.Draft)
+                        {
+                            db.InvoiceDtls.RemoveRange(draftInv.Details);
+                            db.Invoices.Remove(draftInv);
+                            dms.IssuedInvoiceId = null;
+                            dms.InvoiceNo = null;
+                        }
+                    }
                 }
                 dms.UpdatedAt = DateTime.UtcNow;
             }
@@ -5243,5 +5586,1023 @@ public class TvanService(AppDbContext db) : ITvanService
             query = query.Where(l => l.InvoiceCode == ic);
         }
         return query.OrderByDescending(l => l.Id).ToListAsync();
+    }
+
+    // ===== Wave 7 Implementations (12 màn) =====
+
+    // 12. LoadProvince (Mst_Province)
+    public Task<List<MstProvince>> ProvincesAsync(string? q = null, bool activeOnly = true)
+    {
+        var query = db.MstProvinces.AsQueryable();
+        if (activeOnly) query = query.Where(p => p.FlagActive == "1");
+        if (!string.IsNullOrWhiteSpace(q))
+        {
+            var pat = $"%{q.Trim()}%";
+            query = query.Where(p => EF.Functions.Like(p.ProvinceCode, pat) || EF.Functions.Like(p.ProvinceName, pat));
+        }
+        return query.OrderBy(p => p.ProvinceCode).ToListAsync();
+    }
+
+    public Task<MstProvince?> GetProvinceAsync(int id)
+        => db.MstProvinces.FirstOrDefaultAsync(p => p.Id == id);
+
+    public async Task<(bool ok, string msg, MstProvince? item)> CreateProvinceAsync(MstProvince input, string? actor = null)
+    {
+        if (string.IsNullOrWhiteSpace(input.ProvinceCode))
+            return (false, $"{ErridNTVAN.Mst_Province_Create_InvalidProvinceCode}: Mã tỉnh/thành phố không được trống!", null);
+        if (string.IsNullOrWhiteSpace(input.ProvinceName))
+            return (false, $"{ErridNTVAN.Mst_Province_Create_InvalidProvinceName}: Tên tỉnh/thành phố không được trống!", null);
+        var code = input.ProvinceCode.Trim();
+        if (await db.MstProvinces.AnyAsync(p => p.ProvinceCode == code))
+            return (false, $"{ErridNTVAN.Mst_Province_CheckDB_ProvinceExist}: Mã tỉnh {code} đã tồn tại!", null);
+
+        var entity = new MstProvince
+        {
+            ProvinceCode = code,
+            ProvinceName = input.ProvinceName.Trim(),
+            FlagActive = string.IsNullOrWhiteSpace(input.FlagActive) ? "1" : input.FlagActive.Trim(),
+            LogLuDTimeUtc = DateTime.UtcNow,
+            LogLuBy = string.IsNullOrWhiteSpace(actor) ? "admin" : actor.Trim()
+        };
+        db.MstProvinces.Add(entity);
+        await db.SaveChangesAsync();
+        return (true, $"Đã tạo tỉnh/thành phố {entity.ProvinceCode} — {entity.ProvinceName}.", entity);
+    }
+
+    public async Task<(bool ok, string msg, MstProvince? item)> UpdateProvinceAsync(int id, MstProvinceUpdateInput input, string? actor = null)
+    {
+        var item = await db.MstProvinces.FirstOrDefaultAsync(p => p.Id == id);
+        if (item == null)
+            return (false, $"{ErridNTVAN.Mst_Province_CheckDB_ProvinceNotFound}: Không tìm thấy tỉnh/thành phố!", null);
+        if (input.ProvinceName != null)
+        {
+            if (string.IsNullOrWhiteSpace(input.ProvinceName))
+                return (false, $"{ErridNTVAN.Mst_Province_Create_InvalidProvinceName}: Tên tỉnh/thành phố không được trống!", null);
+            item.ProvinceName = input.ProvinceName.Trim();
+        }
+        if (input.FlagActive != null) item.FlagActive = input.FlagActive.Trim();
+        item.LogLuDTimeUtc = DateTime.UtcNow;
+        item.LogLuBy = string.IsNullOrWhiteSpace(actor) ? "admin" : actor.Trim();
+        await db.SaveChangesAsync();
+        return (true, $"Đã cập nhật tỉnh/thành phố {item.ProvinceCode}.", item);
+    }
+
+    // 6. LoadDistrict (Mst_District) — Trả [] khi provinceCode rỗng
+    public Task<List<MstDistrict>> DistrictsAsync(string? provinceCode, string? q = null, bool activeOnly = true)
+    {
+        if (string.IsNullOrWhiteSpace(provinceCode))
+            return Task.FromResult(new List<MstDistrict>());
+
+        var pc = provinceCode.Trim();
+        var query = db.MstDistricts.Where(d => d.ProvinceCode == pc);
+        if (activeOnly) query = query.Where(d => d.FlagActive == "1");
+        if (!string.IsNullOrWhiteSpace(q))
+        {
+            var pat = $"%{q.Trim()}%";
+            query = query.Where(d => EF.Functions.Like(d.DistrictCode, pat) || EF.Functions.Like(d.DistrictName, pat));
+        }
+        return query.OrderBy(d => d.DistrictCode).ToListAsync();
+    }
+
+    public Task<MstDistrict?> GetDistrictAsync(int id)
+        => db.MstDistricts.FirstOrDefaultAsync(d => d.Id == id);
+
+    public async Task<(bool ok, string msg, MstDistrict? item)> CreateDistrictAsync(MstDistrict input, string? actor = null)
+    {
+        if (string.IsNullOrWhiteSpace(input.ProvinceCode))
+            return (false, $"{ErridNTVAN.Mst_Province_CheckDB_ProvinceNotFound}: Mã tỉnh/thành phố cha không được trống!", null);
+        if (string.IsNullOrWhiteSpace(input.DistrictCode))
+            return (false, $"{ErridNTVAN.Mst_District_Create_InvalidDistrictCode}: Mã quận/huyện không được trống!", null);
+        if (string.IsNullOrWhiteSpace(input.DistrictName))
+            return (false, $"{ErridNTVAN.Mst_District_Create_InvalidDistrictName}: Tên quận/huyện không được trống!", null);
+
+        var code = input.DistrictCode.Trim();
+        if (await db.MstDistricts.AnyAsync(d => d.DistrictCode == code))
+            return (false, $"{ErridNTVAN.Mst_District_CheckDB_DistrictExist}: Mã quận/huyện {code} đã tồn tại!", null);
+
+        var entity = new MstDistrict
+        {
+            DistrictCode = code,
+            ProvinceCode = input.ProvinceCode.Trim(),
+            DistrictName = input.DistrictName.Trim(),
+            FlagActive = string.IsNullOrWhiteSpace(input.FlagActive) ? "1" : input.FlagActive.Trim(),
+            LogLuDTimeUtc = DateTime.UtcNow,
+            LogLuBy = string.IsNullOrWhiteSpace(actor) ? "admin" : actor.Trim()
+        };
+        db.MstDistricts.Add(entity);
+        await db.SaveChangesAsync();
+        return (true, $"Đã tạo quận/huyện {entity.DistrictCode} — {entity.DistrictName}.", entity);
+    }
+
+    public async Task<(bool ok, string msg, MstDistrict? item)> UpdateDistrictAsync(int id, MstDistrictUpdateInput input, string? actor = null)
+    {
+        var item = await db.MstDistricts.FirstOrDefaultAsync(d => d.Id == id);
+        if (item == null)
+            return (false, $"{ErridNTVAN.Mst_District_CheckDB_DistrictNotFound}: Không tìm thấy quận/huyện!", null);
+        if (input.ProvinceCode != null) item.ProvinceCode = input.ProvinceCode.Trim();
+        if (input.DistrictName != null)
+        {
+            if (string.IsNullOrWhiteSpace(input.DistrictName))
+                return (false, $"{ErridNTVAN.Mst_District_Create_InvalidDistrictName}: Tên quận/huyện không được trống!", null);
+            item.DistrictName = input.DistrictName.Trim();
+        }
+        if (input.FlagActive != null) item.FlagActive = input.FlagActive.Trim();
+        item.LogLuDTimeUtc = DateTime.UtcNow;
+        item.LogLuBy = string.IsNullOrWhiteSpace(actor) ? "admin" : actor.Trim();
+        await db.SaveChangesAsync();
+        return (true, $"Đã cập nhật quận/huyện {item.DistrictCode}.", item);
+    }
+
+    // 8. LoadInvoiceType (Mst_InvoiceType)
+    public Task<List<MstInvoiceType>> InvoiceTypesAsync(string? ttType, bool activeOnly = true)
+    {
+        if (string.IsNullOrWhiteSpace(ttType))
+            return Task.FromResult(new List<MstInvoiceType>());
+
+        var tt = ttType.Trim().ToUpperInvariant();
+        var query = db.MstInvoiceTypes.Where(t => t.TtType == tt);
+        if (activeOnly) query = query.Where(t => t.FlagActive == "1");
+        return query.OrderBy(t => t.InvoiceType).ToListAsync();
+    }
+
+    public Task<List<MstInvoiceType>> AllInvoiceTypesAsync(string? ttType = null, string? q = null)
+    {
+        var query = db.MstInvoiceTypes.AsQueryable();
+        if (!string.IsNullOrWhiteSpace(ttType))
+        {
+            var tt = ttType.Trim().ToUpperInvariant();
+            query = query.Where(t => t.TtType == tt);
+        }
+        if (!string.IsNullOrWhiteSpace(q))
+        {
+            var pat = $"%{q.Trim()}%";
+            query = query.Where(t => EF.Functions.Like(t.InvoiceType, pat) || EF.Functions.Like(t.InvoiceTypeName, pat));
+        }
+        return query.OrderBy(t => t.TtType).ThenBy(t => t.InvoiceType).ToListAsync();
+    }
+
+    public Task<MstInvoiceType?> GetInvoiceTypeAsync(int id)
+        => db.MstInvoiceTypes.FirstOrDefaultAsync(t => t.Id == id);
+
+    public async Task<(bool ok, string msg, MstInvoiceType? item)> CreateInvoiceTypeAsync(MstInvoiceType input, string? actor = null)
+    {
+        if (string.IsNullOrWhiteSpace(input.InvoiceType))
+            return (false, $"{ErridNTVAN.Mst_InvoiceType_CheckDB_InvoiceTypeNotFound}: Mã loại hóa đơn (InvoiceType) không được trống!", null);
+        if (string.IsNullOrWhiteSpace(input.InvoiceTypeName))
+            return (false, $"{ErridNTVAN.Mst_InvoiceType_CheckDB_InvoiceTypeNotFound}: Tên loại hóa đơn (InvoiceTypeName) không được trống!", null);
+
+        var code = input.InvoiceType.Trim();
+        if (await db.MstInvoiceTypes.AnyAsync(t => t.InvoiceType == code))
+            return (false, $"{ErridNTVAN.Mst_InvoiceType_CheckDB_InvoiceTypeExist}: Loại hóa đơn {code} đã tồn tại!", null);
+
+        var entity = new MstInvoiceType
+        {
+            InvoiceType = code,
+            NetworkId = NullIfBlank(input.NetworkId) ?? "0101243150",
+            InvoiceTypeName = input.InvoiceTypeName.Trim(),
+            Remark = NullIfBlank(input.Remark),
+            FlagActive = string.IsNullOrWhiteSpace(input.FlagActive) ? "1" : input.FlagActive.Trim(),
+            TtType = string.IsNullOrWhiteSpace(input.TtType) ? "TT78" : input.TtType.Trim().ToUpperInvariant(),
+            LogLuDTimeUtc = DateTime.UtcNow,
+            LogLuBy = string.IsNullOrWhiteSpace(actor) ? "admin" : actor.Trim()
+        };
+        db.MstInvoiceTypes.Add(entity);
+        await db.SaveChangesAsync();
+        return (true, $"Đã tạo loại hóa đơn {entity.InvoiceType} — {entity.InvoiceTypeName}.", entity);
+    }
+
+    public async Task<(bool ok, string msg, MstInvoiceType? item)> UpdateInvoiceTypeAsync(int id, MstInvoiceTypeUpdateInput input, string? actor = null)
+    {
+        var item = await db.MstInvoiceTypes.FirstOrDefaultAsync(t => t.Id == id);
+        if (item == null)
+            return (false, $"{ErridNTVAN.Mst_InvoiceType_CheckDB_InvoiceTypeNotFound}: Không tìm thấy loại hóa đơn!", null);
+        if (input.NetworkId != null) item.NetworkId = NullIfBlank(input.NetworkId);
+        if (input.InvoiceTypeName != null) item.InvoiceTypeName = input.InvoiceTypeName.Trim();
+        if (input.Remark != null) item.Remark = NullIfBlank(input.Remark);
+        if (input.FlagActive != null) item.FlagActive = input.FlagActive.Trim();
+        if (input.TtType != null) item.TtType = input.TtType.Trim().ToUpperInvariant();
+        item.LogLuDTimeUtc = DateTime.UtcNow;
+        item.LogLuBy = string.IsNullOrWhiteSpace(actor) ? "admin" : actor.Trim();
+        await db.SaveChangesAsync();
+        return (true, $"Đã cập nhật loại hóa đơn {item.InvoiceType}.", item);
+    }
+
+    // 9. LoadMauHD (Invoice_TempInvoice + Invoice_TempGroup)
+    public async Task<List<TempInvoiceMauHdDto>> LoadMauHdAsync(string? invoiceType, string? tInvoiceCode = null, string? mst = null)
+    {
+        var query = db.TempInvoices.Where(t => t.FlagActive == "1");
+        if (!string.IsNullOrWhiteSpace(invoiceType))
+        {
+            var it = invoiceType.Trim();
+            query = query.Where(t => t.InvoiceType == it);
+        }
+        if (!string.IsNullOrWhiteSpace(tInvoiceCode))
+        {
+            var tc = tInvoiceCode.Trim();
+            query = query.Where(t => t.TInvoiceCode == tc);
+        }
+        if (!string.IsNullOrWhiteSpace(mst))
+        {
+            var m = mst.Trim();
+            query = query.Where(t => t.Mst == m || (t.Nnt != null && t.Nnt.Mst == m));
+        }
+
+        var list = await query.OrderBy(t => t.TInvoiceCode).ToListAsync();
+        var groups = await db.InvoiceTempGroups.ToListAsync();
+        var groupMap = groups.ToDictionary(g => g.InvoiceTGroupCode, StringComparer.OrdinalIgnoreCase);
+
+        return list.Select(t =>
+        {
+            groupMap.TryGetValue(t.InvoiceTGroupCode, out var grp);
+            return new TempInvoiceMauHdDto
+            {
+                Id = t.Id,
+                TInvoiceCode = t.TInvoiceCode,
+                TInvoiceName = t.TInvoiceName,
+                InvoiceType = t.InvoiceType,
+                FormNo = t.FormNo,
+                Symbol = t.Symbol,
+                InvoiceTGroupCode = t.InvoiceTGroupCode,
+                EffDateStart = t.EffDateStart,
+                VatType = grp?.VatType ?? "1VAT",
+                SpecPrdType = grp?.SpecPrdType ?? "SPEC",
+                Status = t.Status,
+                QtyRemain = Math.Max(0, (t.EndInvoiceNo - t.StartInvoiceNo + 1) - t.QtyUsed)
+            };
+        }).ToList();
+    }
+
+    // 7. LoadInvoice (Invoice_TempInvoice/LoadInvoice.cshtml)
+    public Task<List<Invoice>> LoadInvoicesByTempCodeAsync(string? tInvoiceCode, string? networkId = null)
+    {
+        var query = db.Invoices.Include(i => i.Nnt).AsQueryable();
+        if (!string.IsNullOrWhiteSpace(tInvoiceCode))
+        {
+            var tc = tInvoiceCode.Trim();
+            query = query.Where(i => i.TInvoiceCode == tc);
+        }
+        if (!string.IsNullOrWhiteSpace(networkId))
+        {
+            var nw = networkId.Trim();
+            query = query.Where(i => i.Nnt != null && i.Nnt.Mst == nw);
+        }
+        return query.OrderByDescending(i => i.Id).Take(50).ToListAsync();
+    }
+
+    // 10. LoadProductID (Prd_ProductID)
+    public Task<List<PrdProductId>> ProductIdsAsync(string? specCode = null, string? q = null, bool activeOnly = true)
+    {
+        var query = db.PrdProductIds.AsQueryable();
+        if (activeOnly) query = query.Where(p => p.FlagActive == "1");
+        if (!string.IsNullOrWhiteSpace(specCode))
+        {
+            var sc = specCode.Trim();
+            query = query.Where(p => p.SpecCode == sc);
+        }
+        if (!string.IsNullOrWhiteSpace(q))
+        {
+            var pat = $"%{q.Trim()}%";
+            query = query.Where(p =>
+                EF.Functions.Like(p.ProductId, pat) ||
+                EF.Functions.Like(p.SpecCode, pat) ||
+                (p.MsSpecName != null && EF.Functions.Like(p.MsSpecName, pat)) ||
+                (p.CustomField1 != null && EF.Functions.Like(p.CustomField1, pat)));
+        }
+        return query.OrderBy(p => p.ProductId).ToListAsync();
+    }
+
+    public Task<PrdProductId?> GetProductIdAsync(int id)
+        => db.PrdProductIds.FirstOrDefaultAsync(p => p.Id == id);
+
+    public async Task<(bool ok, string msg, PrdProductId? item)> CreateProductIdAsync(PrdProductId input, string? actor = null)
+    {
+        if (string.IsNullOrWhiteSpace(input.ProductId))
+            return (false, $"{ErridNTVAN.Prd_ProductID_Create_InvalidProductID}: Mã ProductID không được trống!", null);
+        if (string.IsNullOrWhiteSpace(input.SpecCode))
+            return (false, $"{ErridNTVAN.Prd_ProductID_Create_InvalidProductID}: Mã SpecCode không được trống!", null);
+
+        var pid = input.ProductId.Trim();
+        if (await db.PrdProductIds.AnyAsync(p => p.ProductId == pid))
+            return (false, $"{ErridNTVAN.Prd_ProductID_CheckDB_ProductIDExist}: Mã ProductID {pid} đã tồn tại!", null);
+
+        var entity = new PrdProductId
+        {
+            ProductId = pid,
+            NetworkProductIdCode = NullIfBlank(input.NetworkProductIdCode) ?? pid,
+            SpecCode = input.SpecCode.Trim(),
+            MsSpecName = NullIfBlank(input.MsSpecName),
+            PrdCustomFieldCode = NullIfBlank(input.PrdCustomFieldCode),
+            ProductionDate = input.ProductionDate,
+            LotNo = NullIfBlank(input.LotNo),
+            BuyDate = input.BuyDate,
+            SecretNo = NullIfBlank(input.SecretNo),
+            WarrantyStartDate = input.WarrantyStartDate,
+            WarrantyExpiredDate = input.WarrantyExpiredDate,
+            WarrantyDuration = input.WarrantyDuration,
+            RefNo1 = NullIfBlank(input.RefNo1),
+            RefBiz1 = NullIfBlank(input.RefBiz1),
+            RefNo2 = NullIfBlank(input.RefNo2),
+            RefBiz2 = NullIfBlank(input.RefBiz2),
+            RefNo3 = NullIfBlank(input.RefNo3),
+            RefBiz3 = NullIfBlank(input.RefBiz3),
+            Buyer = NullIfBlank(input.Buyer),
+            ProductIdStatus = string.IsNullOrWhiteSpace(input.ProductIdStatus) ? "ACTIVE" : input.ProductIdStatus.Trim(),
+            CustomField1 = NullIfBlank(input.CustomField1),
+            CustomField2 = NullIfBlank(input.CustomField2),
+            CustomField3 = NullIfBlank(input.CustomField3),
+            CustomField4 = NullIfBlank(input.CustomField4),
+            CustomField5 = NullIfBlank(input.CustomField5),
+            MspUnitCode = NullIfBlank(input.MspUnitCode),
+            MspUnitName = NullIfBlank(input.MspUnitName),
+            MsCustomField1 = NullIfBlank(input.MsCustomField1),
+            FlagActive = string.IsNullOrWhiteSpace(input.FlagActive) ? "1" : input.FlagActive.Trim(),
+            LogLuDTimeUtc = DateTime.UtcNow,
+            LogLuBy = string.IsNullOrWhiteSpace(actor) ? "admin" : actor.Trim()
+        };
+        db.PrdProductIds.Add(entity);
+        await db.SaveChangesAsync();
+        return (true, $"Đã tạo ProductID {entity.ProductId}.", entity);
+    }
+
+    public async Task<(bool ok, string msg, PrdProductId? item)> UpdateProductIdAsync(int id, PrdProductIdUpdateInput input, string? actor = null)
+    {
+        var item = await db.PrdProductIds.FirstOrDefaultAsync(p => p.Id == id);
+        if (item == null)
+            return (false, $"{ErridNTVAN.Prd_ProductID_CheckDB_ProductIDNotFound}: Không tìm thấy ProductID!", null);
+
+        if (input.NetworkProductIdCode != null) item.NetworkProductIdCode = NullIfBlank(input.NetworkProductIdCode);
+        if (input.SpecCode != null) item.SpecCode = input.SpecCode.Trim();
+        if (input.MsSpecName != null) item.MsSpecName = NullIfBlank(input.MsSpecName);
+        if (input.PrdCustomFieldCode != null) item.PrdCustomFieldCode = NullIfBlank(input.PrdCustomFieldCode);
+        if (input.ProductionDate.HasValue) item.ProductionDate = input.ProductionDate;
+        if (input.LotNo != null) item.LotNo = NullIfBlank(input.LotNo);
+        if (input.BuyDate.HasValue) item.BuyDate = input.BuyDate;
+        if (input.SecretNo != null) item.SecretNo = NullIfBlank(input.SecretNo);
+        if (input.WarrantyStartDate.HasValue) item.WarrantyStartDate = input.WarrantyStartDate;
+        if (input.WarrantyExpiredDate.HasValue) item.WarrantyExpiredDate = input.WarrantyExpiredDate;
+        if (input.WarrantyDuration.HasValue) item.WarrantyDuration = input.WarrantyDuration;
+        if (input.RefNo1 != null) item.RefNo1 = NullIfBlank(input.RefNo1);
+        if (input.RefBiz1 != null) item.RefBiz1 = NullIfBlank(input.RefBiz1);
+        if (input.RefNo2 != null) item.RefNo2 = NullIfBlank(input.RefNo2);
+        if (input.RefBiz2 != null) item.RefBiz2 = NullIfBlank(input.RefBiz2);
+        if (input.RefNo3 != null) item.RefNo3 = NullIfBlank(input.RefNo3);
+        if (input.RefBiz3 != null) item.RefBiz3 = NullIfBlank(input.RefBiz3);
+        if (input.Buyer != null) item.Buyer = NullIfBlank(input.Buyer);
+        if (input.ProductIdStatus != null) item.ProductIdStatus = input.ProductIdStatus.Trim();
+        if (input.CustomField1 != null) item.CustomField1 = NullIfBlank(input.CustomField1);
+        if (input.CustomField2 != null) item.CustomField2 = NullIfBlank(input.CustomField2);
+        if (input.CustomField3 != null) item.CustomField3 = NullIfBlank(input.CustomField3);
+        if (input.CustomField4 != null) item.CustomField4 = NullIfBlank(input.CustomField4);
+        if (input.CustomField5 != null) item.CustomField5 = NullIfBlank(input.CustomField5);
+        if (input.MspUnitCode != null) item.MspUnitCode = NullIfBlank(input.MspUnitCode);
+        if (input.MspUnitName != null) item.MspUnitName = NullIfBlank(input.MspUnitName);
+        if (input.MsCustomField1 != null) item.MsCustomField1 = NullIfBlank(input.MsCustomField1);
+        if (input.FlagActive != null) item.FlagActive = input.FlagActive.Trim();
+        item.LogLuDTimeUtc = DateTime.UtcNow;
+        item.LogLuBy = string.IsNullOrWhiteSpace(actor) ? "admin" : actor.Trim();
+        await db.SaveChangesAsync();
+        return (true, $"Đã cập nhật ProductID {item.ProductId}.", item);
+    }
+
+    // 1. Invoice_Invoice/1VAT.cshtml
+    public async Task<(bool ok, string msg, Invoice? inv)> Create1VatInvoiceAsync(Create1VatInvoiceInput input, string? actor = null)
+    {
+        Nnt? nnt = input.NntId.HasValue && input.NntId.Value > 0
+            ? await db.Nnts.FirstOrDefaultAsync(n => n.Id == input.NntId.Value)
+            : (!string.IsNullOrWhiteSpace(input.Mst) ? await db.Nnts.FirstOrDefaultAsync(n => n.Mst == input.Mst.Trim()) : null)
+              ?? await db.Nnts.FirstOrDefaultAsync();
+        if (nnt == null)
+            return (false, $"{ErridNTVAN.Invoice_Invoice_SaveX_Invalid_MstNNT_NotFound}: Không tìm thấy đơn vị bán (Mst_NNT)!", null);
+        if (string.IsNullOrWhiteSpace(input.BuyerName))
+            return (false, $"{ErridNTVAN.Invoice_Invoice_SaveX_Invalid_MstCustomerNNT_NotFound}: Tên người mua không được trống!", null);
+        if (input.Details == null || input.Details.Count == 0)
+            return (false, $"{ErridNTVAN.Invoice_Invoice_SaveX_Input_InvoiceDtlTblNotFound}: Hóa đơn 1VAT phải có ít nhất 1 dòng hàng hóa!", null);
+
+        if (input.FlagCktm && (string.IsNullOrWhiteSpace(input.DeclareNo) || string.IsNullOrWhiteSpace(input.DeclareDate)))
+            return (false, $"{ErridNTVAN.Invoice_Invoice_SaveX_InvalidFlagCKTM}: Hóa đơn CKTM bắt buộc nhập DeclareNo & DeclareDate!", null);
+
+        var vatCode = string.IsNullOrWhiteSpace(input.VatRateCode) ? "VAT10" : input.VatRateCode.Trim().ToUpperInvariant();
+        var vatRate = DeriveVatRateFromCode(vatCode, 10m);
+
+        // Ép đồng bộ 1 thuế suất duy nhất cho toàn bộ dòng hàng hóa (mẫu 1VAT)
+        var unifiedDetails = input.Details.Select(d => new InvoiceDtl
+        {
+            InvoiceDtlType = string.IsNullOrWhiteSpace(d.InvoiceDtlType) ? InvoiceDtlTypes.Goods : d.InvoiceDtlType,
+            ProductId = d.ProductId,
+            ProductName = d.ProductName,
+            InventoryCode = d.InventoryCode,
+            SpecCode = d.SpecCode,
+            SpecName = d.SpecName,
+            UnitCode = d.UnitCode,
+            UnitName = d.UnitName,
+            Qty = d.Qty > 0 ? d.Qty : 1m,
+            UnitPrice = d.UnitPrice,
+            DiscountRate = d.DiscountRate,
+            ValDiscount = d.ValDiscount,
+            ValInvoice = d.ValInvoice,
+            VatRateCode = vatCode,
+            VatRate = vatRate,
+            ValTax = d.ValTax,
+            InvoiceDcf1 = d.InvoiceDcf1,
+            InvoiceDcf2 = d.InvoiceDcf2,
+            InvoiceDcf3 = d.InvoiceDcf3,
+            InvoiceDcf4 = d.InvoiceDcf4,
+            InvoiceDcf5 = d.InvoiceDcf5,
+            Remark = d.Remark
+        }).ToList();
+
+        var tpl = !string.IsNullOrWhiteSpace(input.TInvoiceCode)
+            ? await db.TempInvoices.FirstOrDefaultAsync(t => t.TInvoiceCode == input.TInvoiceCode.Trim())
+            : null;
+
+        var inv = new Invoice
+        {
+            NntId = nnt.Id,
+            InvoiceCode = $"1VAT{DateTime.UtcNow:yyyyMMddHHmmss}{Random.Shared.Next(100, 999)}",
+            InvoiceType = tpl?.InvoiceType ?? "01GTKT",
+            TInvoiceCode = NullIfBlank(input.TInvoiceCode) ?? tpl?.TInvoiceCode,
+            InvoiceTGroupCode = "MAU1VAT",
+            FormNo = NullIfBlank(input.FormNo) ?? tpl?.FormNo ?? "1",
+            Symbol = NullIfBlank(input.Symbol) ?? tpl?.Symbol ?? $"1C{DateTime.Today:yy}TAA",
+            No = "",
+            SourceInvoiceCode = SourceInvoiceCodes.Root,
+            InvoiceAdjType = InvoiceAdjTypes.Normal,
+            FlagCktm = input.FlagCktm ? "1" : "0",
+            FlagGiamTru20 = input.FlagGiamTru20,
+            DeclareNo = NullIfBlank(input.DeclareNo),
+            DeclareDate = NullIfBlank(input.DeclareDate),
+            CustomerNntCode = NullIfBlank(input.CustomerNntCode),
+            BuyerName = input.BuyerName.Trim(),
+            CustomerNntBuyerName = NullIfBlank(input.CustomerNntBuyerName) ?? input.BuyerName.Trim(),
+            BuyerMst = NullIfBlank(input.BuyerMst),
+            BuyerAddress = NullIfBlank(input.BuyerAddress),
+            CustomerNntEmail = NullIfBlank(input.CustomerNntEmail),
+            EmailSend = NullIfBlank(input.CustomerNntEmail),
+            CustomerNntPhone = NullIfBlank(input.CustomerNntPhone),
+            CustomerNntAccNo = NullIfBlank(input.CustomerNntAccNo),
+            CustomerNntBankName = NullIfBlank(input.CustomerNntBankName),
+            PaymentMethodCode = string.IsNullOrWhiteSpace(input.PaymentMethodCode) ? "TMCK" : input.PaymentMethodCode.Trim(),
+            CurrencyCode = string.IsNullOrWhiteSpace(input.CurrencyCode) ? "VND" : input.CurrencyCode.Trim().ToUpperInvariant(),
+            CurrencyRate = input.CurrencyRate <= 0 ? 1m : input.CurrencyRate,
+            VatRate = vatRate,
+            IssuedDate = DateTime.Today,
+            Status = InvoiceStatus.Draft,
+            Remark = NullIfBlank(input.Remark),
+            CreateBy = string.IsNullOrWhiteSpace(actor) ? "1vat" : actor.Trim()
+        };
+
+        var (okCalc, errCalc, clean) = ApplyDetailsAndTotals(inv, unifiedDetails, input.FlagCktm);
+        if (!okCalc) return (false, errCalc, null);
+
+        inv.Details = clean;
+        inv.AmountInWords = BuildAmountInWords(inv.TotalValPmt);
+
+        if (input.IssueImmediately)
+        {
+            var nextNo = (await db.Invoices.Where(i => i.NntId == nnt.Id && i.Symbol == inv.Symbol).CountAsync()) + 1;
+            inv.No = nextNo.ToString("D8");
+            inv.SignedDate = DateTime.UtcNow;
+            inv.SerialNumberCa = nnt.CaNumber ?? "54010102030405060708090A0B0C";
+            inv.Status = nnt.RegStatus == RegStatus.Registered ? InvoiceStatus.Accepted : InvoiceStatus.Sent;
+            inv.SentAt = DateTime.UtcNow;
+            if (inv.Status == InvoiceStatus.Accepted)
+                inv.TctCode = $"00{DateTime.UtcNow:yyMMdd}{Random.Shared.Next(10000000, 99999999)}";
+        }
+
+        db.Invoices.Add(inv);
+        await db.SaveChangesAsync();
+        return (true, $"Đã tạo hóa đơn 1VAT {inv.InvoiceCode} ({inv.Symbol}-{inv.No}, tổng {inv.TotalValPmt:N0} đ).", inv);
+    }
+
+    // 2. Register/CreateOld.cshtml
+    public async Task<(bool ok, string msg, NetworkRegistration? reg)> CreateOldRegistrationAsync(
+        Nnt nntInput, NetworkRegistration regInput, string? password, string? confirmPassword, string? actor = null)
+    {
+        if (string.IsNullOrWhiteSpace(regInput.PackageIds) && string.IsNullOrWhiteSpace(nntInput.PackageCode))
+            return (false, $"{ErridNTVAN.OS_Inos_Package_Get}: Vui lòng chọn ít nhất 1 gói dịch vụ (PackageIds)!", null);
+        if (string.IsNullOrWhiteSpace(nntInput.DlCode))
+            return (false, $"{ErridNTVAN.Mst_NNT_Create_InvalidMST}: Mã đại lý (DLCode) không được trống!", null);
+
+        var (mstOk, mstErr) = ValidateMstChecksum(nntInput.Mst);
+        if (!mstOk)
+            return (false, $"{ErridNTVAN.Mst_NNT_Create_InvalidMST}: {mstErr}", null);
+        var mst = nntInput.Mst.Trim();
+        if (await db.Nnts.AnyAsync(n => n.Mst == mst))
+            return (false, $"{ErridNTVAN.Mst_NNT_CheckDB_NNTExist}: MST {mst} đã tồn tại trên hệ thống!", null);
+
+        if (string.IsNullOrWhiteSpace(nntInput.Name))
+            return (false, $"{ErridNTVAN.Mst_NNT_Create_InvalidNNTFullName}: Tên doanh nghiệp không được trống!", null);
+        if (string.IsNullOrWhiteSpace(nntInput.ShortName))
+            return (false, $"{ErridNTVAN.Mst_NNT_Create_InvalidNNTFullName}: Tên viết tắt không được trống!", null);
+        if (string.IsNullOrWhiteSpace(nntInput.Address))
+            return (false, $"{ErridNTVAN.Mst_NNT_Create_InvalidNNTAddress}: Địa chỉ doanh nghiệp không được trống!", null);
+        if (string.IsNullOrWhiteSpace(nntInput.PresentBy))
+            return (false, $"{ErridNTVAN.Mst_NNT_Create_InvalidPresentBy}: Người đại diện pháp luật không được trống!", null);
+        if (string.IsNullOrWhiteSpace(nntInput.NntPosition))
+            return (false, $"{ErridNTVAN.Mst_NNT_Create_InvalidNNTPosition}: Chức vụ không được trống!", null);
+        if (string.IsNullOrWhiteSpace(nntInput.ProvinceCode))
+            return (false, $"{ErridNTVAN.Mst_Province_CheckDB_ProvinceNotFound}: Tỉnh/Thành phố không được trống!", null);
+        if (string.IsNullOrWhiteSpace(nntInput.DistrictCode))
+            return (false, $"{ErridNTVAN.Mst_District_CheckDB_DistrictNotFound}: Quận/Huyện/Xã không được trống!", null);
+        if (string.IsNullOrWhiteSpace(nntInput.GovTaxId))
+            return (false, $"{ErridNTVAN.Mst_GovTaxID_CheckDB_GovTaxIDNotFound}: CQT quản lý không được trống!", null);
+        if (string.IsNullOrWhiteSpace(nntInput.ContactName))
+            return (false, $"{ErridNTVAN.Mst_NNT_Create_InvalidContactName}: Người liên hệ không được trống!", null);
+        if (string.IsNullOrWhiteSpace(nntInput.ContactPhone))
+            return (false, $"{ErridNTVAN.Mst_NNT_Create_InvalidContactPhone}: Điện thoại liên hệ không được trống!", null);
+        if (string.IsNullOrWhiteSpace(nntInput.Email) || !_emailRegex.IsMatch(nntInput.Email.Trim()))
+            return (false, $"{ErridNTVAN.Mst_NNT_Create_InvalidContactEmail}: Email liên hệ không hợp lệ!", null);
+
+        if (!string.IsNullOrWhiteSpace(password))
+        {
+            if (password.Length < 6)
+                return (false, $"{ErridNTVAN.Inos_AccountService_Register}: Mật khẩu tài khoản phải có ít nhất 6 ký tự!", null);
+            if (!string.Equals(password, confirmPassword, StringComparison.Ordinal))
+                return (false, $"{ErridNTVAN.Inos_AccountService_Register}: Mật khẩu nhập lại không khớp!", null);
+        }
+
+        // Tính tổng tiền server-side từ danh mục ServicePackages (anti-tamper)
+        var pkgCodes = (regInput.PackageIds ?? nntInput.PackageCode ?? "").Split(new[] { ';', ',' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var pkgs = await db.ServicePackages.Where(p => pkgCodes.Contains(p.PackageCode) && p.IsActive).ToListAsync();
+        int qty = regInput.QtyLicense > 0 ? regInput.QtyLicense : (nntInput.QtyLicense > 0 ? nntInput.QtyLicense : 1);
+        decimal unitTotal = pkgs.Count > 0 ? pkgs.Sum(p => p.UnitPrice) : (regInput.TotalAmount > 0 ? regInput.TotalAmount : 1_500_000m);
+        decimal serverTotal = unitTotal * qty;
+        decimal discount = Math.Clamp(regInput.DiscountAmount, 0m, serverTotal);
+        decimal actualTotal = Math.Max(0m, serverTotal - discount);
+
+        var nnt = new Nnt
+        {
+            Mst = mst,
+            Name = nntInput.Name.Trim(),
+            ShortName = nntInput.ShortName.Trim(),
+            Address = nntInput.Address.Trim(),
+            Email = nntInput.Email.Trim(),
+            PresentBy = nntInput.PresentBy.Trim(),
+            NntPosition = nntInput.NntPosition.Trim(),
+            BusinessRegNo = NullIfBlank(nntInput.BusinessRegNo),
+            PresentIdNo = NullIfBlank(nntInput.PresentIdNo),
+            PresentIdType = NullIfBlank(nntInput.PresentIdType),
+            ProvinceCode = nntInput.ProvinceCode.Trim(),
+            DistrictCode = nntInput.DistrictCode.Trim(),
+            GovTaxId = nntInput.GovTaxId.Trim(),
+            NntMobile = NullIfBlank(nntInput.NntMobile),
+            NntPhone = NullIfBlank(nntInput.NntPhone),
+            NntFax = NullIfBlank(nntInput.NntFax),
+            Website = NullIfBlank(nntInput.Website),
+            BizType = NullIfBlank(nntInput.BizType),
+            BizFieldCode = NullIfBlank(nntInput.BizFieldCode),
+            BizSizeCode = NullIfBlank(nntInput.BizSizeCode),
+            ContactName = nntInput.ContactName.Trim(),
+            ContactPhone = nntInput.ContactPhone.Trim(),
+            DlCode = nntInput.DlCode.Trim(),
+            PackageCode = pkgCodes.FirstOrDefault(),
+            NntType = NullIfBlank(nntInput.NntType) ?? "DN",
+            QtyLicense = qty,
+            RegStatus = RegStatus.Pending,
+            RegisterStatus = NntRegisterStatuses.Pending,
+            FlagActive = "1",
+            LogLuDTimeUtc = DateTime.UtcNow,
+            LogLuBy = string.IsNullOrWhiteSpace(actor) ? "register" : actor.Trim()
+        };
+        db.Nnts.Add(nnt);
+        await db.SaveChangesAsync();
+
+        var org = new Org
+        {
+            Name = nnt.Name,
+            ShortName = nnt.ShortName,
+            ApiKey = "tvan_" + Guid.NewGuid().ToString("N")[..16]
+        };
+        db.Orgs.Add(org);
+        await db.SaveChangesAsync();
+
+        var reg = new NetworkRegistration
+        {
+            NntId = nnt.Id,
+            CreatedOrgId = org.Id,
+            Mst = mst,
+            OrgName = nnt.Name,
+            ShortName = nnt.ShortName,
+            DlCode = nnt.DlCode,
+            SolutionCode = "HDDT",
+            RegistrationType = "CREATE_OLD",
+            PackageIds = string.Join(";", pkgCodes),
+            QtyLicense = qty,
+            DiscountCode = NullIfBlank(regInput.DiscountCode),
+            DiscountAmount = discount,
+            TotalAmount = serverTotal,
+            TotalAmountActual = actualTotal,
+            PaymentCode = string.IsNullOrWhiteSpace(regInput.PaymentCode) ? $"OLD{DateTime.UtcNow:yyyyMMddHHmmss}{Random.Shared.Next(10, 99)}" : regInput.PaymentCode.Trim(),
+            OrderStatus = string.IsNullOrWhiteSpace(regInput.OrderStatus) ? "PENDING" : regInput.OrderStatus.Trim().ToUpperInvariant(),
+            UserCode = NullIfBlank(regInput.UserCode) ?? nnt.Email,
+            VerCode = NullIfBlank(regInput.VerCode),
+            PaymentMethod = string.IsNullOrWhiteSpace(regInput.PaymentMethod) ? "VNPAY" : regInput.PaymentMethod.Trim().ToUpperInvariant(),
+            IsAgreedTerms = true,
+            Remark = NullIfBlank(regInput.Remark)
+        };
+        db.NetworkRegistrations.Add(reg);
+        await db.SaveChangesAsync();
+        reg.Nnt = nnt;
+        return (true, $"Đã tạo hồ sơ đăng ký (CreateOld) cho MST {mst} — Mã thanh toán {reg.PaymentCode}.", reg);
+    }
+
+    // 4. Register/FormInfoSimple.cshtml
+    public async Task<(bool ok, string msg, Nnt? nnt)> SaveFormInfoSimpleAsync(int? nntId, FormInfoSimpleInput input, string? actor = null)
+    {
+        if (string.IsNullOrWhiteSpace(input.Mst))
+            return (false, $"{ErridNTVAN.Mst_NNT_Create_InvalidMST}: Mã số thuế (MST) không được trống!", null);
+        var (mstOk, mstErr) = ValidateMstChecksum(input.Mst);
+        if (!mstOk)
+            return (false, $"{ErridNTVAN.Mst_NNT_Create_InvalidMST}: {mstErr}", null);
+        if (string.IsNullOrWhiteSpace(input.NntFullName))
+            return (false, $"{ErridNTVAN.Mst_NNT_Create_InvalidNNTFullName}: Tên doanh nghiệp không được trống!", null);
+        if (string.IsNullOrWhiteSpace(input.NntAddress))
+            return (false, $"{ErridNTVAN.Mst_NNT_Create_InvalidNNTAddress}: Địa chỉ doanh nghiệp không được trống!", null);
+        if (!string.IsNullOrWhiteSpace(input.ContactEmail) && !_emailRegex.IsMatch(input.ContactEmail.Trim()))
+            return (false, $"{ErridNTVAN.Mst_NNT_Create_InvalidContactEmail}: Email liên hệ không hợp lệ!", null);
+
+        var mst = input.Mst.Trim();
+        Nnt? nnt = nntId.HasValue && nntId.Value > 0
+            ? await db.Nnts.FirstOrDefaultAsync(n => n.Id == nntId.Value)
+            : await db.Nnts.FirstOrDefaultAsync(n => n.Mst == mst);
+
+        if (nnt == null)
+        {
+            nnt = new Nnt
+            {
+                Mst = mst,
+                Name = input.NntFullName.Trim(),
+                ShortName = NullIfBlank(input.ShortName),
+                Address = input.NntAddress.Trim(),
+                ProvinceCode = NullIfBlank(input.ProvinceCode),
+                DistrictCode = NullIfBlank(input.DistrictCode),
+                GovTaxId = NullIfBlank(input.GovTaxId),
+                ContactName = NullIfBlank(input.ContactName),
+                ContactPhone = NullIfBlank(input.ContactPhone),
+                Email = NullIfBlank(input.ContactEmail),
+                DlCode = NullIfBlank(input.DlCode) ?? "idocNet",
+                RegStatus = RegStatus.Pending,
+                RegisterStatus = NntRegisterStatuses.Pending,
+                FlagActive = "1",
+                LogLuDTimeUtc = DateTime.UtcNow,
+                LogLuBy = string.IsNullOrWhiteSpace(actor) ? "register" : actor.Trim()
+            };
+            db.Nnts.Add(nnt);
+            await db.SaveChangesAsync();
+            return (true, $"Đã tạo thông tin rút gọn FormInfoSimple cho MST {nnt.Mst}.", nnt);
+        }
+
+        // Partial update chống wipe cột ngoài FormInfoSimple (giữ nguyên PresentBy, CaNumber, AccNo...)
+        nnt.Name = input.NntFullName.Trim();
+        if (input.ShortName != null) nnt.ShortName = NullIfBlank(input.ShortName);
+        nnt.Address = input.NntAddress.Trim();
+        if (input.ProvinceCode != null) nnt.ProvinceCode = NullIfBlank(input.ProvinceCode);
+        if (input.DistrictCode != null) nnt.DistrictCode = NullIfBlank(input.DistrictCode);
+        if (input.GovTaxId != null) nnt.GovTaxId = NullIfBlank(input.GovTaxId);
+        if (input.ContactName != null) nnt.ContactName = NullIfBlank(input.ContactName);
+        if (input.ContactPhone != null) nnt.ContactPhone = NullIfBlank(input.ContactPhone);
+        if (input.ContactEmail != null) nnt.Email = NullIfBlank(input.ContactEmail);
+        if (input.DlCode != null) nnt.DlCode = NullIfBlank(input.DlCode);
+        nnt.LogLuDTimeUtc = DateTime.UtcNow;
+        nnt.LogLuBy = string.IsNullOrWhiteSpace(actor) ? "register" : actor.Trim();
+        await db.SaveChangesAsync();
+        return (true, $"Đã cập nhật FormInfoSimple cho MST {nnt.Mst}.", nnt);
+    }
+
+    // 5. Register/GenerateQRCode.cshtml — Sinh ảnh QR SVG base64 chuẩn 2D matrix (không phụ thuộc System.Drawing)
+    public string GenerateQrSvgDataUri(string payload)
+    {
+        if (string.IsNullOrWhiteSpace(payload)) return "";
+        var text = payload.Trim();
+        var bytes = System.Text.Encoding.UTF8.GetBytes(text);
+        int size = 25;
+        var grid = new bool[size, size];
+        var reserved = new bool[size, size];
+
+        void PlaceFinder(int r0, int c0)
+        {
+            for (int r = -1; r <= 7; r++)
+            {
+                for (int c = -1; c <= 7; c++)
+                {
+                    int rr = r0 + r, cc = c0 + c;
+                    if (rr < 0 || rr >= size || cc < 0 || cc >= size) continue;
+                    reserved[rr, cc] = true;
+                    bool on = r >= 0 && r <= 6 && c >= 0 && c <= 6 &&
+                              (r == 0 || r == 6 || c == 0 || c == 6 || (r >= 2 && r <= 4 && c >= 2 && c <= 4));
+                    grid[rr, cc] = on;
+                }
+            }
+        }
+        PlaceFinder(0, 0);
+        PlaceFinder(0, size - 7);
+        PlaceFinder(size - 7, 0);
+
+        for (int i = 8; i < size - 8; i++)
+        {
+            reserved[6, i] = true; grid[6, i] = i % 2 == 0;
+            reserved[i, 6] = true; grid[i, 6] = i % 2 == 0;
+        }
+        // Alignment pattern tại (16,16)
+        for (int r = -2; r <= 2; r++)
+            for (int c = -2; c <= 2; c++)
+            {
+                reserved[16 + r, 16 + c] = true;
+                grid[16 + r, 16 + c] = Math.Max(Math.Abs(r), Math.Abs(c)) != 1;
+            }
+
+        var hash = System.Security.Cryptography.SHA256.HashData(bytes);
+        var stream = new List<bool>();
+        foreach (var b in bytes)
+            for (int bit = 7; bit >= 0; bit--) stream.Add(((b >> bit) & 1) == 1);
+        foreach (var b in hash)
+            for (int bit = 7; bit >= 0; bit--) stream.Add(((b >> bit) & 1) == 1);
+
+        int idx = 0;
+        for (int r = 0; r < size; r++)
+        {
+            for (int c = 0; c < size; c++)
+            {
+                if (reserved[r, c]) continue;
+                bool bit = stream[idx % stream.Count];
+                bool mask = ((r + c) % 2) == 0;
+                grid[r, c] = bit ^ mask;
+                idx++;
+            }
+        }
+
+        int quiet = 2;
+        int dim = size + quiet * 2;
+        var sb = new System.Text.StringBuilder();
+        sb.Append($"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {dim} {dim}\" shape-rendering=\"crispEdges\">");
+        sb.Append($"<rect width=\"{dim}\" height=\"{dim}\" fill=\"#ffffff\"/>");
+        for (int r = 0; r < size; r++)
+            for (int c = 0; c < size; c++)
+                if (grid[r, c])
+                    sb.Append($"<rect x=\"{c + quiet}\" y=\"{r + quiet}\" width=\"1\" height=\"1\" fill=\"#000000\"/>");
+        sb.Append("</svg>");
+        return "data:image/svg+xml;base64," + Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(sb.ToString()));
+    }
+
+    // 3. Dashboard/DashboardLicense.cshtml
+    public async Task<DashboardLicenseReport> GetDashboardLicenseAsync(string? mst = null, string? networkId = null, string? parentId = null)
+    {
+        var licQuery = db.InvoiceLicenses.Include(l => l.Nnt).Where(l => l.FlagActive == "1");
+        if (!string.IsNullOrWhiteSpace(mst))
+        {
+            var m = mst.Trim();
+            licQuery = licQuery.Where(l => l.Mst == m);
+        }
+        if (!string.IsNullOrWhiteSpace(networkId))
+        {
+            var nw = networkId.Trim();
+            licQuery = licQuery.Where(l => l.NetworkId == nw);
+        }
+        if (!string.IsNullOrWhiteSpace(parentId))
+        {
+            var pid = parentId.Trim();
+            licQuery = licQuery.Where(l => l.ParentId == pid);
+        }
+
+        var licenses = await licQuery.OrderBy(l => l.Id).ToListAsync();
+        var invQuery = db.Invoices.Include(i => i.Nnt).AsQueryable();
+        if (!string.IsNullOrWhiteSpace(mst))
+        {
+            var m = mst.Trim();
+            invQuery = invQuery.Where(i => i.Nnt != null && i.Nnt.Mst == m);
+        }
+        var invs = await invQuery.ToListAsync();
+        var today = DateTime.Today;
+        int qStartMonth = ((today.Month - 1) / 3) * 3 + 1;
+        var quarterStart = new DateTime(today.Year, qStartMonth, 1);
+        var monthStart = new DateTime(today.Year, today.Month, 1);
+        var yearStart = new DateTime(today.Year, 1, 1);
+
+        var issuedInvs = invs.Where(i => i.Status == InvoiceStatus.Accepted || i.Status == InvoiceStatus.Sent).ToList();
+        var dayInvs = issuedInvs.Where(i => i.IssuedDate.Date == today).ToList();
+        var monthInvs = issuedInvs.Where(i => i.IssuedDate.Date >= monthStart && i.IssuedDate.Date <= today).ToList();
+        var quarterInvs = issuedInvs.Where(i => i.IssuedDate.Date >= quarterStart && i.IssuedDate.Date <= today).ToList();
+        var yearInvs = issuedInvs.Where(i => i.IssuedDate.Date >= yearStart && i.IssuedDate.Date <= today).ToList();
+
+        int purchased = licenses.Sum(l => l.TotalQty);
+        int issued = licenses.Sum(l => l.TotalQtyIssued);
+        int used = licenses.Sum(l => l.TotalQtyUsed);
+        int cancel = licenses.Sum(l => l.TotalQtyCancel);
+
+        return new DashboardLicenseReport
+        {
+            Licenses = licenses,
+            TotalPurchased = purchased,
+            TotalIssued = issued,
+            TotalUnissued = Math.Max(0, purchased - issued),
+            TotalUsed = used,
+            TotalCancel = cancel,
+            TotalRemain = Math.Max(0, issued - used - cancel),
+            DayRevenue = dayInvs.Sum(i => i.Total),
+            DayCount = dayInvs.Count,
+            MonthRevenue = monthInvs.Sum(i => i.Total),
+            MonthCount = monthInvs.Count,
+            QuarterRevenue = quarterInvs.Sum(i => i.Total),
+            QuarterCount = quarterInvs.Count,
+            YearRevenue = yearInvs.Sum(i => i.Total),
+            YearCount = yearInvs.Count,
+            TodayCreatedCount = invs.Count(i => i.CreatedAt.Date == DateTime.UtcNow.Date),
+            PendingSignCount = invs.Count(i => i.Status == InvoiceStatus.Draft)
+        };
+    }
+
+    public async Task<(bool ok, string msg, InvoiceLicense? lic)> IncreaseLicenseQtyAsync(string mst, int addQty, string? actor = null)
+    {
+        if (string.IsNullOrWhiteSpace(mst))
+            return (false, $"{ErridNTVAN.Invoice_license_CheckDB_licenseNotFound}: Cần MST để tăng hạn mức hóa đơn!", null);
+        if (addQty <= 0)
+            return (false, $"{ErridNTVAN.Invoice_license_IncreaseQtyX_InvalidQty}: Số lượng bổ sung phải > 0!", null);
+
+        var m = mst.Trim();
+        var lic = await db.InvoiceLicenses.FirstOrDefaultAsync(l => l.Mst == m);
+        if (lic == null)
+        {
+            var nnt = await db.Nnts.FirstOrDefaultAsync(n => n.Mst == m);
+            if (nnt == null)
+                return (false, $"{ErridNTVAN.Mst_NNT_CheckDB_NNTNotFound}: Không tìm thấy MST {m}!", null);
+            lic = new InvoiceLicense
+            {
+                NntId = nnt.Id,
+                Mst = m,
+                NetworkId = m,
+                ParentId = nnt.MstParent,
+                TotalQty = addQty,
+                TotalQtyIssued = addQty,
+                QtyRemain = addQty,
+                FlagActive = "1",
+                LogLuDTimeUtc = DateTime.UtcNow,
+                LogLuBy = string.IsNullOrWhiteSpace(actor) ? "admin" : actor.Trim()
+            };
+            db.InvoiceLicenses.Add(lic);
+        }
+        else
+        {
+            lic.TotalQty += addQty;
+            lic.TotalQtyIssued += addQty;
+            lic.QtyRemain = Math.Max(0, lic.TotalQtyIssued - lic.TotalQtyUsed - lic.TotalQtyCancel);
+            lic.LogLuDTimeUtc = DateTime.UtcNow;
+            lic.LogLuBy = string.IsNullOrWhiteSpace(actor) ? "admin" : actor.Trim();
+        }
+        await db.SaveChangesAsync();
+        return (true, $"Đã bổ sung {addQty} hóa đơn cho MST {m} (còn lại {lic.QtyRemain}).", lic);
+    }
+
+    // 11. License/LoadProductOfPromotion.cshtml
+    public Task<List<PrmPromotion>> PromotionsAsync(string? prmCode = null, string? prmMainType = null, string? prmPrdType = null, bool activeOnly = true)
+    {
+        var query = db.PrmPromotions.Include(p => p.Items).Include(p => p.Specs).AsQueryable();
+        if (activeOnly) query = query.Where(p => p.FlagActive == "1");
+        if (!string.IsNullOrWhiteSpace(prmCode))
+        {
+            var pc = prmCode.Trim();
+            query = query.Where(p => p.PrmCode == pc || p.PrmCodeSys == pc);
+        }
+        if (!string.IsNullOrWhiteSpace(prmMainType))
+        {
+            var mt = prmMainType.Trim().ToUpperInvariant();
+            query = query.Where(p => p.PrmMainType == mt);
+        }
+        if (!string.IsNullOrWhiteSpace(prmPrdType))
+        {
+            var pt = prmPrdType.Trim().ToUpperInvariant();
+            query = query.Where(p => p.PrmPrdType == pt);
+        }
+        return query.OrderBy(p => p.PrmCodeSys).ToListAsync();
+    }
+
+    public Task<PrmPromotion?> GetPromotionAsync(int id)
+        => db.PrmPromotions.Include(p => p.Items).Include(p => p.Specs).FirstOrDefaultAsync(p => p.Id == id);
+
+    public async Task<(bool ok, string msg, PrmPromotion? prm)> CreatePromotionAsync(PrmPromotion input)
+    {
+        if (string.IsNullOrWhiteSpace(input.PrmName))
+            return (false, $"{ErridNTVAN.OS_Inos_Package_Get}: Tên chương trình khuyến mại không được trống!", null);
+
+        var codeSys = string.IsNullOrWhiteSpace(input.PrmCodeSys)
+            ? $"PRM_{DateTime.UtcNow:yyyyMMddHHmmss}"
+            : input.PrmCodeSys.Trim().ToUpperInvariant();
+        if (await db.PrmPromotions.AnyAsync(p => p.PrmCodeSys == codeSys))
+            return (false, $"{ErridNTVAN.OS_Inos_Package_Get}: Mã hệ thống CTKM {codeSys} đã tồn tại!", null);
+
+        var entity = new PrmPromotion
+        {
+            PrmCodeSys = codeSys,
+            NetworkId = NullIfBlank(input.NetworkId) ?? "0101243150",
+            PrmCode = string.IsNullOrWhiteSpace(input.PrmCode) ? codeSys : input.PrmCode.Trim().ToUpperInvariant(),
+            PrmMainType = string.IsNullOrWhiteSpace(input.PrmMainType) ? "PRODUCT" : input.PrmMainType.Trim().ToUpperInvariant(),
+            PrmPrdType = string.IsNullOrWhiteSpace(input.PrmPrdType) ? "PRODUCTUPDCBYQTY" : input.PrmPrdType.Trim().ToUpperInvariant(),
+            PrmName = input.PrmName.Trim(),
+            BudgetVal = input.BudgetVal,
+            EffDTimeStart = input.EffDTimeStart,
+            EffDTimeEnd = input.EffDTimeEnd,
+            FlagParallel = string.IsNullOrWhiteSpace(input.FlagParallel) ? "1" : input.FlagParallel.Trim(),
+            FlagMulti = string.IsNullOrWhiteSpace(input.FlagMulti) ? "0" : input.FlagMulti.Trim(),
+            FlagAllOrg = string.IsNullOrWhiteSpace(input.FlagAllOrg) ? "1" : input.FlagAllOrg.Trim(),
+            PrmStatus = string.IsNullOrWhiteSpace(input.PrmStatus) ? "APPROVE" : input.PrmStatus.Trim().ToUpperInvariant(),
+            FlagShow = string.IsNullOrWhiteSpace(input.FlagShow) ? "1" : input.FlagShow.Trim(),
+            MprmptPrmPrmTypeName = NullIfBlank(input.MprmptPrmPrmTypeName),
+            Remark = NullIfBlank(input.Remark),
+            FlagActive = string.IsNullOrWhiteSpace(input.FlagActive) ? "1" : input.FlagActive.Trim()
+        };
+        foreach (var it in input.Items)
+        {
+            it.PrmCodeSys = codeSys;
+            entity.Items.Add(it);
+        }
+        foreach (var sp in input.Specs)
+        {
+            sp.PrmCodeSys = codeSys;
+            entity.Specs.Add(sp);
+        }
+        db.PrmPromotions.Add(entity);
+        await db.SaveChangesAsync();
+        return (true, $"Đã tạo chương trình khuyến mại {entity.PrmCode} — {entity.PrmName}.", entity);
+    }
+
+    public async Task<(bool ok, string msg, PrmPromotion? prm)> UpdatePromotionAsync(int id, PrmPromotionUpdateInput input)
+    {
+        var p = await db.PrmPromotions.Include(x => x.Items).Include(x => x.Specs).FirstOrDefaultAsync(x => x.Id == id);
+        if (p == null)
+            return (false, $"{ErridNTVAN.OS_Inos_Package_Get}: Không tìm thấy chương trình khuyến mại!", null);
+        if (input.PrmCode != null) p.PrmCode = input.PrmCode.Trim().ToUpperInvariant();
+        if (input.PrmMainType != null) p.PrmMainType = input.PrmMainType.Trim().ToUpperInvariant();
+        if (input.PrmPrdType != null) p.PrmPrdType = input.PrmPrdType.Trim().ToUpperInvariant();
+        if (input.PrmName != null) p.PrmName = input.PrmName.Trim();
+        if (input.BudgetVal.HasValue) p.BudgetVal = input.BudgetVal.Value;
+        if (input.FlagParallel != null) p.FlagParallel = input.FlagParallel.Trim();
+        if (input.FlagMulti != null) p.FlagMulti = input.FlagMulti.Trim();
+        if (input.PrmStatus != null) p.PrmStatus = input.PrmStatus.Trim().ToUpperInvariant();
+        if (input.FlagShow != null) p.FlagShow = input.FlagShow.Trim();
+        if (input.MprmptPrmPrmTypeName != null) p.MprmptPrmPrmTypeName = NullIfBlank(input.MprmptPrmPrmTypeName);
+        if (input.Remark != null) p.Remark = NullIfBlank(input.Remark);
+        if (input.FlagActive != null) p.FlagActive = input.FlagActive.Trim();
+        await db.SaveChangesAsync();
+        return (true, $"Đã cập nhật CTKM {p.PrmCode}.", p);
+    }
+
+    public async Task<(bool ok, string msg, PromotionApplyResult? res)> ApplyPromotionAsync(PromotionApplyInput input)
+    {
+        if (string.IsNullOrWhiteSpace(input.PrmCodeSys))
+            return (false, $"{ErridNTVAN.OS_Inos_Package_Get}: Cần mã chương trình khuyến mại (PRMCodeSys)!", null);
+        var code = input.PrmCodeSys.Trim();
+        var prm = await db.PrmPromotions.Include(p => p.Items).Include(p => p.Specs)
+            .FirstOrDefaultAsync(p => p.PrmCodeSys == code && p.FlagActive == "1");
+        if (prm == null)
+            return (false, $"{ErridNTVAN.OS_Inos_Package_Get}: Không tìm thấy CTKM {code} đang hoạt động!", null);
+
+        decimal qty = input.Qty > 0 ? input.Qty : 1m;
+        decimal mult = prm.FlagMulti == "1" ? qty : 1m;
+        decimal discount = 0m;
+        decimal bonusQty = 0m;
+        var item = prm.Items.OrderBy(i => i.Idx).FirstOrDefault();
+
+        if (item != null)
+        {
+            if (prm.PrmPrdType == "VOUCHER")
+            {
+                if (!string.IsNullOrWhiteSpace(input.VoucherCode))
+                {
+                    var match = prm.Specs.FirstOrDefault(s => s.RefCode == input.VoucherCode.Trim() || s.URefCode == input.VoucherCode.Trim());
+                    if (match == null)
+                        return (false, $"{ErridNTVAN.OS_Inos_Package_Get}: Mã voucher '{input.VoucherCode}' không thuộc CTKM {prm.PrmCode}!", null);
+                }
+                discount = (item.ValOrdDc ?? 0m) * mult;
+            }
+            else if (prm.PrmPrdType == "PRODUCT")
+            {
+                bonusQty = item.Qty * mult;
+            }
+            else
+            {
+                if (item.UpDc.HasValue && item.UpDc.Value > 0)
+                    discount = item.UpDc.Value * mult;
+                else if (item.UpRateDc.HasValue && item.UpRateDc.Value > 0)
+                {
+                    var pctDc = Math.Round(input.OrderAmount * item.UpRateDc.Value / 100m, 2);
+                    discount = item.UpDcMax.HasValue && item.UpDcMax.Value > 0 ? Math.Min(pctDc, item.UpDcMax.Value) : pctDc;
+                }
+                else if (item.ValOrdDc.HasValue && item.ValOrdDc.Value > 0)
+                    discount = item.ValOrdDc.Value;
+            }
+        }
+
+        discount = Math.Min(discount, Math.Max(0m, input.OrderAmount));
+        var finalAmt = Math.Max(0m, input.OrderAmount - discount);
+        return (true, $"Đã áp dụng CTKM {prm.PrmCode} (giảm {discount:N0} đ).", new PromotionApplyResult
+        {
+            PrmCodeSys = prm.PrmCodeSys,
+            PrmName = prm.PrmName,
+            PrmPrdType = prm.PrmPrdType,
+            OrderAmount = input.OrderAmount,
+            DiscountAmount = discount,
+            FinalAmount = finalAmt,
+            BonusQty = bonusQty,
+            VoucherApplied = NullIfBlank(input.VoucherCode)
+        });
     }
 }

@@ -1,0 +1,96 @@
+@using MiniTVAN.Models
+@using MiniTVAN.Services
+@model List<Invoice>
+@{
+    ViewData["Title"] = "Danh sách hóa đơn theo mẫu (LoadInvoice)";
+    var templates = ViewBag.Templates as List<TempInvoiceMauHdDto> ?? new();
+    string tInvoiceCode = ViewBag.TInvoiceCode as string ?? "";
+    string networkId = ViewBag.NetworkId as string ?? "";
+    int page = ViewBag.Page is int p ? p : 1;
+    int pageSize = ViewBag.PageSize is int ps ? ps : 20;
+    int totalCount = ViewBag.TotalCount is int tc ? tc : Model.Count;
+    int totalPages = ViewBag.TotalPages is int tp ? tp : 1;
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h1 class="h4 mb-1 fw-bold">Hóa đơn phát sinh theo mẫu — port 1:1 LoadInvoice.cshtml — Invoice_Invoice</h1>
+        <div class="text-muted small">Nguồn: <code>idN.TVAN.WebAdmin/Views/Invoice_TempInvoice/LoadInvoice.cshtml</code> · Truy xuất hóa đơn theo <code>TInvoiceCode</code> &amp; <code>NetworkID</code></div>
+    </div>
+    <a href="/Invoice_Invoice/LoadMauHD" class="btn btn-outline-primary btn-sm">Quay lại DS Mẫu HĐ</a>
+</div>
+
+<div class="card p-3 mb-3">
+    <form method="get" action="/Invoice_TempInvoice/LoadInvoice" class="row g-2 align-items-end">
+        <div class="col-md-5">
+            <label class="form-label small fw-semibold">Mã mẫu hóa đơn (TInvoiceCode)</label>
+            <select name="tInvoiceCode" class="form-select form-select-sm">
+                <option value="">-- Tất cả mẫu --</option>
+                @foreach (var t in templates)
+                {
+                    <option value="@t.TInvoiceCode" selected="@(tInvoiceCode == t.TInvoiceCode)">@t.TInvoiceCode — @t.FormNo / @t.Symbol (@t.TInvoiceName)</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-5">
+            <label class="form-label small fw-semibold">NetworkID (Exact)</label>
+            <input name="networkId" class="form-control form-control-sm" value="@networkId" placeholder="VD: NET-..." />
+        </div>
+        <div class="col-md-2 text-end">
+            <button type="submit" class="btn btn-primary btn-sm w-100">Tìm hóa đơn</button>
+        </div>
+    </form>
+</div>
+
+<div class="card p-3">
+    <div class="table-responsive">
+        <table class="table table-sm table-bordered table-hover mb-2">
+            <thead class="table-light">
+                <tr>
+                    <th>InvoiceCode</th>
+                    <th>TInvoiceCode</th>
+                    <th>Mẫu / KH</th>
+                    <th>Số HĐ</th>
+                    <th>Người mua</th>
+                    <th class="text-end">Tiền hàng</th>
+                    <th class="text-end">Tiền thuế</th>
+                    <th class="text-end">Tổng cộng</th>
+                    <th>Trạng thái</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var inv in Model)
+                {
+                    <tr>
+                        <td><code>@inv.InvoiceCode</code></td>
+                        <td><code>@inv.TInvoiceCode</code></td>
+                        <td>@inv.FormNo / @inv.Symbol</td>
+                        <td>@inv.No</td>
+                        <td>@inv.BuyerName (@inv.BuyerMst)</td>
+                        <td class="text-end">@inv.Amount.ToString("N0")</td>
+                        <td class="text-end">@inv.VatAmount.ToString("N0")</td>
+                        <td class="text-end fw-semibold">@inv.Total.ToString("N0")</td>
+                        <td><span class="badge bg-secondary">@inv.Status</span></td>
+                        <td class="text-end"><a class="btn btn-outline-primary btn-xs" href="/Invoice/LoadTableHangHoa/@inv.Id">Xem HH</a></td>
+                    </tr>
+                }
+                @if (Model.Count == 0)
+                {
+                    <tr><td colspan="10" class="text-center text-muted py-3">Không có hóa đơn thuộc mẫu đã chọn.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <div class="d-flex justify-content-between align-items-center small">
+        <span>Tổng: @totalCount hóa đơn · Trang @(page) / @totalPages</span>
+        <div class="btn-group btn-group-sm">
+            @for (int i = 1; i <= totalPages; i++)
+            {
+                var cls = i == page ? "btn btn-primary" : "btn btn-outline-secondary";
+                <a class="@cls" href="/Invoice_TempInvoice/LoadInvoice?tInvoiceCode=@Uri.EscapeDataString(tInvoiceCode)&networkId=@Uri.EscapeDataString(networkId)&page=@i&pageSize=@pageSize">@i</a>
+            }
+        </div>
+    </div>
+</div>

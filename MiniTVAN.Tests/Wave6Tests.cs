@@ -89,7 +89,7 @@ public class Wave6Tests
                 Details = new List<InvoiceDtl> { new() { InvoiceDtlType = InvoiceDtlTypes.Discount, SpecName = "CK Q4", Qty = 1, UnitPrice = 1_000_000m, VatRateCode = "VAT10" } }
             });
             Assert.False(badCktm);
-            Assert.Contains("ERR_CKTM_DECLARE_NO_REQUIRED", errCktm);
+            Assert.Contains(ErridNTVAN.Invoice_Invoice_SaveX_InvalidFlagCKTM, errCktm);
         }
     }
 
@@ -148,14 +148,14 @@ public class Wave6Tests
                 TtType = "TT78", InvoiceNntTypeCode = "T", Kttc = "A", TInvoiceName = "Mẫu lỗi"
             });
             Assert.False(badKttc);
-            Assert.Contains("ERR_KTTC_INVALID", errKttc);
+            Assert.Contains(ErridNTVAN.Invoice_TempInvoice_CheckFormatSign, errKttc);
 
             var (okTemp, _, temp) = await svc.CreateTempInvoiceFromTtTypeAsync(new TempInvoiceFromTtTypeInput
             {
-                Mst = "0101243150", TtType = "TT78", InvoiceNntTypeCode = "T", Kttc = "w6", TInvoiceName = "Mẫu TT78 W6"
+                Mst = "0101243150", TtType = "TT78", InvoiceNntTypeCode = "T", Kttc = "wa", TInvoiceName = "Mẫu TT78 W6"
             });
             Assert.True(okTemp);
-            Assert.EndsWith("TW6", temp!.Symbol);
+            Assert.EndsWith("TWA", temp!.Symbol);
 
             var byType = await svc.TempInvoicesByTypeAsync("01GTKT", "DRAFT", "0101243150");
             Assert.Single(byType);
@@ -244,6 +244,120 @@ public class Wave6Tests
             // Exact lookup log
             Assert.Empty(await svc.DmsSignLogsAsync(osDmsRefNo: "DMS-W6-"));
             Assert.NotEmpty(await svc.DmsSignLogsAsync(osDmsRefNo: "DMS-W6-001"));
+        }
+    }
+
+    [Fact]
+    public async Task Wave6_AuditFixes_DeleteRecalc_VatRateCode_ImportGroup_FormInfoFull_And_DmsGuards()
+    {
+        var (db, svc, conn) = NewSvc();
+        using (conn)
+        {
+            var (_, _, nntId) = await svc.CreateNntAsync(new Nnt
+            {
+                Mst = "0101243150", Name = "Cty Audit Fix W6", RegStatus = RegStatus.Registered, CaNumber = "SERIAL-AF6"
+            });
+
+            // Fix 2+3: DeleteInvoiceDetailAsync recalcs parent invoice totals & UpdateInvoiceDetailPartialAsync maps VatRateCode -> VatRate
+            var (_, _, invId) = await svc.CreateInvoiceAsync(new Invoice
+            {
+                NntId = nntId, Symbol = "1C26TAA", No = "00000888", BuyerName = "Khách Fix", FormNo = "1", Amount = 1_500_000m
+            });
+            var (okSave, _, savedInv) = await svc.SaveInvoiceDetailsTableAsync(invId, new SaveHangHoaInput
+            {
+                Details = new List<InvoiceDtl>
+                {
+                    new() { SpecName = "SP A", Qty = 1, UnitPrice = 1_000_000m, VatRateCode = "VAT10" },
+                    new() { SpecName = "SP B", Qty = 1, UnitPrice = 500_000m, VatRateCode = "VAT10" }
+                }
+            });
+            Assert.True(okSave);
+            Assert.Equal(2, savedInv!.Details.Count);
+            Assert.Equal(1_650_000m, savedInv.Total);
+
+            var secondDetailId = savedInv.Details.OrderBy(d => d.Idx).Last().Id;
+            var (okUpd, _, updDtl) = await svc.UpdateInvoiceDetailPartialAsync(secondDetailId, new InvoiceDtlPatchInput
+            {
+                VatRateCode = "VAT8"
+            });
+            Assert.True(okUpd);
+            Assert.Equal(8m, updDtl!.VatRate);
+
+            var (okDel, _) = await svc.DeleteInvoiceDetailAsync(secondDetailId);
+            Assert.True(okDel);
+            var afterDel = await svc.GetInvoiceAsync(invId);
+            Assert.Equal(1_100_000m, afterDel!.Total);
+            Assert.Equal(1_000_000m, afterDel.ValGoodsVat10);
+
+            // Fix 4: ImportExcel 13 new columns + grouping multiple rows sharing InvoiceCode into 1 multi-detail invoice
+            var (okImp, _, impRows) = await svc.ImportExcelRowsAsync(new List<InvoiceImportRow>
+            {
+                new()
+                {
+                    InvoiceCode = "GRP_MULTI_01", CustomerNntName = "Cty Mua Gom", SpecName = "Dòng 1", Qty = 1, UnitPrice = 200_000m,
+                    VatRateCode = "VAT10", InvoiceCf6 = "CF6-A", InventoryCode = "INV-01", InvoiceDcf1 = "DCF1-A", RemarkDtl = "Note1"
+                },
+                new()
+                {
+                    InvoiceCode = "GRP_MULTI_01", CustomerNntName = "Cty Mua Gom", SpecName = "Dòng 2", Qty = 2, UnitPrice = 100_000m,
+                    VatRateCode = "VAT8", InvoiceCf10 = "CF10-B", InvoiceDcf5 = "DCF5-B"
+                }
+            }, "BATCH-AF6");
+            Assert.True(okImp);
+            Assert.Equal("CF6-A", impRows[0].InvoiceCf6);
+            Assert.Equal("CF10-B", impRows[1].InvoiceCf10);
+
+            var (okGroupCount, failGroupCount, _, _) = await svc.SaveImportedInvoicesAsync(impRows.Select(r => r.Id).ToList(), allocateNoAndIssue: false);
+            Assert.Equal(2, okGroupCount);
+            Assert.Equal(0, failGroupCount);
+            var groupedInvoices = await db.Invoices.Include(i => i.Details).Where(i => i.BuyerName == "Cty Mua Gom").ToListAsync();
+            Assert.Single(groupedInvoices);
+            Assert.Equal(2, groupedInvoices[0].Details.Count);
+
+            // Fix 5: KTTC must match [A-Z]{2} & InvoiceNntTypeCode must exist in MstInvoiceNntTypes
+            db.MstInvoiceNntTypes.Add(new MstInvoiceNntType { InvoiceNntTypeCode = "T", Desc = "DN", TtType = "TT78", FlagActive = "1" });
+            await db.SaveChangesAsync();
+            var (badKttcRegex, errRegex, _) = await svc.CreateTempInvoiceFromTtTypeAsync(new TempInvoiceFromTtTypeInput
+            {
+                TtType = "TT78", InvoiceNntTypeCode = "T", Kttc = "12", TInvoiceName = "Lỗi KTTC số"
+            });
+            Assert.False(badKttcRegex);
+            Assert.Contains(ErridNTVAN.Invoice_TempInvoice_CheckFormatSign, errRegex);
+
+            // Fix 6: FormInfoFull mandatory ProvinceCode / DistrictCode / GovTaxId
+            var (badForm, errForm, _) = await svc.SaveFormInfoFullAsync(nntId, new FormInfoFullInput
+            {
+                Mst = "0101243150", NntFullName = "Cty Thiếu Địa Bàn", ShortName = "SHORT", PresentBy = "A", NntPosition = "GĐ", NntAddress = "HN",
+                ProvinceCode = "", DistrictCode = "", GovTaxId = ""
+            });
+            Assert.False(badForm);
+            Assert.Contains(ErridNTVAN.Mst_Province_CheckDB_ProvinceNotFound, errForm);
+
+            // Fix 7 & 8: DMS 60-day signing guard & MultiSignCode=="2" draft invoice rollback
+            var (_, _, dms) = await svc.CreateDmsInvoiceAsync(new DmsInvoice
+            {
+                RefId = "DMS-AF-60D", TransactionId = "TXAF60", TaxCode = "0101243150",
+                BuyerName = "Khách DMS Rollback", TotalAmountWithoutVat = 500_000m, VatRate = 10m
+            });
+            var (okCr, _, signData) = await svc.DmsCreateInvoiceForSignAsync(dms!.Id, "SERIAL-AF6");
+            Assert.True(okCr);
+
+            var (badDate, errDate, _) = await svc.DmsSaveSignedDocumentAndSendMailAsync(new DmsSaveSignedDocInput
+            {
+                DmsInvoiceId = dms.Id, SerialNumberCa = "SERIAL-AF6", SignedDate = DateTime.UtcNow.AddDays(-75)
+            });
+            Assert.False(badDate);
+            Assert.Contains(ErridNTVAN.Invoice_Invoice_Approved_InvalidSignedDate, errDate);
+
+            var linkedId = signData!.InvoiceId;
+            Assert.True(linkedId > 0);
+            var (okCancelMulti, _, _) = await svc.DmsUpdateMultiSignStatusAsync(new List<DmsMultiSignItemInput>
+            {
+                new() { DmsInvoiceId = dms.Id, SignStatus = "FAILED", DetailErr = "User cancelled" }
+            }, "2");
+            Assert.True(okCancelMulti);
+            var rolledBackInv = await db.Invoices.IgnoreQueryFilters().FirstOrDefaultAsync(i => i.Id == linkedId);
+            Assert.Null(rolledBackInv);
         }
     }
 }

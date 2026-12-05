@@ -711,11 +711,17 @@ public class InvoiceImportRow : IOrgOwned
     public decimal CurrencyRate { get; set; } = 1m;    // CurrencyRate — Tỷ giá
     public string? GovIdType { get; set; }             // GovIDType — Loại giấy tờ
     public string? GovId { get; set; }                 // GovID — Số giấy tờ
-    public string? InvoiceCf1 { get; set; }            // InvoiceCF1..5 — Trường tùy chỉnh
+    public string? InvoiceCf1 { get; set; }            // InvoiceCF1..10 — Trường tùy chỉnh
     public string? InvoiceCf2 { get; set; }
     public string? InvoiceCf3 { get; set; }
     public string? InvoiceCf4 { get; set; }
     public string? InvoiceCf5 { get; set; }
+    public string? InvoiceCf6 { get; set; }
+    public string? InvoiceCf7 { get; set; }
+    public string? InvoiceCf8 { get; set; }
+    public string? InvoiceCf9 { get; set; }
+    public string? InvoiceCf10 { get; set; }
+    public string InvoiceDtlType { get; set; } = InvoiceDtlTypes.Goods; // InvoiceDtlType — Loại dòng hàng hóa (GOODS/FEES/DISCOUNT/NOTES...)
     public string? SpecCode { get; set; }              // SpecCode — Mã hàng hóa
     public string SpecName { get; set; } = "";         // SpecName — Tên hàng hóa dịch vụ
     public string VatRateCode { get; set; } = "VAT10"; // VATRateCode — Mã thuế suất
@@ -726,8 +732,15 @@ public class InvoiceImportRow : IOrgOwned
     public decimal Qty { get; set; } = 1m;             // Qty — Số lượng
     public decimal ValInvoice { get; set; }            // ValInvoice — Thành tiền hàng hóa
     public decimal ValTax { get; set; }                // ValTax — Tiền thuế GTGT
+    public string? InventoryCode { get; set; }         // InventoryCode — Mã kho hàng hóa
     public decimal DiscountRate { get; set; }          // DiscountRate — Tỷ lệ chiết khấu
     public decimal ValDiscount { get; set; }           // ValDiscount — Tiền chiết khấu
+    public string? RemarkDtl { get; set; }             // RemarkDtl — Ghi chú dòng chi tiết
+    public string? InvoiceDcf1 { get; set; }           // InvoiceDCF1..5 — Trường tùy chỉnh dòng chi tiết
+    public string? InvoiceDcf2 { get; set; }
+    public string? InvoiceDcf3 { get; set; }
+    public string? InvoiceDcf4 { get; set; }
+    public string? InvoiceDcf5 { get; set; }
     public decimal ValGoodsNotDeclareTax { get; set; } // ValGoodsNotDeclareTax — Tiền hàng KKKNT
     public decimal ValGoodsNotTaxable { get; set; }    // ValGoodsNotTaxable — Tiền hàng KCT
     public decimal ValGoodsNotChargeTax { get; set; }  // ValGoodsNotChargeTax — Tiền hàng 0%
@@ -747,6 +760,252 @@ public class InvoiceImportRow : IOrgOwned
     public int? CreatedInvoiceId { get; set; }         // ID hóa đơn chính thức sau khi cấp số
     public string? CreateBy { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
+// ===== Wave 7 Entities & Hằng mã lỗi thật ErridNTVAN từ V22.Dev/idN.TVAN.Constants =====
+public static class ErridNTVAN
+{
+    // Invoice_Invoice
+    public const string Invoice_Invoice_CheckDB_InvoiceNotFound = "ErridNTVAN.Invoice_Invoice_CheckDB_InvoiceNotFound";
+    public const string Invoice_Invoice_CheckDB_CheckDB_InvoiceStatusNotMatched = "ErridNTVAN.Invoice_Invoice_CheckDB_CheckDB_InvoiceStatusNotMatched";
+    public const string Invoice_Invoice_SaveX_StatusNotMatched = "ErridNTVAN.Invoice_Invoice_SaveX_StatusNotMatched";
+    public const string Invoice_Invoice_SaveX_Input_InvoiceTblNotFound = "ErridNTVAN.Invoice_Invoice_SaveX_Input_InvoiceTblNotFound";
+    public const string Invoice_Invoice_SaveX_Input_InvoiceDtlTblNotFound = "ErridNTVAN.Invoice_Invoice_SaveX_Input_InvoiceDtlTblNotFound";
+    public const string Invoice_Invoice_SaveX_Input_InvoiceDtlTblInvalid = "ErridNTVAN.Invoice_Invoice_SaveX_Input_InvoiceDtlTblInvalid";
+    public const string Invoice_Invoice_SaveX_InvalidFlagCKTM = "ErridNTVAN.Invoice_Invoice_SaveX_InvalidFlagCKTM";
+    public const string Invoice_Invoice_SaveX_Invalid_MstCustomerNNT_NotFound = "ErridNTVAN.Invoice_Invoice_SaveX_Invalid_MstCustomerNNT_NotFound";
+    public const string Invoice_Invoice_SaveX_Invalid_MstNNT_NotFound = "ErridNTVAN.Invoice_Invoice_SaveX_Invalid_MstNNT_NotFound";
+    public const string Invoice_Invoice_Calc = "ErridNTVAN.Invoice_Invoice_Calc";
+    public const string Invoice_Invoice_Approved_InvalidSignedDate = "ErridNTVAN.Invoice_Invoice_Approved_InvalidSignedDate";
+
+    // Mst_CustomerNNT
+    public const string Mst_CustomerNNT_CheckDB_CustomerNNTNotFound = "ErridNTVAN.Mst_CustomerNNT_CheckDB_CustomerNNTNotFound";
+
+    // Invoice_TempInvoice & Invoice_TempGroup & Mst_InvoiceType
+    public const string Invoice_TempInvoice_CheckDB_TempInvoiceNotFound = "ErridNTVAN.Invoice_TempInvoice_CheckDB_TempInvoiceNotFound";
+    public const string Invoice_TempInvoice_CheckFormatSign = "ErridNTVAN.Invoice_TempInvoice_CheckFormatSign";
+    public const string Invoice_TempInvoice_SaveX = "ErridNTVAN.Invoice_TempInvoice_SaveX";
+    public const string Invoice_TempInvoice_SaveX_InvalidTInvoiceCode = "ErridNTVAN.Invoice_TempInvoice_SaveX_InvalidTInvoiceCode";
+    public const string Invoice_TempInvoice_SaveX_InvalidFormNo = "ErridNTVAN.Invoice_TempInvoice_SaveX_InvalidFormNo";
+    public const string Invoice_TempInvoice_SaveX_InvalidSign = "ErridNTVAN.Invoice_TempInvoice_SaveX_InvalidSign";
+    public const string Invoice_TempGroup_CheckDB_InvoiceTGroupCodeNotFound = "ErridNTVAN.Invoice_TempGroup_CheckDB_InvoiceTGroupCodeNotFound";
+    public const string Invoice_TempGroup_CheckDB_InvoiceTGroupCodeExist = "ErridNTVAN.Invoice_TempGroup_CheckDB_InvoiceTGroupCodeExist";
+    public const string Invoice_TempGroup_Create_InvalidInvoiceTGroupCode = "ErridNTVAN.Invoice_TempGroup_Create_InvalidInvoiceTGroupCode";
+    public const string Invoice_TempGroup_Create_InvalidInvoiceTGroupName = "ErridNTVAN.Invoice_TempGroup_Create_InvalidInvoiceTGroupName";
+    public const string Mst_InvoiceType_CheckDB_InvoiceTypeNotFound = "ErridNTVAN.Mst_InvoiceType_CheckDB_TempInvoiceNotFound";
+    public const string Mst_InvoiceType_CheckDB_InvoiceTypeExist = "ErridNTVAN.Mst_InvoiceType_CheckDB_TempInvoiceExist";
+
+    // Mst_NNT & Mst_OrgCKS & Mst_Province & Mst_District & Mst_GovTaxID
+    public const string Mst_NNT_CheckDB_NNTNotFound = "ErridNTVAN.Mst_NNT_CheckDB_NNTNotFound";
+    public const string Mst_NNT_CheckDB_NNTExist = "ErridNTVAN.Mst_NNT_CheckDB_NNTExist";
+    public const string Mst_NNT_Create_InvalidMST = "ErridNTVAN.Mst_NNT_Create_InvalidNNTCode";
+    public const string Mst_NNT_Create_InvalidNNTFullName = "ErridNTVAN.Mst_NNT_Create_InvalidNNTFullName";
+    public const string Mst_NNT_Create_InvalidNNTAddress = "ErridNTVAN.Mst_NNT_Create_InvalidNNTAddress";
+    public const string Mst_NNT_Create_InvalidPresentBy = "ErridNTVAN.Mst_NNT_Create_InvalidPresentBy";
+    public const string Mst_NNT_Create_InvalidNNTPosition = "ErridNTVAN.Mst_NNT_Create_InvalidNNTPosition";
+    public const string Mst_NNT_Create_InvalidContactName = "ErridNTVAN.Mst_NNT_Create_InvalidContactName";
+    public const string Mst_NNT_Create_InvalidContactPhone = "ErridNTVAN.Mst_NNT_Create_InvalidContactPhone";
+    public const string Mst_NNT_Create_InvalidContactEmail = "ErridNTVAN.Mst_NNT_CMst_NNT_Create_InvalidContactEmailreate_Invalid";
+    public const string Mst_NNT_Update = "ErridNTVAN.Mst_NNT_Update";
+    public const string Mst_NNT_Update_InvalidMST = "ErridNTVAN.Mst_NNT_Update_InvalidNNTCode";
+    public const string Mst_OrgCKS_CheckDB_OrganNotFound = "ErridNTVAN.Mst_OrgCKS_CheckDB_OrganNotFound";
+    public const string Mst_Province_CheckDB_ProvinceNotFound = "ErridNTVAN.Mst_Province_CheckDB_ProvinceNotFound";
+    public const string Mst_Province_CheckDB_ProvinceExist = "ErridNTVAN.Mst_Province_CheckDB_ProvinceExist";
+    public const string Mst_Province_Create_InvalidProvinceCode = "ErridNTVAN.Mst_Province_Create_InvalidProvinceCode";
+    public const string Mst_Province_Create_InvalidProvinceName = "ErridNTVAN.Mst_Province_Create_InvalidProvinceName";
+    public const string Mst_District_CheckDB_DistrictNotFound = "ErridNTVAN.Mst_District_CheckDB_DistrictNotFound";
+    public const string Mst_District_CheckDB_DistrictExist = "ErridNTVAN.Mst_District_CheckDB_DistrictExist";
+    public const string Mst_District_Create_InvalidDistrictCode = "ErridNTVAN.Mst_District_Create_InvalidDistrictCode";
+    public const string Mst_District_Create_InvalidDistrictName = "ErridNTVAN.Mst_District_Create_InvalidDistrictName";
+    public const string Mst_GovTaxID_CheckDB_GovTaxIDNotFound = "ErridNTVAN.Mst_GovTaxID_CheckDB_GovTaxIDNotFound";
+
+    // OS_Invoice_InvoiceTemp (DMS) & Prd_ProductID & License & Register
+    public const string OS_Invoice_InvoiceTemp_CheckDB_InvoiceNotFound = "ErridNTVAN.OS_Invoice_InvoiceTemp_CheckDB_InvoiceNotFound";
+    public const string OS_Invoice_InvoiceTemp_UpdMultiSignStatus_Input_OS_Invoice_InvoiceTemptblNotFound = "ErridNTVAN.OS_Invoice_InvoiceTemp_UpdMultiSignStatus_Input_OS_Invoice_InvoiceTemptblNotFound";
+    public const string Prd_ProductID_CheckDB_ProductIDNotFound = "ErridNTVAN.Prd_ProductID_CheckDB_ProductIDNotFound";
+    public const string Prd_ProductID_CheckDB_ProductIDExist = "ErridNTVAN.Prd_ProductID_CheckDB_ProductIDExist";
+    public const string Prd_ProductID_Create_InvalidProductID = "ErridNTVAN.Prd_ProductID_Create_InvalidProductID";
+    public const string Rpt_InvoiceForDashboard = "ErridNTVAN.Rpt_InvoiceForDashboard";
+    public const string Invoice_license_CheckDB_licenseNotFound = "ErridNTVAN.Invoice_license_CheckDB_licenseNotFound";
+    public const string Invoice_license_IncreaseQtyX_InvalidQty = "ErridNTVAN.Invoice_license_IncreaseQtyX_InvalidQty";
+    public const string Inos_AccountService_Register = "ErridNTVAN.Inos_AccountService_Register";
+    public const string Mst_Org_Create_InvalidOrgID = "ErridNTVAN.Mst_Org_Create_InvalidOrgID";
+    public const string OS_Inos_Package_Get = "ErridNTVAN.OS_Inos_Package_Get";
+}
+
+// Danh mục Tỉnh/Thành phố — bảng nguồn Mst_Province (Const.Main.cs:740-745, port 1:1 Invoice_Invoice/LoadProvince.cshtml)
+public class MstProvince : IOrgOwned
+{
+    public int Id { get; set; }
+    public Guid OrgId { get; set; }
+    public string ProvinceCode { get; set; } = "";   // ProvinceCode — Mã tỉnh/thành phố
+    public string ProvinceName { get; set; } = "";   // ProvinceName — Tên tỉnh/thành phố
+    public string FlagActive { get; set; } = "1";    // FlagActive — Cờ hoạt động ("1"/"0")
+    public DateTime? LogLuDTimeUtc { get; set; }     // LogLUDTimeUTC — Thời điểm cập nhật cuối
+    public string? LogLuBy { get; set; }             // LogLUBy — Người cập nhật cuối
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
+// Danh mục Quận/Huyện/Xã/Phường — bảng nguồn Mst_District (Const.Main.cs:727-733, port 1:1 Invoice_Invoice/LoadDistrict.cshtml)
+public class MstDistrict : IOrgOwned
+{
+    public int Id { get; set; }
+    public Guid OrgId { get; set; }
+    public string DistrictCode { get; set; } = "";   // DistrictCode — Mã quận/huyện/phường/xã
+    public string ProvinceCode { get; set; } = "";   // ProvinceCode — Mã tỉnh/thành phố cha
+    public string DistrictName { get; set; } = "";   // DistrictName — Tên quận/huyện/phường/xã
+    public string FlagActive { get; set; } = "1";    // FlagActive — Cờ hoạt động ("1"/"0")
+    public DateTime? LogLuDTimeUtc { get; set; }     // LogLUDTimeUTC — Thời điểm cập nhật cuối
+    public string? LogLuBy { get; set; }             // LogLUBy — Người cập nhật cuối
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
+// Danh mục Loại hóa đơn — bảng nguồn Mst_InvoiceType (Const.Main.cs:1392-1402, port 1:1 Invoice_TempInvoice/LoadInvoiceType.cshtml)
+public class MstInvoiceType : IOrgOwned
+{
+    public int Id { get; set; }
+    public Guid OrgId { get; set; }
+    public string InvoiceType { get; set; } = "";    // InvoiceType — Mã loại hóa đơn (01GTKT, 02GTTT, 07KPTQ...)
+    public string? NetworkId { get; set; }           // NetworkID — Mã mạng lưới
+    public string InvoiceTypeName { get; set; } = ""; // InvoiceTypeName — Tên loại hóa đơn
+    public string? Remark { get; set; }              // Remark — Ghi chú
+    public string FlagActive { get; set; } = "1";    // FlagActive — Cờ hoạt động ("1"/"0")
+    public string TtType { get; set; } = "TT78";     // TTType — Thông tư áp dụng (TT78/TT32)
+    public DateTime? LogLuDTimeUtc { get; set; }     // LogLUDTimeUTC — Thời điểm cập nhật cuối
+    public string? LogLuBy { get; set; }             // LogLUBy — Người cập nhật cuối
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
+// Danh mục Sản phẩm định danh / Số khung số máy — bảng nguồn Prd_ProductID (Const.Main.cs:623-651, port 1:1 Invoice_Invoice/LoadProductID.cshtml)
+public class PrdProductId : IOrgOwned
+{
+    public int Id { get; set; }
+    public Guid OrgId { get; set; }
+    public string ProductId { get; set; } = "";      // ProductID — Mã định danh sản phẩm / Số khung
+    public string? NetworkProductIdCode { get; set; } // NetworkProductIDCode — Mã sản phẩm mạng lưới
+    public string SpecCode { get; set; } = "";       // SpecCode — Mã quy cách / hàng hóa
+    public string? MsSpecName { get; set; }          // ms_SpecName — Tên hàng hóa từ Mst_Spec
+    public string? PrdCustomFieldCode { get; set; }  // PrdCustomFieldCode — Mã nhóm thuộc tính
+    public DateTime? ProductionDate { get; set; }    // ProductionDate — Ngày sản xuất (namsx)
+    public string? LotNo { get; set; }               // LOTNo — Số lô
+    public DateTime? BuyDate { get; set; }           // BuyDate — Ngày mua
+    public string? SecretNo { get; set; }            // SecretNo — Số bí mật / Tem
+    public DateTime? WarrantyStartDate { get; set; } // WarrantyStartDate — Ngày bắt đầu bảo hành
+    public DateTime? WarrantyExpiredDate { get; set; } // WarrantyExpiredDate — Ngày hết hạn bảo hành
+    public int? WarrantyDuration { get; set; }       // WarrantyDuration — Thời hạn bảo hành (tháng)
+    public string? RefNo1 { get; set; }              // RefNo1..3, RefBiz1..3 — Chứng từ tham chiếu
+    public string? RefBiz1 { get; set; }
+    public string? RefNo2 { get; set; }
+    public string? RefBiz2 { get; set; }
+    public string? RefNo3 { get; set; }
+    public string? RefBiz3 { get; set; }
+    public string? Buyer { get; set; }               // Buyer — Người mua
+    public string ProductIdStatus { get; set; } = "ACTIVE"; // ProductIDStatus — Trạng thái sản phẩm
+    public string? CustomField1 { get; set; }        // CustomField1 — Số máy (somay)
+    public string? CustomField2 { get; set; }        // CustomField2 — Đơn giá HTC (dongiaHTC)
+    public string? CustomField3 { get; set; }        // CustomField3..5 — Trường mở rộng
+    public string? CustomField4 { get; set; }
+    public string? CustomField5 { get; set; }
+    public string? MspUnitCode { get; set; }         // msp_UnitCode — Mã đơn vị tính
+    public string? MspUnitName { get; set; }         // msp_UnitName — Tên đơn vị tính
+    public string? MsCustomField1 { get; set; }      // ms_CustomField1 — Nhãn hiệu (brandname)
+    public string FlagActive { get; set; } = "1";    // FlagActive — Cờ hoạt động ("1"/"0")
+    public DateTime? LogLuDTimeUtc { get; set; }     // LogLUDTimeUTC — Thời điểm cập nhật cuối
+    public string? LogLuBy { get; set; }             // LogLUBy — Người cập nhật cuối
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
+// Hạn mức số lượng hóa đơn License — bảng nguồn Invoice_license (port 1:1 Dashboard/DashboardLicense.cshtml)
+public class InvoiceLicense : IOrgOwned
+{
+    public int Id { get; set; }
+    public Guid OrgId { get; set; }
+    public int? NntId { get; set; }
+    public Nnt? Nnt { get; set; }
+    public string Mst { get; set; } = "";            // MST — Mã số thuế đơn vị
+    public string? NetworkId { get; set; }           // NetworkID — Mã mạng lưới
+    public string? ParentId { get; set; }            // ParentID — Mã đơn vị cha
+    public int TotalQty { get; set; }                // TotalQty — Tổng SL đã mua
+    public int TotalQtyIssued { get; set; }          // TotalQtyIssued — SL đã phát hành dải số
+    public int TotalQtyUsed { get; set; }            // TotalQtyUsed — SL hóa đơn đã sử dụng
+    public int TotalQtyCancel { get; set; }          // TotalQtyCancel — SL hóa đơn đã hủy
+    public int QtyRemain { get; set; }               // QtyRemain — SL còn lại khả dụng
+    public string FlagActive { get; set; } = "1";    // FlagActive — Trạng thái ("1"/"0")
+    public DateTime? LogLuDTimeUtc { get; set; }     // LogLUDTimeUTC — Thời điểm cập nhật cuối
+    public string? LogLuBy { get; set; }             // LogLUBy — Người cập nhật cuối
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
+// Chương trình khuyến mại — bảng nguồn Prm_Promotion (port 1:1 License/LoadProductOfPromotion.cshtml)
+public class PrmPromotion : IOrgOwned
+{
+    public int Id { get; set; }
+    public Guid OrgId { get; set; }
+    public string PrmCodeSys { get; set; } = "";     // PRMCodeSys — Mã hệ thống chương trình KM
+    public string? NetworkId { get; set; }           // NetworkID — Mã mạng lưới
+    public string PrmCode { get; set; } = "";        // PRMCode — Mã chương trình khuyến mại
+    public string PrmMainType { get; set; } = "PRODUCT"; // PRMMainType — Khuyến mại theo (PRODUCT/ORDER)
+    public string PrmPrdType { get; set; } = "PRODUCTUPDCBYQTY"; // PRMPrdType — Hình thức KM (PRODUCT/PRODUCTUPDC/VOUCHER/PRODUCTUPDCBYQTY)
+    public string PrmName { get; set; } = "";        // PRMName — Tên chương trình khuyến mại
+    public decimal BudgetVal { get; set; }           // BudgetVal — Ngân sách KM
+    public DateTime? EffDTimeStart { get; set; }     // EffDTimeStart — Thời gian bắt đầu
+    public DateTime? EffDTimeEnd { get; set; }       // EffDTimeEnd — Thời gian kết thúc
+    public string FlagParallel { get; set; } = "1";  // FlagParallel — Áp dụng đồng thời
+    public string FlagMulti { get; set; } = "0";     // FlagMulti — Nhân KM theo số lượng
+    public string FlagAllOrg { get; set; } = "1";    // FlagAllOrg — Tất cả chi nhánh
+    public string PrmStatus { get; set; } = "APPROVE"; // PRMStatus — Trạng thái CTKM
+    public string FlagShow { get; set; } = "1";      // FlagShow — Hiển thị chọn
+    public string? MprmptPrmPrmTypeName { get; set; } // mprmpt_PRMPrmTypeName — Tên hình thức KM
+    public string? Remark { get; set; }              // Remark — Mô tả
+    public string FlagActive { get; set; } = "1";    // FlagActive — Cờ hoạt động
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public List<PrmPromotionPrm> Items { get; set; } = new();
+    public List<PrmPromotionPrmSpec> Specs { get; set; } = new();
+}
+
+// Chi tiết mức ưu đãi khuyến mại — bảng nguồn Prm_PromotionPrm
+public class PrmPromotionPrm : IOrgOwned
+{
+    public int Id { get; set; }
+    public Guid OrgId { get; set; }
+    public int PrmPromotionId { get; set; }
+    public PrmPromotion? Promotion { get; set; }
+    public string PrmCodeSys { get; set; } = "";     // PRMCodeSys — Mã hệ thống CTKM
+    public int Idx { get; set; } = 1;                // Idx — Thứ tự cấu hình
+    public int MapIdx { get; set; } = 1;             // MapIdx — Nhóm dòng áp dụng
+    public decimal Qty { get; set; } = 1m;           // Qty — Số lượng tặng / điều kiện
+    public decimal? UpDc { get; set; }               // UPDc — Giảm giá sản phẩm theo tiền
+    public decimal? UpRateDc { get; set; }           // UPRateDc — Giảm giá sản phẩm theo %
+    public decimal? UpDcMax { get; set; }            // UPDcMax — Giảm giá tối đa ứng với %
+    public decimal? ValOrdDc { get; set; }           // ValOrdDc — Giảm giá đơn hàng theo tiền
+    public decimal? ValOrdRateDc { get; set; }       // ValOrdRateDc — Giảm giá đơn hàng theo %
+    public decimal? ValOrdDcMax { get; set; }        // ValOrdDcMax — Giảm giá đơn hàng tối đa
+    public string CurrencyCode { get; set; } = "VND"; // CurrencyCode — Loại tiền
+    public decimal ExchangeRate { get; set; } = 1m;  // ExchangeRate — Tỷ giá
+    public string FlagOverwriteUpSell { get; set; } = "0"; // FlagOverwriteUPSell — 1=Ghi đè giá bán, 0=Giảm giá
+    public decimal SetCountOrd { get; set; } = 1m;   // SetCountOrd — Hệ số nhân đơn hàng
+    public string FlagActive { get; set; } = "1";    // FlagActive — Cờ hoạt động
+}
+
+// Sản phẩm / Nhóm sản phẩm / Voucher thuộc CTKM — bảng nguồn Prm_PromotionPrmSpec
+public class PrmPromotionPrmSpec : IOrgOwned
+{
+    public int Id { get; set; }
+    public Guid OrgId { get; set; }
+    public int PrmPromotionId { get; set; }
+    public PrmPromotion? Promotion { get; set; }
+    public string PrmCodeSys { get; set; } = "";     // PRMCodeSys — Mã hệ thống CTKM
+    public int Idx { get; set; } = 1;                // Idx — Thứ tự cấu hình
+    public int MapIdx { get; set; } = 1;             // MapIdx — Nhóm dòng áp dụng
+    public string RefCode { get; set; } = "";        // RefCode — Mã sản phẩm / nhóm / voucher
+    public string RefType { get; set; } = "PRODUCT"; // RefType — PRODUCT / PRODUCTGROUP / VOUCHERISSUE
+    public string? URefCode { get; set; }            // U_RefCode — Mã người dùng nhập
+    public string? URefName { get; set; }            // U_RefName — Tên sản phẩm / nhóm / voucher
+    public string? UUnitCode { get; set; }           // U_UnitCode — Đơn vị tính
+    public string? UVatRateCode { get; set; }        // U_VATRateCode — Mã thuế suất
+    public decimal? UVatRate { get; set; }           // U_VATRate — Thuế suất (%)
+    public string? ProductImagePath { get; set; }    // ProductImagePath — Ảnh sản phẩm
+    public string FlagActive { get; set; } = "1";    // FlagActive — Cờ hoạt động
 }
 
 // Nhóm mẫu hóa đơn — bảng nguồn Invoice_TempGroup (Const.Main.cs:1288-1300, port 1:1 Invoice_TempInvoice/InvoiceTemGroup_Selected.cshtml)

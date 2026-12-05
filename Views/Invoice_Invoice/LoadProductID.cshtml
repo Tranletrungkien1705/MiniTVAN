@@ -1,0 +1,139 @@
+@using MiniTVAN.Models
+@model List<PrdProductId>
+@{
+    ViewData["Title"] = "Danh mục Serial / ProductID (LoadProductID)";
+    string specCode = ViewBag.SpecCode as string ?? "";
+    string q = ViewBag.Query as string ?? "";
+    bool activeOnly = ViewBag.ActiveOnly is bool b && b;
+    int page = ViewBag.Page is int p ? p : 1;
+    int pageSize = ViewBag.PageSize is int ps ? ps : 20;
+    int totalCount = ViewBag.TotalCount is int tc ? tc : Model.Count;
+    int totalPages = ViewBag.TotalPages is int tp ? tp : 1;
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h1 class="h4 mb-1 fw-bold">Quản lý mã định danh sản phẩm / Serial — port 1:1 LoadProductID.cshtml — Prd_ProductID</h1>
+        <div class="text-muted small">Nguồn: <code>idN.TVAN.Web/Views/Invoice_Invoice/LoadProductID.cshtml</code> · Bảo hành, số lô, SecretNo &amp; truy xuất ProductID</div>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-md-4">
+        <div class="card p-3">
+            <h6 class="fw-bold mb-2">Thêm Serial / ProductID mới</h6>
+            <form method="post" action="/Invoice_Invoice/LoadProductID" class="row g-2">
+                @Html.AntiForgeryToken()
+                <div class="col-6">
+                    <label class="form-label small fw-semibold">ProductID *</label>
+                    <input name="ProductId" class="form-control form-control-sm" required placeholder="SN-2026-001" />
+                </div>
+                <div class="col-6">
+                    <label class="form-label small fw-semibold">Mã hàng (SpecCode) *</label>
+                    <input name="SpecCode" class="form-control form-control-sm" required value="@specCode" placeholder="SP001" />
+                </div>
+                <div class="col-8">
+                    <label class="form-label small fw-semibold">Tên hàng (ms_SpecName)</label>
+                    <input name="MsSpecName" class="form-control form-control-sm" placeholder="Tên sản phẩm..." />
+                </div>
+                <div class="col-4">
+                    <label class="form-label small fw-semibold">ĐVT</label>
+                    <input name="MspUnitName" class="form-control form-control-sm" value="Cái" />
+                </div>
+                <div class="col-6">
+                    <label class="form-label small fw-semibold">Số lô (LotNo)</label>
+                    <input name="LotNo" class="form-control form-control-sm" />
+                </div>
+                <div class="col-6">
+                    <label class="form-label small fw-semibold">Mã bí mật (SecretNo)</label>
+                    <input name="SecretNo" class="form-control form-control-sm" />
+                </div>
+                <div class="col-6">
+                    <label class="form-label small fw-semibold">Thời hạn BH (tháng)</label>
+                    <input name="WarrantyDuration" type="number" class="form-control form-control-sm" value="12" />
+                </div>
+                <div class="col-6">
+                    <label class="form-label small fw-semibold">Trạng thái</label>
+                    <select name="ProductIdStatus" class="form-select form-select-sm">
+                        <option value="ACTIVE">ACTIVE</option>
+                        <option value="SOLD">SOLD</option>
+                        <option value="WARRANTY">WARRANTY</option>
+                    </select>
+                </div>
+                <div class="col-12">
+                    <button type="submit" class="btn btn-primary btn-sm w-100">Lưu ProductID</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-md-8">
+        <div class="card p-3">
+            <form method="get" action="/Invoice_Invoice/LoadProductID" class="row g-2 mb-3 align-items-end">
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">Mã Spec (Exact)</label>
+                    <input name="specCode" class="form-control form-control-sm" value="@specCode" placeholder="SP001" />
+                </div>
+                <div class="col-md-5">
+                    <label class="form-label small fw-semibold">Tìm ProductID / Lô / Người mua</label>
+                    <input name="q" class="form-control form-control-sm" value="@q" placeholder="Từ khóa..." />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-check-label small">
+                        <input type="checkbox" class="form-check-input" name="activeOnly" value="true" checked="@activeOnly" />
+                        <input type="hidden" name="activeOnly" value="false" />
+                        Active
+                    </label>
+                </div>
+                <div class="col-md-2 text-end">
+                    <button type="submit" class="btn btn-outline-primary btn-sm w-100">Lọc</button>
+                </div>
+            </form>
+
+            <div class="table-responsive">
+                <table class="table table-sm table-bordered table-hover mb-2">
+                    <thead class="table-light">
+                        <tr>
+                            <th>ProductID</th>
+                            <th>SpecCode</th>
+                            <th>Tên SP</th>
+                            <th>Số lô</th>
+                            <th>Bảo hành</th>
+                            <th>Người mua</th>
+                            <th>Trạng thái</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in Model)
+                        {
+                            <tr>
+                                <td><code>@item.ProductId</code></td>
+                                <td><code>@item.SpecCode</code></td>
+                                <td>@item.MsSpecName (@item.MspUnitName)</td>
+                                <td>@item.LotNo</td>
+                                <td>@item.WarrantyDuration tháng</td>
+                                <td>@item.Buyer</td>
+                                <td><span class="badge bg-secondary">@item.ProductIdStatus</span></td>
+                            </tr>
+                        }
+                        @if (Model.Count == 0)
+                        {
+                            <tr><td colspan="7" class="text-center text-muted py-3">Chưa có bản ghi Prd_ProductID.</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="d-flex justify-content-between align-items-center small">
+                <span>Tổng: @totalCount · Trang @(page) / @totalPages</span>
+                <div class="btn-group btn-group-sm">
+                    @for (int i = 1; i <= totalPages; i++)
+                    {
+                        var cls = i == page ? "btn btn-primary" : "btn btn-outline-secondary";
+                        <a class="@cls" href="/Invoice_Invoice/LoadProductID?specCode=@Uri.EscapeDataString(specCode)&q=@Uri.EscapeDataString(q)&activeOnly=@activeOnly.ToString().ToLowerInvariant()&page=@i&pageSize=@pageSize">@i</a>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

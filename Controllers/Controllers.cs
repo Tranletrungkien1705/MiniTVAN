@@ -668,6 +668,101 @@ public class RegisterController(ITvanService svc) : Controller
         return View(model);
     }
 
+    // Wave 7 Screen 2: Port 1:1 Views/Register/CreateOld.cshtml — Đăng ký sử dụng dịch vụ HĐĐT (bản cũ 4 bước)
+    [HttpGet("/Register/CreateOld")]
+    public async Task<IActionResult> CreateOld()
+    {
+        var all = await svc.NetworksAsync();
+        ViewBag.Registrations = all.Where(r => r.RegistrationType == "CREATE_OLD" || r.RegistrationType == "CREATE").ToList();
+        ViewBag.Packages = await svc.ServicePackagesAsync(activeOnly: true);
+        return View("~/Views/Register/CreateOld.cshtml", new Nnt { DlCode = "idocNet", QtyLicense = 1, NntType = "DN" });
+    }
+
+    [HttpPost("/Register/CreateOld")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CreateOld(
+        Nnt nnt,
+        string? packageIds,
+        string? discountCode,
+        decimal discountAmount,
+        decimal totalAmount,
+        decimal totalAmountActual,
+        string? userCode,
+        string? userFullName,
+        string? verCode,
+        string? password,
+        string? confirmPassword,
+        bool isUseCode = true,
+        bool isAgreedTerms = false,
+        string? paymentMethod = "VNPAY",
+        DateTime? contractStartDate = null,
+        DateTime? contractEndDate = null,
+        string? agencyTaxCode = null,
+        string? partnerCode = null,
+        string? orderRemark = null)
+    {
+        var reg = new NetworkRegistration
+        {
+            ShortName = nnt.ShortName,
+            DlCode = nnt.DlCode,
+            PackageIds = packageIds,
+            QtyLicense = nnt.QtyLicense > 0 ? nnt.QtyLicense : 1,
+            DiscountCode = discountCode,
+            DiscountAmount = discountAmount,
+            TotalAmount = totalAmount,
+            TotalAmountActual = totalAmountActual,
+            UserCode = userCode,
+            UserFullName = userFullName,
+            VerCode = verCode,
+            IsUseCode = isUseCode,
+            IsAgreedTerms = isAgreedTerms,
+            PaymentMethod = paymentMethod,
+            ContractStartDate = contractStartDate,
+            ContractEndDate = contractEndDate,
+            AgencyTaxCode = agencyTaxCode,
+            PartnerCode = partnerCode,
+            Remark = orderRemark
+        };
+        var (ok, msg, _) = await svc.CreateOldRegistrationAsync(nnt, reg, password, confirmPassword, User?.Identity?.Name ?? "register");
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(CreateOld));
+    }
+
+    // Wave 7 Screen 4: Port 1:1 Views/Register/FormInfoSimple.cshtml — Mst_NNT + agent/formInfoSimple
+    [HttpGet("/Register/FormInfoSimple/{id:int?}")]
+    [HttpGet("/agent/formInfoSimple/{id:int?}")]
+    public async Task<IActionResult> FormInfoSimple(int? id)
+    {
+        var nnts = await svc.NntsAsync();
+        ViewBag.Nnts = nnts;
+        ViewBag.Provinces = await svc.ProvincesAsync(null, true);
+        var model = id.HasValue && id.Value > 0 ? await svc.GetNntAsync(id.Value) : nnts.FirstOrDefault();
+        model ??= new Nnt { DlCode = "idocNet" };
+        ViewBag.Districts = await svc.DistrictsAsync(model.ProvinceCode, null, true);
+        return View("~/Views/Register/FormInfoSimple.cshtml", model);
+    }
+
+    [HttpPost("/Register/FormInfoSimple/{id:int?}")]
+    [HttpPost("/agent/formInfoSimple/{id:int?}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> FormInfoSimple(int? id, FormInfoSimpleInput input)
+    {
+        var (ok, msg, saved) = await svc.SaveFormInfoSimpleAsync(id, input, User?.Identity?.Name ?? "register");
+        TempData[ok ? "Success" : "Error"] = msg;
+        return saved != null ? RedirectToAction(nameof(FormInfoSimple), new { id = saved.Id }) : RedirectToAction(nameof(FormInfoSimple));
+    }
+
+    // Wave 7 Screen 5: Port 1:1 Views/Register/GenerateQRCode.cshtml — Sinh mã QR tra cứu / thanh toán
+    [HttpGet("/Register/GenerateQRCode")]
+    public IActionResult GenerateQRCode(string? qrcode = null, bool partial = false)
+    {
+        var payload = string.IsNullOrWhiteSpace(qrcode) ? "https://tracuuhoadon.qinvoice.vn/?code=TVAN-DEMO" : qrcode.Trim();
+        ViewBag.Payload = payload;
+        ViewBag.QrDataUri = svc.GenerateQrSvgDataUri(payload);
+        ViewBag.IsPartial = partial;
+        return View("~/Views/Register/GenerateQRCode.cshtml");
+    }
+
     private async Task<IActionResult> LoadTemplateConfigViewAsync(
         string groupCode, string viewName, int? id, string? invoiceTemplate, string? invoiceSeries, string? templateName)
     {
@@ -1422,6 +1517,152 @@ public class InvoiceController(ITvanService svc) : Controller
         ViewBag.Nnts = await svc.NntsAsync();
         return View(await svc.TempInvoicesByTypeAsync(invoiceType, status, mst));
     }
+
+    // Wave 7 Screen 1: Port 1:1 Views/Invoice_Invoice/1VAT.cshtml — Hóa đơn 1 thuế suất GTGT (Invoice_Invoice + Invoice_InvoiceDtl)
+    [HttpGet("/Invoice/1VAT")]
+    [HttpGet("/Invoice_Invoice/1VAT")]
+    [ActionName("1VAT")]
+    public async Task<IActionResult> OneVat(string? mst = null, string? tInvoiceCode = null, string? vatRateCode = "VAT10")
+    {
+        ViewBag.Nnts = await svc.NntsAsync();
+        ViewBag.Temps = await svc.LoadMauHdAsync(null, null, mst);
+        ViewBag.Customers = await svc.CustomerNntsAsync(null);
+        ViewBag.RecentInvoices = await svc.InvoicesAsync(null, null);
+        var model = new Create1VatInvoiceInput
+        {
+            Mst = mst,
+            TInvoiceCode = tInvoiceCode,
+            VatRateCode = string.IsNullOrWhiteSpace(vatRateCode) ? "VAT10" : vatRateCode,
+            CurrencyCode = "VND",
+            CurrencyRate = 1m,
+            PaymentMethodCode = "TM/CK",
+            Details = new List<InvoiceDtl>
+            {
+                new() { Idx = 1, Stt = 1, InvoiceDtlType = InvoiceDtlTypes.Goods, VatRateCode = "VAT10", VatRate = 10m, Qty = 1m, UnitName = "Cái" }
+            }
+        };
+        return View("~/Views/Invoice_Invoice/1VAT.cshtml", model);
+    }
+
+    [HttpPost("/Invoice/1VAT")]
+    [HttpPost("/Invoice_Invoice/1VAT")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> OneVatPost(Create1VatInvoiceInput input)
+    {
+        var (ok, msg, created) = await svc.Create1VatInvoiceAsync(input, User?.Identity?.Name ?? "admin");
+        TempData[ok ? "Success" : "Error"] = msg;
+        if (ok && created != null)
+            return RedirectToAction(nameof(LoadTableHangHoa), new { invoiceId = created.Id });
+        return Redirect("/Invoice_Invoice/1VAT");
+    }
+
+    // Wave 7 Screen 12: Port 1:1 Views/Invoice_Invoice/LoadProvince.cshtml — Mst_Province
+    [HttpGet("/Invoice/LoadProvince")]
+    [HttpGet("/Invoice_Invoice/LoadProvince")]
+    public async Task<IActionResult> LoadProvince(string? q = null, bool activeOnly = false, int page = 1, int pageSize = 20)
+    {
+        var all = await svc.ProvincesAsync(q, activeOnly);
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 5, 100);
+        ViewBag.Query = q;
+        ViewBag.ActiveOnly = activeOnly;
+        ViewBag.Page = page;
+        ViewBag.PageSize = pageSize;
+        ViewBag.TotalCount = all.Count;
+        ViewBag.TotalPages = Math.Max(1, (int)Math.Ceiling(all.Count / (double)pageSize));
+        var paged = all.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+        return View("~/Views/Invoice_Invoice/LoadProvince.cshtml", paged);
+    }
+
+    [HttpPost("/Invoice/LoadProvince")]
+    [HttpPost("/Invoice_Invoice/LoadProvince")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CreateProvince(MstProvince input)
+    {
+        var (ok, msg, _) = await svc.CreateProvinceAsync(input, User?.Identity?.Name ?? "admin");
+        TempData[ok ? "Success" : "Error"] = msg;
+        return Redirect("/Invoice_Invoice/LoadProvince");
+    }
+
+    // Wave 7 Screen 6: Port 1:1 Views/Invoice_Invoice/LoadDistrict.cshtml — Mst_District (rỗng khi chưa chọn ProvinceCode)
+    [HttpGet("/Invoice/LoadDistrict")]
+    [HttpGet("/Invoice_Invoice/LoadDistrict")]
+    public async Task<IActionResult> LoadDistrict(string? provinceCode = null, string? q = null, bool activeOnly = false, int page = 1, int pageSize = 20)
+    {
+        ViewBag.Provinces = await svc.ProvincesAsync(null, false);
+        ViewBag.ProvinceCode = provinceCode;
+        ViewBag.Query = q;
+        ViewBag.ActiveOnly = activeOnly;
+        var all = await svc.DistrictsAsync(provinceCode, q, activeOnly);
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 5, 100);
+        ViewBag.Page = page;
+        ViewBag.PageSize = pageSize;
+        ViewBag.TotalCount = all.Count;
+        ViewBag.TotalPages = Math.Max(1, (int)Math.Ceiling(all.Count / (double)pageSize));
+        var paged = all.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+        return View("~/Views/Invoice_Invoice/LoadDistrict.cshtml", paged);
+    }
+
+    [HttpPost("/Invoice/LoadDistrict")]
+    [HttpPost("/Invoice_Invoice/LoadDistrict")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CreateDistrict(MstDistrict input)
+    {
+        var (ok, msg, _) = await svc.CreateDistrictAsync(input, User?.Identity?.Name ?? "admin");
+        TempData[ok ? "Success" : "Error"] = msg;
+        return Redirect($"/Invoice_Invoice/LoadDistrict?provinceCode={Uri.EscapeDataString(input.ProvinceCode ?? "")}");
+    }
+
+    // Wave 7 Screen 9: Port 1:1 Views/Invoice_Invoice/LoadMauHD.cshtml — Invoice_TempInvoice + itg_VATType
+    [HttpGet("/Invoice/LoadMauHD")]
+    [HttpGet("/Invoice_Invoice/LoadMauHD")]
+    public async Task<IActionResult> LoadMauHD(string? invoiceType = null, string? tInvoiceCode = null, string? mst = null, int page = 1, int pageSize = 20)
+    {
+        var all = await svc.LoadMauHdAsync(invoiceType, tInvoiceCode, mst);
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 5, 100);
+        ViewBag.InvoiceType = invoiceType;
+        ViewBag.TInvoiceCode = tInvoiceCode;
+        ViewBag.Mst = mst;
+        ViewBag.Nnts = await svc.NntsAsync();
+        ViewBag.InvoiceTypes = await svc.AllInvoiceTypesAsync(null, null);
+        ViewBag.Page = page;
+        ViewBag.PageSize = pageSize;
+        ViewBag.TotalCount = all.Count;
+        ViewBag.TotalPages = Math.Max(1, (int)Math.Ceiling(all.Count / (double)pageSize));
+        var paged = all.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+        return View("~/Views/Invoice_Invoice/LoadMauHD.cshtml", paged);
+    }
+
+    // Wave 7 Screen 10: Port 1:1 Views/Invoice_Invoice/LoadProductID.cshtml — Prd_ProductID
+    [HttpGet("/Invoice/LoadProductID")]
+    [HttpGet("/Invoice_Invoice/LoadProductID")]
+    public async Task<IActionResult> LoadProductID(string? specCode = null, string? q = null, bool activeOnly = false, int page = 1, int pageSize = 20)
+    {
+        var all = await svc.ProductIdsAsync(specCode, q, activeOnly);
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 5, 100);
+        ViewBag.SpecCode = specCode;
+        ViewBag.Query = q;
+        ViewBag.ActiveOnly = activeOnly;
+        ViewBag.Page = page;
+        ViewBag.PageSize = pageSize;
+        ViewBag.TotalCount = all.Count;
+        ViewBag.TotalPages = Math.Max(1, (int)Math.Ceiling(all.Count / (double)pageSize));
+        var paged = all.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+        return View("~/Views/Invoice_Invoice/LoadProductID.cshtml", paged);
+    }
+
+    [HttpPost("/Invoice/LoadProductID")]
+    [HttpPost("/Invoice_Invoice/LoadProductID")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CreateProductID(PrdProductId input)
+    {
+        var (ok, msg, _) = await svc.CreateProductIdAsync(input, User?.Identity?.Name ?? "admin");
+        TempData[ok ? "Success" : "Error"] = msg;
+        return Redirect($"/Invoice_Invoice/LoadProductID?specCode={Uri.EscapeDataString(input.SpecCode ?? "")}");
+    }
 }
 
 public class Invoice_ImportExcelController(ITvanService svc) : Controller
@@ -1820,6 +2061,113 @@ public class TempInvoiceController(ITvanService svc) : Controller
         var (ok, msg, _) = await svc.CreateTempInvoiceFromTtTypeAsync(input, User?.Identity?.Name ?? "admin");
         TempData[ok ? "Success" : "Error"] = msg;
         return RedirectToAction(nameof(LoadInvoiceTypeByTTType), new { ttType = input.TtType });
+    }
+
+    // Wave 7 Screen 7: Port 1:1 Views/Invoice_TempInvoice/LoadInvoice.cshtml — Invoice_Invoice theo mẫu TInvoiceCode
+    [HttpGet("/TempInvoice/LoadInvoice")]
+    [HttpGet("/Invoice_TempInvoice/LoadInvoice")]
+    public async Task<IActionResult> LoadInvoice(string? tInvoiceCode = null, string? networkId = null, int page = 1, int pageSize = 20)
+    {
+        ViewBag.Templates = await svc.LoadMauHdAsync(null, null, null);
+        ViewBag.TInvoiceCode = tInvoiceCode;
+        ViewBag.NetworkId = networkId;
+        var all = await svc.LoadInvoicesByTempCodeAsync(tInvoiceCode, networkId);
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 5, 100);
+        ViewBag.Page = page;
+        ViewBag.PageSize = pageSize;
+        ViewBag.TotalCount = all.Count;
+        ViewBag.TotalPages = Math.Max(1, (int)Math.Ceiling(all.Count / (double)pageSize));
+        var paged = all.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+        return View("~/Views/Invoice_TempInvoice/LoadInvoice.cshtml", paged);
+    }
+
+    // Wave 7 Screen 8: Port 1:1 Views/Invoice_TempInvoice/LoadInvoiceType.cshtml — Mst_InvoiceType
+    [HttpGet("/TempInvoice/LoadInvoiceType")]
+    [HttpGet("/Invoice_TempInvoice/LoadInvoiceType")]
+    public async Task<IActionResult> LoadInvoiceType(string? ttType = null, string? q = null, int page = 1, int pageSize = 20)
+    {
+        var all = await svc.AllInvoiceTypesAsync(ttType, q);
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 5, 100);
+        ViewBag.TtType = ttType;
+        ViewBag.Query = q;
+        ViewBag.Page = page;
+        ViewBag.PageSize = pageSize;
+        ViewBag.TotalCount = all.Count;
+        ViewBag.TotalPages = Math.Max(1, (int)Math.Ceiling(all.Count / (double)pageSize));
+        var paged = all.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+        return View("~/Views/Invoice_TempInvoice/LoadInvoiceType.cshtml", paged);
+    }
+
+    [HttpPost("/TempInvoice/LoadInvoiceType")]
+    [HttpPost("/Invoice_TempInvoice/LoadInvoiceType")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CreateInvoiceType(MstInvoiceType input)
+    {
+        var (ok, msg, _) = await svc.CreateInvoiceTypeAsync(input, User?.Identity?.Name ?? "admin");
+        TempData[ok ? "Success" : "Error"] = msg;
+        return Redirect($"/Invoice_TempInvoice/LoadInvoiceType?ttType={Uri.EscapeDataString(input.TtType ?? "")}");
+    }
+}
+
+public class DashboardController(ITvanService svc) : Controller
+{
+    // Wave 7 Screen 3: Port 1:1 Views/Dashboard/DashboardLicense.cshtml — Rpt_InvoiceForDashboard + Invoice_license
+    [HttpGet("/Dashboard/DashboardLicense")]
+    public async Task<IActionResult> DashboardLicense(string? mst = null, string? networkId = null, string? parentId = null)
+    {
+        ViewBag.Mst = mst;
+        ViewBag.NetworkId = networkId;
+        ViewBag.ParentId = parentId;
+        ViewBag.Nnts = await svc.NntsAsync();
+        var model = await svc.GetDashboardLicenseAsync(mst, networkId, parentId);
+        return View("~/Views/Dashboard/DashboardLicense.cshtml", model);
+    }
+
+    [HttpPost("/Dashboard/IncreaseLicense")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> IncreaseLicense(string mst, int addQty)
+    {
+        var (ok, msg, _) = await svc.IncreaseLicenseQtyAsync(mst, addQty, User?.Identity?.Name ?? "admin");
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(DashboardLicense), new { mst });
+    }
+}
+
+public class LicenseController(ITvanService svc) : Controller
+{
+    // Wave 7 Screen 11: Port 1:1 Views/License/LoadProductOfPromotion.cshtml — Prm_Promotion + Prm_PromotionPrm + Prm_PromotionPrmSpec
+    [HttpGet("/License/LoadProductOfPromotion")]
+    public async Task<IActionResult> LoadProductOfPromotion(string? prmCode = null, string? prmMainType = null, string? prmPrdType = null, bool activeOnly = false)
+    {
+        ViewBag.PrmCode = prmCode;
+        ViewBag.PrmMainType = prmMainType;
+        ViewBag.PrmPrdType = prmPrdType;
+        ViewBag.ActiveOnly = activeOnly;
+        var promos = await svc.PromotionsAsync(prmCode, prmMainType, prmPrdType, activeOnly);
+        return View("~/Views/License/LoadProductOfPromotion.cshtml", promos);
+    }
+
+    [HttpPost("/License/ApplyPromotion")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ApplyPromotion(PromotionApplyInput input)
+    {
+        var (ok, msg, res) = await svc.ApplyPromotionAsync(input);
+        if (ok && res != null)
+            TempData["Success"] = $"{msg} Giảm {res.DiscountAmount:N0} VNĐ -> Còn {res.FinalAmount:N0} VNĐ (Tặng: {res.BonusQty})";
+        else
+            TempData["Error"] = msg;
+        return RedirectToAction(nameof(LoadProductOfPromotion), new { prmCode = input.PrmCodeSys });
+    }
+
+    [HttpPost("/License/CreatePromotion")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CreatePromotion(PrmPromotion input)
+    {
+        var (ok, msg, _) = await svc.CreatePromotionAsync(input);
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(LoadProductOfPromotion));
     }
 }
 

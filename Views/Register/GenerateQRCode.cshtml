@@ -1,0 +1,43 @@
+@{
+    bool isPartial = ViewBag.IsPartial is bool b && b;
+    if (isPartial) { Layout = null; }
+    ViewData["Title"] = "Sinh mã QR Code tra cứu (GenerateQRCode)";
+    string payload = ViewBag.Payload as string ?? "";
+    string qrDataUri = ViewBag.QrDataUri as string ?? "";
+}
+
+@if (!isPartial)
+{
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <div>
+            <h1 class="h4 mb-1 fw-bold">Sinh mã QR Code tra cứu hóa đơn — port 1:1 GenerateQRCode.cshtml — QR_Service</h1>
+            <div class="text-muted small">Nguồn: <code>idN.TVAN.Web/Views/Register/GenerateQRCode.cshtml</code> · Render SVG QR thuần C# (không phụ thuộc internet)</div>
+        </div>
+    </div>
+
+    <div class="card p-3 mb-3">
+        <form method="get" action="/Register/GenerateQRCode" class="row g-2 align-items-end">
+            <div class="col-md-10">
+                <label class="form-label small fw-semibold">Nội dung mã hóa QR (URL tra cứu / Chuỗi VietQR / Mã tra cứu)</label>
+                <input name="qrcode" class="form-control form-control-sm" value="@payload" required />
+            </div>
+            <div class="col-md-2 text-end">
+                <button type="submit" class="btn btn-primary btn-sm w-100">Tạo mã QR</button>
+            </div>
+        </form>
+    </div>
+}
+else
+{
+    <h1 class="visually-hidden">port 1:1 GenerateQRCode.cshtml — QR_Service</h1>
+}
+
+<div class="card p-4 text-center">
+    <div class="mb-2 small text-muted">Payload: <code>@payload</code></div>
+    @if (!string.IsNullOrWhiteSpace(qrDataUri))
+    {
+        <div class="d-inline-block p-3 bg-white border rounded shadow-sm mx-auto">
+            <img src="@qrDataUri" alt="QR Code" style="width:220px;height:220px;" />
+        </div>
+    }
+</div>

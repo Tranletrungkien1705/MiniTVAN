@@ -742,6 +742,163 @@ public static class Seeder
                 await db.SaveChangesAsync();
             }
         }
+
+        // Seed Wave 7: MstProvinces, MstDistricts, MstInvoiceTypes, PrdProductIds, InvoiceLicenses, PrmPromotions
+        if (!await db.MstProvinces.AnyAsync())
+        {
+            db.MstProvinces.AddRange(
+                new MstProvince { ProvinceCode = "01", ProvinceName = "Thành phố Hà Nội", FlagActive = "1", LogLuBy = "seed", LogLuDTimeUtc = DateTime.UtcNow },
+                new MstProvince { ProvinceCode = "31", ProvinceName = "Thành phố Hải Phòng", FlagActive = "1", LogLuBy = "seed", LogLuDTimeUtc = DateTime.UtcNow },
+                new MstProvince { ProvinceCode = "48", ProvinceName = "Thành phố Đà Nẵng", FlagActive = "1", LogLuBy = "seed", LogLuDTimeUtc = DateTime.UtcNow },
+                new MstProvince { ProvinceCode = "79", ProvinceName = "Thành phố Hồ Chí Minh", FlagActive = "1", LogLuBy = "seed", LogLuDTimeUtc = DateTime.UtcNow },
+                new MstProvince { ProvinceCode = "92", ProvinceName = "Thành phố Cần Thơ", FlagActive = "1", LogLuBy = "seed", LogLuDTimeUtc = DateTime.UtcNow }
+            );
+            await db.SaveChangesAsync();
+        }
+
+        if (!await db.MstDistricts.AnyAsync())
+        {
+            db.MstDistricts.AddRange(
+                new MstDistrict { DistrictCode = "0101", ProvinceCode = "01", DistrictName = "Quận Ba Đình", FlagActive = "1", LogLuBy = "seed", LogLuDTimeUtc = DateTime.UtcNow },
+                new MstDistrict { DistrictCode = "0102", ProvinceCode = "01", DistrictName = "Quận Hoàn Kiếm", FlagActive = "1", LogLuBy = "seed", LogLuDTimeUtc = DateTime.UtcNow },
+                new MstDistrict { DistrictCode = "0119", ProvinceCode = "01", DistrictName = "Quận Nam Từ Liêm", FlagActive = "1", LogLuBy = "seed", LogLuDTimeUtc = DateTime.UtcNow },
+                new MstDistrict { DistrictCode = "3101", ProvinceCode = "31", DistrictName = "Quận Hồng Bàng", FlagActive = "1", LogLuBy = "seed", LogLuDTimeUtc = DateTime.UtcNow },
+                new MstDistrict { DistrictCode = "4801", ProvinceCode = "48", DistrictName = "Quận Hải Châu", FlagActive = "1", LogLuBy = "seed", LogLuDTimeUtc = DateTime.UtcNow },
+                new MstDistrict { DistrictCode = "7901", ProvinceCode = "79", DistrictName = "Quận 1", FlagActive = "1", LogLuBy = "seed", LogLuDTimeUtc = DateTime.UtcNow },
+                new MstDistrict { DistrictCode = "7903", ProvinceCode = "79", DistrictName = "Quận 3", FlagActive = "1", LogLuBy = "seed", LogLuDTimeUtc = DateTime.UtcNow },
+                new MstDistrict { DistrictCode = "9201", ProvinceCode = "92", DistrictName = "Quận Ninh Kiều", FlagActive = "1", LogLuBy = "seed", LogLuDTimeUtc = DateTime.UtcNow }
+            );
+            await db.SaveChangesAsync();
+        }
+
+        if (!await db.MstInvoiceTypes.AnyAsync())
+        {
+            var sellerMst = mainNnt?.Mst ?? "0101243150";
+            db.MstInvoiceTypes.AddRange(
+                new MstInvoiceType { InvoiceType = "01GTKT", NetworkId = sellerMst, InvoiceTypeName = "Hóa đơn giá trị gia tăng", TtType = "TT78", FlagActive = "1", LogLuBy = "seed", LogLuDTimeUtc = DateTime.UtcNow },
+                new MstInvoiceType { InvoiceType = "02GTTT", NetworkId = sellerMst, InvoiceTypeName = "Hóa đơn bán hàng", TtType = "TT78", FlagActive = "1", LogLuBy = "seed", LogLuDTimeUtc = DateTime.UtcNow },
+                new MstInvoiceType { InvoiceType = "07KPTQ", NetworkId = sellerMst, InvoiceTypeName = "Hóa đơn bán hàng (khu phi thuế quan)", TtType = "TT78", FlagActive = "1", LogLuBy = "seed", LogLuDTimeUtc = DateTime.UtcNow },
+                new MstInvoiceType { InvoiceType = "03XKNB", NetworkId = sellerMst, InvoiceTypeName = "Phiếu xuất kho kiêm vận chuyển nội bộ", TtType = "TT78", FlagActive = "1", LogLuBy = "seed", LogLuDTimeUtc = DateTime.UtcNow },
+                new MstInvoiceType { InvoiceType = "01GTKT_TT32", NetworkId = sellerMst, InvoiceTypeName = "Hóa đơn GTGT mẫu TT32", TtType = "TT32", FlagActive = "1", LogLuBy = "seed", LogLuDTimeUtc = DateTime.UtcNow }
+            );
+            await db.SaveChangesAsync();
+        }
+
+        if (!await db.PrdProductIds.AnyAsync())
+        {
+            db.PrdProductIds.AddRange(
+                new PrdProductId
+                {
+                    ProductId = "OTO-SD-2026-001", NetworkProductIdCode = "NET-OTO-001", SpecCode = "CAR01",
+                    MsSpecName = "Xe ô tô Sedan 1.5AT màu trắng", PrdCustomFieldCode = "AUTO",
+                    ProductionDate = new DateTime(2026, 2, 10), LotNo = "LOT-2026-01",
+                    WarrantyDuration = 36, ProductIdStatus = "ACTIVE",
+                    CustomField1 = "ENG-15AT-998811", CustomField2 = "480000000",
+                    MspUnitCode = "CHIEC", MspUnitName = "Chiếc", MsCustomField1 = "Hyundai Thành Công",
+                    FlagActive = "1", LogLuBy = "seed", LogLuDTimeUtc = DateTime.UtcNow
+                },
+                new PrdProductId
+                {
+                    ProductId = "OTO-SD-2026-002", NetworkProductIdCode = "NET-OTO-002", SpecCode = "CAR01",
+                    MsSpecName = "Xe ô tô Sedan 1.5AT màu đen", PrdCustomFieldCode = "AUTO",
+                    ProductionDate = new DateTime(2026, 3, 5), LotNo = "LOT-2026-02",
+                    WarrantyDuration = 36, ProductIdStatus = "ACTIVE",
+                    CustomField1 = "ENG-15AT-998822", CustomField2 = "485000000",
+                    MspUnitCode = "CHIEC", MspUnitName = "Chiếc", MsCustomField1 = "Hyundai Thành Công",
+                    FlagActive = "1", LogLuBy = "seed", LogLuDTimeUtc = DateTime.UtcNow
+                },
+                new PrdProductId
+                {
+                    ProductId = "TVAN-LIC-1000", NetworkProductIdCode = "NET-TVAN-1000", SpecCode = "DV-TVAN",
+                    MsSpecName = "Gói dịch vụ hóa đơn điện tử 1.000 số", PrdCustomFieldCode = "SOFT",
+                    ProductionDate = new DateTime(2026, 1, 1), LotNo = "LIC-2026",
+                    WarrantyDuration = 12, ProductIdStatus = "ACTIVE",
+                    CustomField1 = "SN-TVAN-1000", CustomField2 = "1500000",
+                    MspUnitCode = "GOI", MspUnitName = "Gói", MsCustomField1 = "Q-Invoice",
+                    FlagActive = "1", LogLuBy = "seed", LogLuDTimeUtc = DateTime.UtcNow
+                }
+            );
+            await db.SaveChangesAsync();
+        }
+
+        if (!await db.InvoiceLicenses.AnyAsync() && mainNnt != null)
+        {
+            db.InvoiceLicenses.Add(new InvoiceLicense
+            {
+                NntId = mainNnt.Id,
+                Mst = mainNnt.Mst,
+                NetworkId = mainNnt.Mst,
+                ParentId = mainNnt.MstParent,
+                TotalQty = 5000,
+                TotalQtyIssued = 5000,
+                TotalQtyUsed = 3,
+                TotalQtyCancel = 0,
+                QtyRemain = 4997,
+                FlagActive = "1",
+                LogLuBy = "seed",
+                LogLuDTimeUtc = DateTime.UtcNow
+            });
+            await db.SaveChangesAsync();
+        }
+
+        if (!await db.PrmPromotions.AnyAsync())
+        {
+            var prm1 = new PrmPromotion
+            {
+                PrmCodeSys = "PRM_SYS_2026_01",
+                NetworkId = mainNnt?.Mst ?? "0101243150",
+                PrmCode = "KM_AUTO_2026",
+                PrmMainType = "PRODUCT",
+                PrmPrdType = "PRODUCTUPDCBYQTY",
+                PrmName = "Ưu đãi giảm giá gói TVAN & phụ kiện theo số lượng",
+                BudgetVal = 50_000_000m,
+                EffDTimeStart = DateTime.Today.AddDays(-15),
+                EffDTimeEnd = DateTime.Today.AddMonths(6),
+                FlagParallel = "1",
+                FlagMulti = "1",
+                PrmStatus = "APPROVE",
+                FlagShow = "1",
+                MprmptPrmPrmTypeName = "Giảm giá hàng theo số lượng mua",
+                Remark = "Áp dụng đơn hàng đăng ký gói HĐĐT & phụ kiện",
+                FlagActive = "1",
+                Items = new List<PrmPromotionPrm>
+                {
+                    new() { PrmCodeSys = "PRM_SYS_2026_01", Idx = 1, MapIdx = 1, Qty = 1m, UpDc = 200_000m, CurrencyCode = "VND", ExchangeRate = 1m, FlagOverwriteUpSell = "0", SetCountOrd = 1m, FlagActive = "1" }
+                },
+                Specs = new List<PrmPromotionPrmSpec>
+                {
+                    new() { PrmCodeSys = "PRM_SYS_2026_01", Idx = 1, MapIdx = 1, RefCode = "DV-TVAN", RefType = "PRODUCT", URefCode = "DV-TVAN", URefName = "Gói dịch vụ Q-Invoice 1000 HĐ", UUnitCode = "GOI", UVatRateCode = "VAT10", UVatRate = 10m, FlagActive = "1" }
+                }
+            };
+            var prm2 = new PrmPromotion
+            {
+                PrmCodeSys = "PRM_SYS_2026_02",
+                NetworkId = mainNnt?.Mst ?? "0101243150",
+                PrmCode = "KM_VOUCHER_2026",
+                PrmMainType = "PRODUCT",
+                PrmPrdType = "VOUCHER",
+                PrmName = "Tặng Voucher chữ ký số HSM khi mua gói TVAN",
+                BudgetVal = 20_000_000m,
+                EffDTimeStart = DateTime.Today.AddDays(-10),
+                EffDTimeEnd = DateTime.Today.AddMonths(3),
+                FlagParallel = "1",
+                FlagMulti = "0",
+                PrmStatus = "APPROVE",
+                FlagShow = "1",
+                MprmptPrmPrmTypeName = "Tặng Voucher ưu đãi",
+                FlagActive = "1",
+                Items = new List<PrmPromotionPrm>
+                {
+                    new() { PrmCodeSys = "PRM_SYS_2026_02", Idx = 1, MapIdx = 1, Qty = 1m, ValOrdDc = 300_000m, CurrencyCode = "VND", ExchangeRate = 1m, SetCountOrd = 1m, FlagActive = "1" }
+                },
+                Specs = new List<PrmPromotionPrmSpec>
+                {
+                    new() { PrmCodeSys = "PRM_SYS_2026_02", Idx = 1, MapIdx = 1, RefCode = "VC_HSM_300K", RefType = "VOUCHERISSUE", URefCode = "VC_HSM_300K", URefName = "Voucher HSM 300.000đ", FlagActive = "1" }
+                }
+            };
+            db.PrmPromotions.AddRange(prm1, prm2);
+            await db.SaveChangesAsync();
+        }
     }
 
     // Bẫy #28: EnsureCreated() là NO-OP khi file SQLite cũ đã tồn tại → tự thêm bảng/cột idempotent
@@ -1126,6 +1283,12 @@ public static class Seeder
                 ""InvoiceCf3"" TEXT NULL,
                 ""InvoiceCf4"" TEXT NULL,
                 ""InvoiceCf5"" TEXT NULL,
+                ""InvoiceCf6"" TEXT NULL,
+                ""InvoiceCf7"" TEXT NULL,
+                ""InvoiceCf8"" TEXT NULL,
+                ""InvoiceCf9"" TEXT NULL,
+                ""InvoiceCf10"" TEXT NULL,
+                ""InvoiceDtlType"" TEXT NOT NULL DEFAULT 'GOODS',
                 ""SpecCode"" TEXT NULL,
                 ""SpecName"" TEXT NOT NULL DEFAULT '',
                 ""VatRateCode"" TEXT NOT NULL DEFAULT 'VAT10',
@@ -1136,8 +1299,15 @@ public static class Seeder
                 ""Qty"" TEXT NOT NULL DEFAULT '1',
                 ""ValInvoice"" TEXT NOT NULL DEFAULT '0',
                 ""ValTax"" TEXT NOT NULL DEFAULT '0',
+                ""InventoryCode"" TEXT NULL,
                 ""DiscountRate"" TEXT NOT NULL DEFAULT '0',
                 ""ValDiscount"" TEXT NOT NULL DEFAULT '0',
+                ""RemarkDtl"" TEXT NULL,
+                ""InvoiceDcf1"" TEXT NULL,
+                ""InvoiceDcf2"" TEXT NULL,
+                ""InvoiceDcf3"" TEXT NULL,
+                ""InvoiceDcf4"" TEXT NULL,
+                ""InvoiceDcf5"" TEXT NULL,
                 ""ValGoodsNotDeclareTax"" TEXT NOT NULL DEFAULT '0',
                 ""ValGoodsNotTaxable"" TEXT NOT NULL DEFAULT '0',
                 ""ValGoodsNotChargeTax"" TEXT NOT NULL DEFAULT '0',
@@ -1206,6 +1376,162 @@ public static class Seeder
             );
             CREATE INDEX IF NOT EXISTS ""IX_DmsSignLogs_OrgId_OsDmsRefNo"" ON ""DmsSignLogs"" (""OrgId"", ""OsDmsRefNo"");
             CREATE INDEX IF NOT EXISTS ""IX_DmsSignLogs_OrgId_InvoiceCode"" ON ""DmsSignLogs"" (""OrgId"", ""InvoiceCode"");
+            CREATE TABLE IF NOT EXISTS ""MstProvinces"" (
+                ""Id"" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+                ""OrgId"" TEXT NOT NULL,
+                ""ProvinceCode"" TEXT NOT NULL DEFAULT '',
+                ""ProvinceName"" TEXT NOT NULL DEFAULT '',
+                ""FlagActive"" TEXT NOT NULL DEFAULT '1',
+                ""LogLuDTimeUtc"" TEXT NULL,
+                ""LogLuBy"" TEXT NULL,
+                ""CreatedAt"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstProvinces_OrgId_ProvinceCode"" ON ""MstProvinces"" (""OrgId"", ""ProvinceCode"");
+            CREATE TABLE IF NOT EXISTS ""MstDistricts"" (
+                ""Id"" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+                ""OrgId"" TEXT NOT NULL,
+                ""DistrictCode"" TEXT NOT NULL DEFAULT '',
+                ""ProvinceCode"" TEXT NOT NULL DEFAULT '',
+                ""DistrictName"" TEXT NOT NULL DEFAULT '',
+                ""FlagActive"" TEXT NOT NULL DEFAULT '1',
+                ""LogLuDTimeUtc"" TEXT NULL,
+                ""LogLuBy"" TEXT NULL,
+                ""CreatedAt"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstDistricts_OrgId_DistrictCode"" ON ""MstDistricts"" (""OrgId"", ""DistrictCode"");
+            CREATE INDEX IF NOT EXISTS ""IX_MstDistricts_OrgId_ProvinceCode"" ON ""MstDistricts"" (""OrgId"", ""ProvinceCode"");
+            CREATE TABLE IF NOT EXISTS ""MstInvoiceTypes"" (
+                ""Id"" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+                ""OrgId"" TEXT NOT NULL,
+                ""InvoiceType"" TEXT NOT NULL DEFAULT '',
+                ""NetworkId"" TEXT NULL,
+                ""InvoiceTypeName"" TEXT NOT NULL DEFAULT '',
+                ""Remark"" TEXT NULL,
+                ""FlagActive"" TEXT NOT NULL DEFAULT '1',
+                ""TtType"" TEXT NOT NULL DEFAULT 'TT78',
+                ""LogLuDTimeUtc"" TEXT NULL,
+                ""LogLuBy"" TEXT NULL,
+                ""CreatedAt"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstInvoiceTypes_OrgId_InvoiceType"" ON ""MstInvoiceTypes"" (""OrgId"", ""InvoiceType"");
+            CREATE TABLE IF NOT EXISTS ""PrdProductIds"" (
+                ""Id"" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+                ""OrgId"" TEXT NOT NULL,
+                ""ProductId"" TEXT NOT NULL DEFAULT '',
+                ""NetworkProductIdCode"" TEXT NULL,
+                ""SpecCode"" TEXT NOT NULL DEFAULT '',
+                ""MsSpecName"" TEXT NULL,
+                ""PrdCustomFieldCode"" TEXT NULL,
+                ""ProductionDate"" TEXT NULL,
+                ""LotNo"" TEXT NULL,
+                ""BuyDate"" TEXT NULL,
+                ""SecretNo"" TEXT NULL,
+                ""WarrantyStartDate"" TEXT NULL,
+                ""WarrantyExpiredDate"" TEXT NULL,
+                ""WarrantyDuration"" INTEGER NULL,
+                ""RefNo1"" TEXT NULL,
+                ""RefBiz1"" TEXT NULL,
+                ""RefNo2"" TEXT NULL,
+                ""RefBiz2"" TEXT NULL,
+                ""RefNo3"" TEXT NULL,
+                ""RefBiz3"" TEXT NULL,
+                ""Buyer"" TEXT NULL,
+                ""ProductIdStatus"" TEXT NOT NULL DEFAULT 'ACTIVE',
+                ""CustomField1"" TEXT NULL,
+                ""CustomField2"" TEXT NULL,
+                ""CustomField3"" TEXT NULL,
+                ""CustomField4"" TEXT NULL,
+                ""CustomField5"" TEXT NULL,
+                ""MspUnitCode"" TEXT NULL,
+                ""MspUnitName"" TEXT NULL,
+                ""MsCustomField1"" TEXT NULL,
+                ""FlagActive"" TEXT NOT NULL DEFAULT '1',
+                ""LogLuDTimeUtc"" TEXT NULL,
+                ""LogLuBy"" TEXT NULL,
+                ""CreatedAt"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS ""IX_PrdProductIds_OrgId_ProductId"" ON ""PrdProductIds"" (""OrgId"", ""ProductId"");
+            CREATE INDEX IF NOT EXISTS ""IX_PrdProductIds_OrgId_SpecCode"" ON ""PrdProductIds"" (""OrgId"", ""SpecCode"");
+            CREATE TABLE IF NOT EXISTS ""InvoiceLicenses"" (
+                ""Id"" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+                ""OrgId"" TEXT NOT NULL,
+                ""NntId"" INTEGER NULL,
+                ""Mst"" TEXT NOT NULL DEFAULT '',
+                ""NetworkId"" TEXT NULL,
+                ""ParentId"" TEXT NULL,
+                ""TotalQty"" INTEGER NOT NULL DEFAULT 0,
+                ""TotalQtyIssued"" INTEGER NOT NULL DEFAULT 0,
+                ""TotalQtyUsed"" INTEGER NOT NULL DEFAULT 0,
+                ""TotalQtyCancel"" INTEGER NOT NULL DEFAULT 0,
+                ""QtyRemain"" INTEGER NOT NULL DEFAULT 0,
+                ""FlagActive"" TEXT NOT NULL DEFAULT '1',
+                ""LogLuDTimeUtc"" TEXT NULL,
+                ""LogLuBy"" TEXT NULL,
+                ""CreatedAt"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE INDEX IF NOT EXISTS ""IX_InvoiceLicenses_OrgId_Mst"" ON ""InvoiceLicenses"" (""OrgId"", ""Mst"");
+            CREATE TABLE IF NOT EXISTS ""PrmPromotions"" (
+                ""Id"" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+                ""OrgId"" TEXT NOT NULL,
+                ""PrmCodeSys"" TEXT NOT NULL DEFAULT '',
+                ""NetworkId"" TEXT NULL,
+                ""PrmCode"" TEXT NOT NULL DEFAULT '',
+                ""PrmMainType"" TEXT NOT NULL DEFAULT 'PRODUCT',
+                ""PrmPrdType"" TEXT NOT NULL DEFAULT 'PRODUCTUPDCBYQTY',
+                ""PrmName"" TEXT NOT NULL DEFAULT '',
+                ""BudgetVal"" TEXT NOT NULL DEFAULT '0',
+                ""EffDTimeStart"" TEXT NULL,
+                ""EffDTimeEnd"" TEXT NULL,
+                ""FlagParallel"" TEXT NOT NULL DEFAULT '1',
+                ""FlagMulti"" TEXT NOT NULL DEFAULT '0',
+                ""FlagAllOrg"" TEXT NOT NULL DEFAULT '1',
+                ""PrmStatus"" TEXT NOT NULL DEFAULT 'APPROVE',
+                ""FlagShow"" TEXT NOT NULL DEFAULT '1',
+                ""MprmptPrmPrmTypeName"" TEXT NULL,
+                ""Remark"" TEXT NULL,
+                ""FlagActive"" TEXT NOT NULL DEFAULT '1',
+                ""CreatedAt"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS ""IX_PrmPromotions_OrgId_PrmCodeSys"" ON ""PrmPromotions"" (""OrgId"", ""PrmCodeSys"");
+            CREATE TABLE IF NOT EXISTS ""PrmPromotionPrms"" (
+                ""Id"" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+                ""OrgId"" TEXT NOT NULL,
+                ""PrmPromotionId"" INTEGER NOT NULL,
+                ""PrmCodeSys"" TEXT NOT NULL DEFAULT '',
+                ""Idx"" INTEGER NOT NULL DEFAULT 1,
+                ""MapIdx"" INTEGER NOT NULL DEFAULT 1,
+                ""Qty"" TEXT NOT NULL DEFAULT '1',
+                ""UpDc"" TEXT NULL,
+                ""UpRateDc"" TEXT NULL,
+                ""UpDcMax"" TEXT NULL,
+                ""ValOrdDc"" TEXT NULL,
+                ""ValOrdRateDc"" TEXT NULL,
+                ""ValOrdDcMax"" TEXT NULL,
+                ""CurrencyCode"" TEXT NOT NULL DEFAULT 'VND',
+                ""ExchangeRate"" TEXT NOT NULL DEFAULT '1',
+                ""FlagOverwriteUpSell"" TEXT NOT NULL DEFAULT '0',
+                ""SetCountOrd"" TEXT NOT NULL DEFAULT '1',
+                ""FlagActive"" TEXT NOT NULL DEFAULT '1'
+            );
+            CREATE INDEX IF NOT EXISTS ""IX_PrmPromotionPrms_OrgId_PrmCodeSys_Idx"" ON ""PrmPromotionPrms"" (""OrgId"", ""PrmCodeSys"", ""Idx"");
+            CREATE TABLE IF NOT EXISTS ""PrmPromotionPrmSpecs"" (
+                ""Id"" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+                ""OrgId"" TEXT NOT NULL,
+                ""PrmPromotionId"" INTEGER NOT NULL,
+                ""PrmCodeSys"" TEXT NOT NULL DEFAULT '',
+                ""Idx"" INTEGER NOT NULL DEFAULT 1,
+                ""MapIdx"" INTEGER NOT NULL DEFAULT 1,
+                ""RefCode"" TEXT NOT NULL DEFAULT '',
+                ""RefType"" TEXT NOT NULL DEFAULT 'PRODUCT',
+                ""URefCode"" TEXT NULL,
+                ""URefName"" TEXT NULL,
+                ""UUnitCode"" TEXT NULL,
+                ""UVatRateCode"" TEXT NULL,
+                ""UVatRate"" TEXT NULL,
+                ""ProductImagePath"" TEXT NULL,
+                ""FlagActive"" TEXT NOT NULL DEFAULT '1'
+            );
+            CREATE INDEX IF NOT EXISTS ""IX_PrmPromotionPrmSpecs_OrgId_PrmCodeSys_Idx"" ON ""PrmPromotionPrmSpecs"" (""OrgId"", ""PrmCodeSys"", ""Idx"");
         ");
 
         await EnsureSqliteColumnsAsync(db, "InvoiceTemplateConfigs", new (string col, string def)[]
@@ -1390,6 +1716,23 @@ public static class Seeder
             ("InvoiceDcf4", "TEXT NULL"),
             ("InvoiceDcf5", "TEXT NULL")
         });
+
+        await EnsureSqliteColumnsAsync(db, "InvoiceImportRows", new (string col, string def)[]
+        {
+            ("InvoiceCf6", "TEXT NULL"),
+            ("InvoiceCf7", "TEXT NULL"),
+            ("InvoiceCf8", "TEXT NULL"),
+            ("InvoiceCf9", "TEXT NULL"),
+            ("InvoiceCf10", "TEXT NULL"),
+            ("InvoiceDtlType", "TEXT NOT NULL DEFAULT 'GOODS'"),
+            ("InventoryCode", "TEXT NULL"),
+            ("RemarkDtl", "TEXT NULL"),
+            ("InvoiceDcf1", "TEXT NULL"),
+            ("InvoiceDcf2", "TEXT NULL"),
+            ("InvoiceDcf3", "TEXT NULL"),
+            ("InvoiceDcf4", "TEXT NULL"),
+            ("InvoiceDcf5", "TEXT NULL")
+        });
     }
 
     private static async Task EnsureSqliteColumnsAsync(AppDbContext db, string table, (string col, string def)[] cols)
@@ -1506,6 +1849,17 @@ public static class Seeder
         sql.Add("CREATE TABLE IF NOT EXISTS minitvan.\"InvoiceTempGroups\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"InvoiceTGroupCode\" text NOT NULL DEFAULT '', \"NetworkId\" text NULL, \"Mst\" text NULL, \"VatType\" text NOT NULL DEFAULT '1VAT', \"TtType\" text NOT NULL DEFAULT 'TT78', \"InvoiceTGroupName\" text NOT NULL DEFAULT '', \"InvoiceTGroupBody\" text NULL, \"FilePathThumbnail\" text NULL, \"SpecPrdType\" text NOT NULL DEFAULT 'SPEC', \"FlagActive\" text NOT NULL DEFAULT '1', \"CreatedAt\" timestamp NOT NULL DEFAULT now())");
         sql.Add("CREATE TABLE IF NOT EXISTS minitvan.\"MstInvoiceNntTypes\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"InvoiceNntTypeCode\" text NOT NULL DEFAULT 'T', \"Desc\" text NOT NULL DEFAULT '', \"TtType\" text NOT NULL DEFAULT 'TT78', \"FlagActive\" text NOT NULL DEFAULT '1', \"CreatedAt\" timestamp NOT NULL DEFAULT now())");
         sql.Add("CREATE TABLE IF NOT EXISTS minitvan.\"DmsSignLogs\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"DmsInvoiceId\" int NULL, \"OsDmsRefNo\" text NOT NULL DEFAULT '', \"InvoiceCode\" text NOT NULL DEFAULT '', \"Mst\" text NULL, \"SerialNumberCa\" text NULL, \"CertSubject\" text NULL, \"MaTDiep\" text NULL, \"FileBase64\" text NULL, \"EmailSend\" text NULL, \"SignStatus\" text NOT NULL DEFAULT 'PENDING', \"MultiSignCode\" text NULL, \"DetailErr\" text NULL, \"SignedDate\" timestamp NULL, \"CreateBy\" text NULL, \"CreatedAt\" timestamp NOT NULL DEFAULT now())");
+        foreach (var impCol in new[] { "InvoiceCf6", "InvoiceCf7", "InvoiceCf8", "InvoiceCf9", "InvoiceCf10", "InventoryCode", "RemarkDtl", "InvoiceDcf1", "InvoiceDcf2", "InvoiceDcf3", "InvoiceDcf4", "InvoiceDcf5" })
+            sql.Add($"ALTER TABLE minitvan.\"InvoiceImportRows\" ADD COLUMN IF NOT EXISTS \"{impCol}\" text NULL");
+        sql.Add("ALTER TABLE minitvan.\"InvoiceImportRows\" ADD COLUMN IF NOT EXISTS \"InvoiceDtlType\" text NOT NULL DEFAULT 'GOODS'");
+        sql.Add("CREATE TABLE IF NOT EXISTS minitvan.\"MstProvinces\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"ProvinceCode\" text NOT NULL DEFAULT '', \"ProvinceName\" text NOT NULL DEFAULT '', \"FlagActive\" text NOT NULL DEFAULT '1', \"LogLuDTimeUtc\" timestamp NULL, \"LogLuBy\" text NULL, \"CreatedAt\" timestamp NOT NULL DEFAULT now())");
+        sql.Add("CREATE TABLE IF NOT EXISTS minitvan.\"MstDistricts\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"DistrictCode\" text NOT NULL DEFAULT '', \"ProvinceCode\" text NOT NULL DEFAULT '', \"DistrictName\" text NOT NULL DEFAULT '', \"FlagActive\" text NOT NULL DEFAULT '1', \"LogLuDTimeUtc\" timestamp NULL, \"LogLuBy\" text NULL, \"CreatedAt\" timestamp NOT NULL DEFAULT now())");
+        sql.Add("CREATE TABLE IF NOT EXISTS minitvan.\"MstInvoiceTypes\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"InvoiceType\" text NOT NULL DEFAULT '', \"NetworkId\" text NULL, \"InvoiceTypeName\" text NOT NULL DEFAULT '', \"Remark\" text NULL, \"FlagActive\" text NOT NULL DEFAULT '1', \"TtType\" text NOT NULL DEFAULT 'TT78', \"LogLuDTimeUtc\" timestamp NULL, \"LogLuBy\" text NULL, \"CreatedAt\" timestamp NOT NULL DEFAULT now())");
+        sql.Add("CREATE TABLE IF NOT EXISTS minitvan.\"PrdProductIds\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"ProductId\" text NOT NULL DEFAULT '', \"NetworkProductIdCode\" text NULL, \"SpecCode\" text NOT NULL DEFAULT '', \"MsSpecName\" text NULL, \"PrdCustomFieldCode\" text NULL, \"ProductionDate\" timestamp NULL, \"LotNo\" text NULL, \"BuyDate\" timestamp NULL, \"SecretNo\" text NULL, \"WarrantyStartDate\" timestamp NULL, \"WarrantyExpiredDate\" timestamp NULL, \"WarrantyDuration\" int NULL, \"RefNo1\" text NULL, \"RefBiz1\" text NULL, \"RefNo2\" text NULL, \"RefBiz2\" text NULL, \"RefNo3\" text NULL, \"RefBiz3\" text NULL, \"Buyer\" text NULL, \"ProductIdStatus\" text NOT NULL DEFAULT 'ACTIVE', \"CustomField1\" text NULL, \"CustomField2\" text NULL, \"CustomField3\" text NULL, \"CustomField4\" text NULL, \"CustomField5\" text NULL, \"MspUnitCode\" text NULL, \"MspUnitName\" text NULL, \"MsCustomField1\" text NULL, \"FlagActive\" text NOT NULL DEFAULT '1', \"LogLuDTimeUtc\" timestamp NULL, \"LogLuBy\" text NULL, \"CreatedAt\" timestamp NOT NULL DEFAULT now())");
+        sql.Add("CREATE TABLE IF NOT EXISTS minitvan.\"InvoiceLicenses\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"NntId\" int NULL, \"Mst\" text NOT NULL DEFAULT '', \"NetworkId\" text NULL, \"ParentId\" text NULL, \"TotalQty\" int NOT NULL DEFAULT 0, \"TotalQtyIssued\" int NOT NULL DEFAULT 0, \"TotalQtyUsed\" int NOT NULL DEFAULT 0, \"TotalQtyCancel\" int NOT NULL DEFAULT 0, \"QtyRemain\" int NOT NULL DEFAULT 0, \"FlagActive\" text NOT NULL DEFAULT '1', \"LogLuDTimeUtc\" timestamp NULL, \"LogLuBy\" text NULL, \"CreatedAt\" timestamp NOT NULL DEFAULT now())");
+        sql.Add("CREATE TABLE IF NOT EXISTS minitvan.\"PrmPromotions\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"PrmCodeSys\" text NOT NULL DEFAULT '', \"NetworkId\" text NULL, \"PrmCode\" text NOT NULL DEFAULT '', \"PrmMainType\" text NOT NULL DEFAULT 'PRODUCT', \"PrmPrdType\" text NOT NULL DEFAULT 'PRODUCTUPDCBYQTY', \"PrmName\" text NOT NULL DEFAULT '', \"BudgetVal\" numeric(18,2) NOT NULL DEFAULT 0, \"EffDTimeStart\" timestamp NULL, \"EffDTimeEnd\" timestamp NULL, \"FlagParallel\" text NOT NULL DEFAULT '1', \"FlagMulti\" text NOT NULL DEFAULT '0', \"FlagAllOrg\" text NOT NULL DEFAULT '1', \"PrmStatus\" text NOT NULL DEFAULT 'APPROVE', \"FlagShow\" text NOT NULL DEFAULT '1', \"MprmptPrmPrmTypeName\" text NULL, \"Remark\" text NULL, \"FlagActive\" text NOT NULL DEFAULT '1', \"CreatedAt\" timestamp NOT NULL DEFAULT now())");
+        sql.Add("CREATE TABLE IF NOT EXISTS minitvan.\"PrmPromotionPrms\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"PrmPromotionId\" int NOT NULL, \"PrmCodeSys\" text NOT NULL DEFAULT '', \"Idx\" int NOT NULL DEFAULT 1, \"MapIdx\" int NOT NULL DEFAULT 1, \"Qty\" numeric(18,4) NOT NULL DEFAULT 1, \"UpDc\" numeric(18,2) NULL, \"UpRateDc\" numeric(9,2) NULL, \"UpDcMax\" numeric(18,2) NULL, \"ValOrdDc\" numeric(18,2) NULL, \"ValOrdRateDc\" numeric(9,2) NULL, \"ValOrdDcMax\" numeric(18,2) NULL, \"CurrencyCode\" text NOT NULL DEFAULT 'VND', \"ExchangeRate\" numeric(18,4) NOT NULL DEFAULT 1, \"FlagOverwriteUpSell\" text NOT NULL DEFAULT '0', \"SetCountOrd\" numeric(18,2) NOT NULL DEFAULT 1, \"FlagActive\" text NOT NULL DEFAULT '1\")");
+        sql.Add("CREATE TABLE IF NOT EXISTS minitvan.\"PrmPromotionPrmSpecs\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"PrmPromotionId\" int NOT NULL, \"PrmCodeSys\" text NOT NULL DEFAULT '', \"Idx\" int NOT NULL DEFAULT 1, \"MapIdx\" int NOT NULL DEFAULT 1, \"RefCode\" text NOT NULL DEFAULT '', \"RefType\" text NOT NULL DEFAULT 'PRODUCT', \"URefCode\" text NULL, \"URefName\" text NULL, \"UUnitCode\" text NULL, \"UVatRateCode\" text NULL, \"UVatRate\" numeric(9,2) NULL, \"ProductImagePath\" text NULL, \"FlagActive\" text NOT NULL DEFAULT '1\")");
 
         foreach (var s in sql) try { await db.Database.ExecuteSqlRawAsync(s); } catch { }
     }

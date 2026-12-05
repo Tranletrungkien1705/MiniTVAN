@@ -35,8 +35,10 @@
         <div class="mt-1">
             <div class="nav-section">Tổng quan</div>
             <a class="nav-link @(Nav("Home"))" href="/"><i class="bi bi-speedometer2"></i> Bảng điều khiển</a>
+            <a class="nav-link @(Nav("Dashboard"))" href="/Dashboard/DashboardLicense"><i class="bi bi-graph-up-arrow"></i> Dashboard License</a>
             <div class="nav-section">Truyền nhận thuế</div>
             <a class="nav-link @(Nav("Invoice"))" href="/Invoice"><i class="bi bi-receipt"></i> Hóa đơn</a>
+            <a class="nav-link" href="/Invoice_Invoice/1VAT"><i class="bi bi-receipt-cutoff"></i> Tạo HĐ 1VAT</a>
             <a class="nav-link" href="/Invoice/CreateCKTM"><i class="bi bi-tag"></i> Tạo HĐ CKTM</a>
             <a class="nav-link" href="/Invoice/UpdateCKTM"><i class="bi bi-pencil-square"></i> Cập nhật HĐ CKTM</a>
             <a class="nav-link" href="/Invoice/CopyAndCreateCKTM"><i class="bi bi-files"></i> Nhân bản HĐ CKTM</a>
@@ -49,6 +51,13 @@
             <a class="nav-link" href="/Invoice/LoadTableHangHoa"><i class="bi bi-table"></i> Bảng hàng hóa HĐ</a>
             <a class="nav-link" href="/Invoice/LoadTableHangHoa_CKTM"><i class="bi bi-tags"></i> Bảng HH CKTM</a>
             <a class="nav-link" href="/Invoice/LoadInvoice_TempInvoice"><i class="bi bi-collection"></i> Nạp mẫu HĐ</a>
+            <a class="nav-link" href="/Invoice_Invoice/LoadMauHD"><i class="bi bi-card-heading"></i> Nạp mẫu (LoadMauHD)</a>
+            <a class="nav-link" href="/Invoice_TempInvoice/LoadInvoice"><i class="bi bi-file-earmark-spreadsheet"></i> HĐ theo mẫu</a>
+            <a class="nav-link" href="/Invoice_TempInvoice/LoadInvoiceType"><i class="bi bi-ui-checks"></i> Loại hóa đơn</a>
+            <a class="nav-link" href="/Invoice_Invoice/LoadProductID"><i class="bi bi-upc-scan"></i> Danh mục ProductID</a>
+            <a class="nav-link" href="/Invoice_Invoice/LoadProvince"><i class="bi bi-geo-alt"></i> Tỉnh / Thành phố</a>
+            <a class="nav-link" href="/Invoice_Invoice/LoadDistrict"><i class="bi bi-pin-map"></i> Quận / Huyện</a>
+            <a class="nav-link @(Nav("License"))" href="/License/LoadProductOfPromotion"><i class="bi bi-gift"></i> Khuyến mãi License</a>
             <a class="nav-link" href="/Invoice_ImportExcel/LoadTableInvoice_ImportExcel"><i class="bi bi-file-earmark-spreadsheet"></i> Import Excel HĐ</a>
             <a class="nav-link @(Nav("DMS_Invoice"))" href="/DMS_Invoice/HoaDonCho"><i class="bi bi-hourglass-split"></i> HĐ chờ DMS</a>
             <a class="nav-link" href="/DMS_Invoice/Scripts"><i class="bi bi-pen"></i> Ký số DMS Scripts</a>
@@ -60,6 +69,9 @@
             <a class="nav-link" href="/Nnt/Update"><i class="bi bi-building"></i> Cập nhật NNT</a>
             <a class="nav-link" href="/Nnt/UpdateidnAdmin"><i class="bi bi-building-gear"></i> Cập nhật ĐVTV (Admin)</a>
             <a class="nav-link @(Nav("Register"))" href="/Register/Create"><i class="bi bi-person-plus"></i> Đăng ký dịch vụ</a>
+            <a class="nav-link" href="/Register/CreateOld"><i class="bi bi-person-plus-fill"></i> ĐK dịch vụ (Old)</a>
+            <a class="nav-link" href="/Register/FormInfoSimple"><i class="bi bi-card-text"></i> Form Info Simple</a>
+            <a class="nav-link" href="/Register/GenerateQRCode"><i class="bi bi-qr-code"></i> Tạo mã QR</a>
             <a class="nav-link" href="/Register/CreateNetwork"><i class="bi bi-globe2"></i> Đăng ký mạng lưới</a>
             <a class="nav-link" href="/Register/CreateNetworkNoCreateOrg"><i class="bi bi-diagram-3-fill"></i> ĐK mạng lưới (No Org)</a>
             <a class="nav-link" href="/Register/CreateMaster"><i class="bi bi-person-badge"></i> Đăng ký Wizard (Master)</a>

@@ -80,6 +80,17 @@ else
                                             <option value="@t" selected="@(d.InvoiceDtlType == t)">@t</option>
                                         }
                                     </select>
+                                    <input type="hidden" name="Details[@i].ProductId" value="@d.ProductId" />
+                                    <input type="hidden" name="Details[@i].ProductName" value="@d.ProductName" />
+                                    <input type="hidden" name="Details[@i].InventoryCode" value="@d.InventoryCode" />
+                                    <input type="hidden" name="Details[@i].UnitCode" value="@d.UnitCode" />
+                                    <input type="hidden" name="Details[@i].DiscountRate" value="@d.DiscountRate" />
+                                    <input type="hidden" name="Details[@i].InvoiceDcf1" value="@d.InvoiceDcf1" />
+                                    <input type="hidden" name="Details[@i].InvoiceDcf2" value="@d.InvoiceDcf2" />
+                                    <input type="hidden" name="Details[@i].InvoiceDcf3" value="@d.InvoiceDcf3" />
+                                    <input type="hidden" name="Details[@i].InvoiceDcf4" value="@d.InvoiceDcf4" />
+                                    <input type="hidden" name="Details[@i].InvoiceDcf5" value="@d.InvoiceDcf5" />
+                                    <input type="hidden" name="Details[@i].Remark" value="@d.Remark" />
                                 </td>
                                 <td><input name="Details[@i].SpecCode" class="form-control form-control-sm" value="@d.SpecCode" /></td>
                                 <td><input name="Details[@i].SpecName" class="form-control form-control-sm" value="@d.SpecName" required /></td>
