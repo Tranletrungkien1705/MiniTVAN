@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using MiniTVAN.Models;
 namespace MiniTVAN.Data;
 
-public static class Seeder
+public static partial class Seeder
 {
     public static async Task SeedAsync(AppDbContext db)
     {
@@ -487,7 +487,6 @@ public static class Seeder
             );
             await db.SaveChangesAsync();
         }
-
         // Seed mẫu hóa đơn 1VAT / Basic / X20 nếu chưa có theo từng GroupCode
         var mainNnt = await db.Nnts.FirstOrDefaultAsync(n => n.Mst == "0101243150") ?? await db.Nnts.FirstOrDefaultAsync();
         if (mainNnt != null)
@@ -830,10 +829,11 @@ public static class Seeder
                 NetworkId = mainNnt.Mst,
                 ParentId = mainNnt.MstParent,
                 TotalQty = 5000,
-                TotalQtyIssued = 5000,
-                TotalQtyUsed = 3,
-                TotalQtyCancel = 0,
-                QtyRemain = 4997,
+                TotalQtyIssued = 3000,
+                TotalQtyUsed = 1280,
+                TotalQtyCancel = 20,
+                QtyRemain = 1700,
+                Qty = 5000,
                 FlagActive = "1",
                 LogLuBy = "seed",
                 LogLuDTimeUtc = DateTime.UtcNow
@@ -899,6 +899,12 @@ public static class Seeder
             db.PrmPromotions.AddRange(prm1, prm2);
             await db.SaveChangesAsync();
         }
+
+        await SeedTurboBAsync(db);
+        await SeedTurboBWave2Async(db);
+        await SeedTurboBWave3Async(db);
+        await SeedTurboBWave4Async(db);
+        await SeedTurboBWave5Async(db);
     }
 
     // Bẫy #28: EnsureCreated() là NO-OP khi file SQLite cũ đã tồn tại → tự thêm bảng/cột idempotent
@@ -1342,6 +1348,8 @@ public static class Seeder
                 ""FilePathThumbnail"" TEXT NULL,
                 ""SpecPrdType"" TEXT NOT NULL DEFAULT 'SPEC',
                 ""FlagActive"" TEXT NOT NULL DEFAULT '1',
+                ""LogLuDTimeUtc"" TEXT NULL,
+                ""LogLuBy"" TEXT NULL,
                 ""CreatedAt"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             );
             CREATE UNIQUE INDEX IF NOT EXISTS ""IX_InvoiceTempGroups_OrgId_InvoiceTGroupCode"" ON ""InvoiceTempGroups"" (""OrgId"", ""InvoiceTGroupCode"");
@@ -1394,6 +1402,7 @@ public static class Seeder
                 ""ProvinceCode"" TEXT NOT NULL DEFAULT '',
                 ""DistrictName"" TEXT NOT NULL DEFAULT '',
                 ""FlagActive"" TEXT NOT NULL DEFAULT '1',
+                ""Scope"" TEXT NOT NULL DEFAULT 'BOTH',
                 ""LogLuDTimeUtc"" TEXT NULL,
                 ""LogLuBy"" TEXT NULL,
                 ""CreatedAt"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -1464,6 +1473,7 @@ public static class Seeder
                 ""TotalQtyUsed"" INTEGER NOT NULL DEFAULT 0,
                 ""TotalQtyCancel"" INTEGER NOT NULL DEFAULT 0,
                 ""QtyRemain"" INTEGER NOT NULL DEFAULT 0,
+                ""Qty"" INTEGER NOT NULL DEFAULT 0,
                 ""FlagActive"" TEXT NOT NULL DEFAULT '1',
                 ""LogLuDTimeUtc"" TEXT NULL,
                 ""LogLuBy"" TEXT NULL,
@@ -1748,6 +1758,32 @@ public static class Seeder
             ("LogLuDTimeUtc", "TEXT NULL"),
             ("LogLuBy", "TEXT NULL")
         });
+
+        await EnsureSqliteColumnsAsync(db, "MstDistricts", new (string col, string def)[]
+        {
+            ("Scope", "TEXT NOT NULL DEFAULT 'BOTH'"),
+            ("CreatedAt", "TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP")
+        });
+
+        await EnsureSqliteColumnsAsync(db, "MstProvinces", new (string col, string def)[]
+        {
+            ("CreatedAt", "TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP")
+        });
+
+        await EnsureSqliteColumnsAsync(db, "InvoiceLicenses", new (string col, string def)[]
+        {
+            ("NntId", "INTEGER NULL"),
+            ("ParentId", "TEXT NULL"),
+            ("QtyRemain", "INTEGER NOT NULL DEFAULT 0"),
+            ("Qty", "INTEGER NOT NULL DEFAULT 0"),
+            ("CreatedAt", "TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP")
+        });
+
+        await EnsureSqliteColumnsAsync(db, "InvoiceTempGroups", new (string col, string def)[]
+        {
+            ("LogLuDTimeUtc", "TEXT NULL"),
+            ("LogLuBy", "TEXT NULL")
+        });
     }
 
     private static async Task EnsureSqliteColumnsAsync(AppDbContext db, string table, (string col, string def)[] cols)
@@ -1873,7 +1909,11 @@ public static class Seeder
         sql.Add("CREATE TABLE IF NOT EXISTS minitvan.\"MstDistricts\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"DistrictCode\" text NOT NULL DEFAULT '', \"ProvinceCode\" text NOT NULL DEFAULT '', \"DistrictName\" text NOT NULL DEFAULT '', \"FlagActive\" text NOT NULL DEFAULT '1', \"LogLuDTimeUtc\" timestamp NULL, \"LogLuBy\" text NULL, \"CreatedAt\" timestamp NOT NULL DEFAULT now())");
         sql.Add("CREATE TABLE IF NOT EXISTS minitvan.\"MstInvoiceTypes\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"InvoiceType\" text NOT NULL DEFAULT '', \"NetworkId\" text NULL, \"InvoiceTypeName\" text NOT NULL DEFAULT '', \"Remark\" text NULL, \"FlagActive\" text NOT NULL DEFAULT '1', \"TtType\" text NOT NULL DEFAULT 'TT78', \"LogLuDTimeUtc\" timestamp NULL, \"LogLuBy\" text NULL, \"CreatedAt\" timestamp NOT NULL DEFAULT now())");
         sql.Add("CREATE TABLE IF NOT EXISTS minitvan.\"PrdProductIds\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"ProductId\" text NOT NULL DEFAULT '', \"NetworkProductIdCode\" text NULL, \"SpecCode\" text NOT NULL DEFAULT '', \"MsSpecName\" text NULL, \"PrdCustomFieldCode\" text NULL, \"ProductionDate\" timestamp NULL, \"LotNo\" text NULL, \"BuyDate\" timestamp NULL, \"SecretNo\" text NULL, \"WarrantyStartDate\" timestamp NULL, \"WarrantyExpiredDate\" timestamp NULL, \"WarrantyDuration\" int NULL, \"RefNo1\" text NULL, \"RefBiz1\" text NULL, \"RefNo2\" text NULL, \"RefBiz2\" text NULL, \"RefNo3\" text NULL, \"RefBiz3\" text NULL, \"Buyer\" text NULL, \"ProductIdStatus\" text NOT NULL DEFAULT 'ACTIVE', \"CustomField1\" text NULL, \"CustomField2\" text NULL, \"CustomField3\" text NULL, \"CustomField4\" text NULL, \"CustomField5\" text NULL, \"MspUnitCode\" text NULL, \"MspUnitName\" text NULL, \"MsCustomField1\" text NULL, \"FlagActive\" text NOT NULL DEFAULT '1', \"LogLuDTimeUtc\" timestamp NULL, \"LogLuBy\" text NULL, \"CreatedAt\" timestamp NOT NULL DEFAULT now())");
-        sql.Add("CREATE TABLE IF NOT EXISTS minitvan.\"InvoiceLicenses\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"NntId\" int NULL, \"Mst\" text NOT NULL DEFAULT '', \"NetworkId\" text NULL, \"ParentId\" text NULL, \"TotalQty\" int NOT NULL DEFAULT 0, \"TotalQtyIssued\" int NOT NULL DEFAULT 0, \"TotalQtyUsed\" int NOT NULL DEFAULT 0, \"TotalQtyCancel\" int NOT NULL DEFAULT 0, \"QtyRemain\" int NOT NULL DEFAULT 0, \"FlagActive\" text NOT NULL DEFAULT '1', \"LogLuDTimeUtc\" timestamp NULL, \"LogLuBy\" text NULL, \"CreatedAt\" timestamp NOT NULL DEFAULT now())");
+        sql.Add("CREATE TABLE IF NOT EXISTS minitvan.\"InvoiceLicenses\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"NntId\" int NULL, \"Mst\" text NOT NULL DEFAULT '', \"NetworkId\" text NULL, \"ParentId\" text NULL, \"TotalQty\" int NOT NULL DEFAULT 0, \"TotalQtyIssued\" int NOT NULL DEFAULT 0, \"TotalQtyUsed\" int NOT NULL DEFAULT 0, \"TotalQtyCancel\" int NOT NULL DEFAULT 0, \"QtyRemain\" int NOT NULL DEFAULT 0, \"Qty\" int NOT NULL DEFAULT 0, \"FlagActive\" text NOT NULL DEFAULT '1', \"LogLuDTimeUtc\" timestamp NULL, \"LogLuBy\" text NULL, \"CreatedAt\" timestamp NOT NULL DEFAULT now())");
+        sql.Add("ALTER TABLE minitvan.\"InvoiceLicenses\" ADD COLUMN IF NOT EXISTS \"Qty\" int NOT NULL DEFAULT 0");
+        sql.Add("ALTER TABLE minitvan.\"MstDistricts\" ADD COLUMN IF NOT EXISTS \"Scope\" text NOT NULL DEFAULT 'BOTH'");
+        sql.Add("ALTER TABLE minitvan.\"InvoiceTempGroups\" ADD COLUMN IF NOT EXISTS \"LogLuDTimeUtc\" timestamp NULL");
+        sql.Add("ALTER TABLE minitvan.\"InvoiceTempGroups\" ADD COLUMN IF NOT EXISTS \"LogLuBy\" text NULL");
         sql.Add("CREATE TABLE IF NOT EXISTS minitvan.\"PrmPromotions\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"PrmCodeSys\" text NOT NULL DEFAULT '', \"NetworkId\" text NULL, \"PrmCode\" text NOT NULL DEFAULT '', \"PrmMainType\" text NOT NULL DEFAULT 'PRODUCT', \"PrmPrdType\" text NOT NULL DEFAULT 'PRODUCTUPDCBYQTY', \"PrmName\" text NOT NULL DEFAULT '', \"BudgetVal\" numeric(18,2) NOT NULL DEFAULT 0, \"EffDTimeStart\" timestamp NULL, \"EffDTimeEnd\" timestamp NULL, \"FlagParallel\" text NOT NULL DEFAULT '1', \"FlagMulti\" text NOT NULL DEFAULT '0', \"FlagAllOrg\" text NOT NULL DEFAULT '1', \"PrmStatus\" text NOT NULL DEFAULT 'APPROVE', \"FlagShow\" text NOT NULL DEFAULT '1', \"MprmptPrmPrmTypeName\" text NULL, \"Remark\" text NULL, \"FlagActive\" text NOT NULL DEFAULT '1', \"CreateBy\" text NULL, \"LogLuDTimeUtc\" timestamp NULL, \"LogLuBy\" text NULL, \"CreatedAt\" timestamp NOT NULL DEFAULT now())");
         sql.Add("ALTER TABLE minitvan.\"PrmPromotions\" ADD COLUMN IF NOT EXISTS \"CreateBy\" text NULL");
         sql.Add("ALTER TABLE minitvan.\"PrmPromotions\" ADD COLUMN IF NOT EXISTS \"LogLuDTimeUtc\" timestamp NULL");

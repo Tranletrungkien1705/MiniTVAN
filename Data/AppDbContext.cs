@@ -3,7 +3,7 @@ using MiniTVAN.Models;
 
 namespace MiniTVAN.Data;
 
-public class AppDbContext : DbContext
+public partial class AppDbContext : DbContext
 {
     private readonly Guid _orgId;
     public AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext tenant) : base(options) => _orgId = tenant.OrgId;
@@ -257,7 +257,7 @@ public class AppDbContext : DbContext
         });
         b.Entity<InvoiceLicense>(e =>
         {
-            e.HasIndex(x => new { x.OrgId, x.Mst });
+            e.HasIndex(x => new { x.OrgId, x.Mst }).IsUnique();
             e.HasOne(x => x.Nnt).WithMany().HasForeignKey(x => x.NntId);
             e.HasQueryFilter(x => x.OrgId == _orgId);
         });
@@ -289,6 +289,11 @@ public class AppDbContext : DbContext
             e.HasIndex(x => new { x.OrgId, x.PrmCodeSys, x.Idx });
             e.HasQueryFilter(x => x.OrgId == _orgId);
         });
+        OnModelCreatingTurboB(b);
+        OnModelCreatingTurboBWave2(b);
+        OnModelCreatingTurboBWave3(b);
+        OnModelCreatingTurboBWave4(b);
+        OnModelCreatingTurboBWave5(b);
     }
 
     public override int SaveChanges() { StampOrg(); return base.SaveChanges(); }

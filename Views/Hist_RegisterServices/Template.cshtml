@@ -1,0 +1,200 @@
+@model MiniTVAN.Models.HistRegisterService
+@using MiniTVAN.Models
+@{
+    ViewData["Title"] = "Cấu hình Template Tờ khai 01/ĐKTĐ-HĐĐT";
+    var templates = ViewBag.Templates as List<HistRegisterTemplateConfig> ?? new();
+    var histItems = ViewBag.HistItems as List<HistRegisterService> ?? new();
+    var nnts = ViewBag.Nnts as List<Nnt> ?? new();
+    string viewType = ViewBag.ViewType as string ?? "detail";
+    string addressApi = ViewBag.AddressAPIs as string ?? "http://127.0.0.1:8173/api/v1";
+    string cTSPath = ViewBag.CTSPath as string ?? "";
+    string q = ViewBag.Q as string ?? "";
+    int total = ViewBag.Total ?? templates.Count;
+}
+<!-- port 1:1 Hist_RegisterServices/Template.cshtml — Hist_RegisterServices -->
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h1 class="h4 fw-bold mb-1">Cấu hình Template Tờ khai 01/ĐKTĐ-HĐĐT <small class="text-muted fw-normal fs-6">port 1:1 Hist_RegisterServices/Template.cshtml — Hist_RegisterServices</small></h1>
+        <div class="text-muted small">Thiết lập ViewType (<code>@viewType</code>), AddressAPIs (<code>@addressApi</code>), CTSPath và tham số mặc định cho tờ khai TD100</div>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="/Hist_RegisterServices/Scripts_ESign" class="btn btn-outline-primary btn-sm">Ký USB Token</a>
+        <a href="/Hist_RegisterServices/Scripts_ESign_Server" class="btn btn-outline-secondary btn-sm">Ký Server HSM</a>
+    </div>
+</div>
+
+<div class="card mb-3">
+    <div class="card-header bg-white fw-semibold">Cấu hình Template &amp; Đường dẫn API / CTSPath</div>
+    <div class="card-body">
+        <form method="post" action="/Hist_RegisterServices/Template/Save" id="histTplForm" class="row g-2">
+            @Html.AntiForgeryToken()
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold" for="TemplateCode">Mã Template *</label>
+                <input id="TemplateCode" name="TemplateCode" class="form-control form-control-sm" value="TPL-01DKTD-0101243150" required />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold" for="TemplateName">Tên Template *</label>
+                <input id="TemplateName" name="TemplateName" class="form-control form-control-sm" value="Mẫu cấu hình tờ khai 01/ĐKTĐ-HĐĐT" required />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold" for="MST">MST ĐV nộp thuế</label>
+                <select id="MST" name="MST" class="form-select form-select-sm">
+                    @foreach (var n in nnts)
+                    {
+                        <option value="@n.Mst">@n.Mst — @n.Name</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold" for="ViewType">ViewType</label>
+                <select id="ViewType" name="ViewType" class="form-select form-select-sm">
+                    <option value="detail" selected="@(viewType == "detail")">detail</option>
+                    <option value="create" selected="@(viewType == "create")">create</option>
+                    <option value="update" selected="@(viewType == "update")">update</option>
+                </select>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label small fw-semibold" for="AddressAPIs">AddressAPIs</label>
+                <input id="AddressAPIs" name="AddressAPIs" value="@addressApi" class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-6">
+                <label class="form-label small fw-semibold" for="CTSPath">Đường dẫn Chứng thư số (CTSPath)</label>
+                <input id="CTSPath" name="CTSPath" value="@cTSPath" class="form-control form-control-sm" placeholder="C:\Certs\token.pfx" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold" for="DefaultHTDK">HTDK mặc định</label>
+                <select id="DefaultHTDK" name="DefaultHTDK" class="form-select form-select-sm">
+                    <option value="1">1 - Thêm mới</option>
+                    <option value="2">2 - Thay đổi thông tin</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold" for="DefaultLHDon">LHDon mặc định</label>
+                <select id="DefaultLHDon" name="DefaultLHDon" class="form-select form-select-sm">
+                    <option value="01GTKT">01GTKT (GTGT)</option>
+                    <option value="02GTTT">02GTTT (Bán hàng)</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold" for="DefaultHThuc">HThuc mặc định</label>
+                <select id="DefaultHThuc" name="DefaultHThuc" class="form-select form-select-sm">
+                    <option value="1">1 - Có mã CQT</option>
+                    <option value="2">2 - Không có mã</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold" for="DefaultPTGHDon">PTGHDon mặc định</label>
+                <select id="DefaultPTGHDon" name="DefaultPTGHDon" class="form-select form-select-sm">
+                    <option value="1">1 - Đầy đủ nội dung</option>
+                    <option value="2">2 - Bảng tổng hợp</option>
+                </select>
+            </div>
+            <div class="col-md-6 d-flex align-items-center">
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="FlagActive" name="FlagActive" value="true" checked />
+                    <input type="hidden" name="FlagActive" value="false" />
+                    <label class="form-check-label small" for="FlagActive">Kích hoạt mẫu cấu hình (FlagActive)</label>
+                </div>
+            </div>
+            <div class="col-md-6 text-end">
+                <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-save me-1"></i>Lưu Template Tờ khai</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-7">
+        <div class="card">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <span class="fw-semibold">Danh sách Template cấu hình (@total)</span>
+                <form method="get" action="/Hist_RegisterServices/Template" class="d-flex gap-2">
+                    <input name="q" value="@q" class="form-control form-control-sm" placeholder="Mã / MST" />
+                    <button type="submit" class="btn btn-outline-primary btn-sm">Lọc</button>
+                </form>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover table-sm align-middle mb-0">
+                    <thead class="table-light">
+                        <tr><th>Mã Template</th><th>MST</th><th>ViewType</th><th>CTSPath</th><th>FlagActive</th><th class="text-end">Thao tác</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var t in templates)
+                        {
+                            <tr>
+                                <td><code>@t.TemplateCode</code></td>
+                                <td>@t.MST</td>
+                                <td><span class="badge bg-info text-dark">@t.ViewType</span></td>
+                                <td class="small text-truncate" style="max-width:160px">@(t.CTSPath ?? "—")</td>
+                                <td><span class="badge @(t.FlagActive == "1" ? "bg-success" : "bg-secondary")">@t.FlagActive</span></td>
+                                <td class="text-end text-nowrap">
+                                    <button type="button" class="btn btn-outline-secondary btn-sm js-pick-tpl"
+                                            data-code="@t.TemplateCode"
+                                            data-name="@t.TemplateName"
+                                            data-mst="@t.MST"
+                                            data-api="@t.AddressAPIs"
+                                            data-cts="@t.CTSPath"
+                                            data-vt="@t.ViewType">Chọn</button>
+                                    <form method="post" action="/Hist_RegisterServices/Template/Delete" class="d-inline js-del-tpl" data-code="@t.TemplateCode">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="templateCode" value="@t.TemplateCode" />
+                                        <button type="submit" class="btn btn-outline-danger btn-sm">Xóa</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card">
+            <div class="card-header bg-white fw-semibold">Tờ khai 01/ĐKTĐ-HĐĐT liên kết (@histItems.Count)</div>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead class="table-light">
+                        <tr><th>HistID</th><th>MST</th><th>HTDK / LHDon</th><th>Trạng thái</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var h in histItems)
+                        {
+                            <tr>
+                                <td><code>@h.HistID</code></td>
+                                <td>@h.MST</td>
+                                <td class="small">HTDK @h.HTDK · @h.LHDon</td>
+                                <td><span class="badge bg-primary">@h.TThai</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    document.querySelectorAll(".js-pick-tpl").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+            document.getElementById("TemplateCode").value = btn.getAttribute("data-code") || "";
+            document.getElementById("TemplateName").value = btn.getAttribute("data-name") || "";
+            document.getElementById("AddressAPIs").value = btn.getAttribute("data-api") || "";
+            document.getElementById("CTSPath").value = btn.getAttribute("data-cts") || "";
+            var mst = document.getElementById("MST");
+            if (mst && btn.getAttribute("data-mst")) mst.value = btn.getAttribute("data-mst");
+            var vt = document.getElementById("ViewType");
+            if (vt && btn.getAttribute("data-vt")) vt.value = btn.getAttribute("data-vt");
+        });
+    });
+
+    document.querySelectorAll(".js-del-tpl").forEach(function (f) {
+        f.addEventListener("submit", function (e) {
+            if (!confirm("Xóa template '" + (f.getAttribute("data-code") || "") + "'?")) e.preventDefault();
+        });
+    });
+});
+</script>
+}

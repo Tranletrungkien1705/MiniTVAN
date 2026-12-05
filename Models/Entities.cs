@@ -1,3 +1,6 @@
+using System.ComponentModel.DataAnnotations.Schema;
+using System.Text.Json.Serialization;
+
 namespace MiniTVAN.Models;
 
 public interface IOrgOwned { Guid OrgId { get; set; } }
@@ -839,7 +842,7 @@ public static class ErridNTVAN
     public const string OS_Inos_Package_Get = "ErridNTVAN.OS_Inos_Package_Get";
 }
 
-// Danh mục Tỉnh/Thành phố — bảng nguồn Mst_Province (Const.Main.cs:740-745, port 1:1 Invoice_Invoice/LoadProvince.cshtml)
+// Danh mục Tỉnh/Thành phố — bảng nguồn Mst_Province (Const.Main.cs:740-745, port 1:1 Invoice_Invoice/LoadProvince.cshtml & Mst_Province/Index.cshtml)
 public class MstProvince : IOrgOwned
 {
     public int Id { get; set; }
@@ -850,9 +853,23 @@ public class MstProvince : IOrgOwned
     public DateTime? LogLuDTimeUtc { get; set; }     // LogLUDTimeUTC — Thời điểm cập nhật cuối
     public string? LogLuBy { get; set; }             // LogLUBy — Người cập nhật cuối
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+    [NotMapped, JsonIgnore]
+    public string? LogLUDTimeUTC
+    {
+        get => LogLuDTimeUtc?.ToString("yyyy-MM-dd HH:mm:ss");
+        set => LogLuDTimeUtc = DateTime.TryParse(value, out var dt) ? dt : LogLuDTimeUtc;
+    }
+
+    [NotMapped, JsonIgnore]
+    public string? LogLUBy
+    {
+        get => LogLuBy;
+        set => LogLuBy = value;
+    }
 }
 
-// Danh mục Quận/Huyện/Xã/Phường — bảng nguồn Mst_District (Const.Main.cs:727-733, port 1:1 Invoice_Invoice/LoadDistrict.cshtml)
+// Danh mục Quận/Huyện/Xã/Phường — bảng nguồn Mst_District (Const.Main.cs:727-733, port 1:1 Invoice_Invoice/LoadDistrict.cshtml & Mst_District/Index.cshtml)
 public class MstDistrict : IOrgOwned
 {
     public int Id { get; set; }
@@ -861,9 +878,24 @@ public class MstDistrict : IOrgOwned
     public string ProvinceCode { get; set; } = "";   // ProvinceCode — Mã tỉnh/thành phố cha
     public string DistrictName { get; set; } = "";   // DistrictName — Tên quận/huyện/phường/xã
     public string FlagActive { get; set; } = "1";    // FlagActive — Cờ hoạt động ("1"/"0")
+    public string Scope { get; set; } = "BOTH";      // Scope — BOTH / RPTSV / INSOLUTION (TurboB)
     public DateTime? LogLuDTimeUtc { get; set; }     // LogLUDTimeUTC — Thời điểm cập nhật cuối
     public string? LogLuBy { get; set; }             // LogLUBy — Người cập nhật cuối
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+    [NotMapped, JsonIgnore]
+    public string? LogLUDTimeUTC
+    {
+        get => LogLuDTimeUtc?.ToString("yyyy-MM-dd HH:mm:ss");
+        set => LogLuDTimeUtc = DateTime.TryParse(value, out var dt) ? dt : LogLuDTimeUtc;
+    }
+
+    [NotMapped, JsonIgnore]
+    public string? LogLUBy
+    {
+        get => LogLuBy;
+        set => LogLuBy = value;
+    }
 }
 
 // Danh mục Loại hóa đơn — bảng nguồn Mst_InvoiceType (Const.Main.cs:1392-1402, port 1:1 Invoice_TempInvoice/LoadInvoiceType.cshtml)
@@ -936,10 +968,39 @@ public class InvoiceLicense : IOrgOwned
     public int TotalQtyUsed { get; set; }            // TotalQtyUsed — SL hóa đơn đã sử dụng
     public int TotalQtyCancel { get; set; }          // TotalQtyCancel — SL hóa đơn đã hủy
     public int QtyRemain { get; set; }               // QtyRemain — SL còn lại khả dụng
+    public int Qty { get; set; }                     // Qty — Số lượng biến động/cấp thêm (TurboB)
     public string FlagActive { get; set; } = "1";    // FlagActive — Trạng thái ("1"/"0")
     public DateTime? LogLuDTimeUtc { get; set; }     // LogLUDTimeUTC — Thời điểm cập nhật cuối
     public string? LogLuBy { get; set; }             // LogLUBy — Người cập nhật cuối
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+    [NotMapped, JsonIgnore]
+    public string MST
+    {
+        get => Mst;
+        set => Mst = value;
+    }
+
+    [NotMapped, JsonIgnore]
+    public string? NetworkID
+    {
+        get => NetworkId;
+        set => NetworkId = value;
+    }
+
+    [NotMapped, JsonIgnore]
+    public string? LogLUDTimeUTC
+    {
+        get => LogLuDTimeUtc?.ToString("yyyy-MM-dd HH:mm:ss");
+        set => LogLuDTimeUtc = DateTime.TryParse(value, out var dt) ? dt : LogLuDTimeUtc;
+    }
+
+    [NotMapped, JsonIgnore]
+    public string? LogLUBy
+    {
+        get => LogLuBy;
+        set => LogLuBy = value;
+    }
 }
 
 // Chương trình khuyến mại — bảng nguồn Prm_Promotion (port 1:1 License/LoadProductOfPromotion.cshtml)
@@ -1017,7 +1078,7 @@ public class PrmPromotionPrmSpec : IOrgOwned
     public string FlagActive { get; set; } = "1";    // FlagActive — Cờ hoạt động
 }
 
-// Nhóm mẫu hóa đơn — bảng nguồn Invoice_TempGroup (Const.Main.cs:1288-1300, port 1:1 Invoice_TempInvoice/InvoiceTemGroup_Selected.cshtml)
+// Nhóm mẫu hóa đơn — bảng nguồn Invoice_TempGroup (Const.Main.cs:1288-1300, port 1:1 Invoice_TempInvoice/InvoiceTemGroup_Selected.cshtml & InvoiceTempGroup/Import.cshtml)
 public class InvoiceTempGroup : IOrgOwned
 {
     public int Id { get; set; }
@@ -1026,13 +1087,57 @@ public class InvoiceTempGroup : IOrgOwned
     public string? NetworkId { get; set; }             // NetworkID — Mã mạng lưới
     public string? Mst { get; set; }                   // MST — Mã số thuế áp dụng
     public string VatType { get; set; } = "1VAT";      // VATType — Loại mẫu thuế (1VAT / NVAT)
-    public string TtType { get; set; } = "TT78";       // TTType — Thông tư áp dụng (TT78 / TT32)
+    public string TtType { get; set; } = "TT78";       // TTType — Thông tư / loại có mã (TT78 / TT32 / C / K)
     public string InvoiceTGroupName { get; set; } = ""; // InvoiceTGroupName — Tên nhóm mẫu hóa đơn
     public string? InvoiceTGroupBody { get; set; }     // InvoiceTGroupBody — Nội dung template HTML/XML
     public string? FilePathThumbnail { get; set; }     // FilePathThumbnail — Ảnh thu nhỏ mẫu hóa đơn
     public string SpecPrdType { get; set; } = "SPEC";  // Spec_Prd_Type — Kiểu hàng hóa (SPEC / PRODUCT_ID)
     public string FlagActive { get; set; } = "1";      // FlagActive — Trạng thái ("1"/"0")
+    public DateTime? LogLuDTimeUtc { get; set; }       // LogLUDTimeUTC — Thời điểm cập nhật cuối
+    public string? LogLuBy { get; set; }               // LogLUBy — Người cập nhật cuối
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+    [NotMapped, JsonIgnore]
+    public string? MST
+    {
+        get => Mst;
+        set => Mst = value;
+    }
+
+    [NotMapped, JsonIgnore]
+    public string? NetworkID
+    {
+        get => NetworkId;
+        set => NetworkId = value;
+    }
+
+    [NotMapped, JsonIgnore]
+    public string VATType
+    {
+        get => VatType;
+        set => VatType = value;
+    }
+
+    [NotMapped, JsonIgnore]
+    public string TTType
+    {
+        get => TtType;
+        set => TtType = value;
+    }
+
+    [NotMapped, JsonIgnore]
+    public string? LogLUDTimeUTC
+    {
+        get => LogLuDTimeUtc?.ToString("yyyy-MM-dd HH:mm:ss");
+        set => LogLuDTimeUtc = DateTime.TryParse(value, out var dt) ? dt : LogLuDTimeUtc;
+    }
+
+    [NotMapped, JsonIgnore]
+    public string? LogLUBy
+    {
+        get => LogLuBy;
+        set => LogLuBy = value;
+    }
 }
 
 // Danh mục loại ký hiệu hóa đơn NNT — bảng nguồn Mst_InvoiceNNTType (Const.Main.cs:1476-1481, port 1:1 Invoice_TempInvoice/LoadInvoiceTypeByTTType.cshtml)

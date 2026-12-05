@@ -1,0 +1,84 @@
+@model List<MiniTVAN.Services.NntListRow>
+@{
+    bool fragmentOnly = ViewBag.FragmentOnly == true;
+    if (!fragmentOnly)
+    {
+        ViewData["Title"] = "LoadMst_NNT (WebAdmin)";
+    }
+    string dlcode = ViewBag.DLCode ?? "";
+    string mst = ViewBag.MST ?? "";
+    string flagactive = ViewBag.FlagActive ?? "1";
+}
+@if (fragmentOnly)
+{
+    <!-- port 1:1 LoadMst_NNT.cshtml — Mst_NNT -->
+    @foreach (var item in Model)
+    {
+        <option value="@item.OrgID" desc="@item.NNTFullName">@item.OrgID</option>
+    }
+}
+else
+{
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h1 class="h4 fw-bold mb-1">Danh mục NNT (LoadData WebAdmin) <small class="text-muted fw-normal fs-6">port 1:1 LoadMst_NNT.cshtml — Mst_NNT</small></h1>
+            <div class="text-muted small">Nguồn fragment &lt;option value="OrgID" desc="NNTFullName"&gt; cho các form WebAdmin</div>
+        </div>
+        <a class="btn btn-outline-primary btn-sm" href="/LoadData/LoadMst_NNT?format=fragment&flagactive=1">Xem fragment &lt;option&gt;</a>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-body">
+            <form method="get" action="/LoadData/LoadMst_NNT" class="row g-2 align-items-end">
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">Mã đại lý</label>
+                    <input name="dlcode" value="@dlcode" class="form-control form-control-sm" placeholder="idocNet" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">MST</label>
+                    <input name="mst" value="@mst" class="form-control form-control-sm" placeholder="0101243150" />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold">FlagActive</label>
+                    <select name="flagactive" class="form-select form-select-sm">
+                        <option value="" selected="@(string.IsNullOrEmpty(flagactive))">Tất cả</option>
+                        <option value="1" selected="@(flagactive == "1")">1 - Active</option>
+                        <option value="0" selected="@(flagactive == "0")">0 - Inactive</option>
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">Preview Select Dropdown</label>
+                    <div class="d-flex gap-2">
+                        <select class="form-select form-select-sm">
+                            @foreach (var item in Model)
+                            {
+                                <option value="@item.OrgID" desc="@item.NNTFullName">@item.OrgID — @item.NNTFullName</option>
+                            }
+                        </select>
+                        <button type="submit" class="btn btn-primary btn-sm">Lọc</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table table-sm table-hover mb-0">
+                <thead class="table-light"><tr><th>OrgID / MST</th><th>Tên doanh nghiệp</th><th>Đại lý</th><th>CQT</th><th>Trạng thái</th></tr></thead>
+                <tbody>
+                    @foreach (var item in Model)
+                    {
+                        <tr>
+                            <td class="fw-semibold">@item.OrgID</td>
+                            <td>@item.NNTFullName</td>
+                            <td>@item.DLCode</td>
+                            <td>@item.GovTaxID @item.GovTaxName</td>
+                            <td>@(item.FlagActive == "1" ? "Active" : "Inactive")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}

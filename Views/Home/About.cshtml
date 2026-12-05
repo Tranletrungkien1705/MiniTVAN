@@ -1,0 +1,69 @@
+@model MiniTVAN.Models.HomeAboutViewModel
+@using MiniTVAN.Models
+@{
+    ViewData["Title"] = "Dashboard tổng quan (Home/About)";
+    var nnts = ViewBag.Nnts as List<Nnt> ?? new();
+}
+<!-- port 1:1 Home/About.cshtml — Rpt_InvoiceForDashboard -->
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h1 class="h4 fw-bold mb-1">Dashboard Tổng quan <small class="text-muted fw-normal fs-6">port 1:1 Home/About.cshtml — Rpt_InvoiceForDashboard</small></h1>
+        <div class="text-muted small">NGÀY: @Model.Datetime | MST: <strong>@Model.MST</strong></div>
+    </div>
+    <form method="get" action="/Home/About" class="d-flex gap-2 align-items-center">
+        <select name="mst" class="form-select form-select-sm" style="width:240px">
+            @foreach (var n in nnts)
+            {
+                <option value="@n.Mst" selected="@(n.Mst == Model.MST ? "selected" : null)">@n.Mst — @n.Name</option>
+            }
+        </select>
+        <button type="submit" class="btn btn-primary btn-sm">Xem</button>
+    </form>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-header bg-white fw-bold text-primary"><i class="bi bi-cash-stack me-1"></i>Doanh thu</div>
+            <div class="card-body">
+                <div class="d-flex justify-content-between py-1 border-bottom"><span>Giá trị xuất HĐ (ngày)</span><strong>@Model.DoanhThuNgay</strong></div>
+                <div class="d-flex justify-content-between py-1 border-bottom"><span>Giá trị xuất HĐ (tháng)</span><strong>@Model.DoanhThuThang</strong></div>
+                <div class="d-flex justify-content-between py-1 border-bottom"><span>Giá trị xuất HĐ (quý)</span><strong>@Model.DoanhThuQuy</strong></div>
+                <div class="d-flex justify-content-between py-1"><span>Giá trị xuất HĐ (năm)</span><strong>@Model.DoanhThuNam</strong></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-header bg-white fw-bold text-success"><i class="bi bi-receipt me-1"></i>Hóa đơn</div>
+            <div class="card-body">
+                <div class="d-flex justify-content-between py-1 border-bottom"><span>Hóa đơn tạo trong ngày</span><strong>@Model.HoaDonTaoTrongNgay</strong></div>
+                <div class="d-flex justify-content-between py-1 border-bottom"><span>Hóa đơn chờ ký</span><strong>@Model.HoaDonChoKy</strong></div>
+                <div class="d-flex justify-content-between py-1 border-bottom"><span>Hóa đơn trong ngày</span><strong>@Model.HoaDonTrongNgay</strong></div>
+                <div class="d-flex justify-content-between py-1 border-bottom"><span>Hóa đơn trong tháng</span><strong>@Model.HoaDonTrongThang</strong></div>
+                <div class="d-flex justify-content-between py-1 border-bottom"><span>Hóa đơn trong quý</span><strong>@Model.HoaDonTrongQuy</strong></div>
+                <div class="d-flex justify-content-between py-1"><span>Hóa đơn trong năm</span><strong>@Model.HoaDonTrongNam</strong></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-header bg-white fw-bold text-indigo"><i class="bi bi-award me-1"></i>Số lượng License</div>
+            <div class="card-body">
+                <div class="d-flex justify-content-between py-1 border-bottom"><span>Tổng số lượng đã mua</span><strong>@Model.TotalQty.ToString("N0")</strong></div>
+                <div class="d-flex justify-content-between py-1 border-bottom"><span>Tổng số lượng đã phát hành</span><strong>@Model.TotalQtyIssued.ToString("N0")</strong></div>
+                <div class="d-flex justify-content-between py-1 border-bottom"><span>Tổng số lượng đã sử dụng</span><strong>@Model.TotalQtyUsed.ToString("N0")</strong></div>
+                <div class="d-flex justify-content-between py-1"><span>Tổng số lượng còn lại</span><strong class="text-success">@Model.TotalQtyRemain.ToString("N0")</strong></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-md-4"><a href="/TempInvoice/CreateReportbro" class="card p-3 text-decoration-none text-dark"><h6 class="fw-bold mb-1"><i class="bi bi-filetype-json me-2 text-primary"></i>Mẫu hóa đơn</h6><div class="small text-muted">Thiết kế &amp; phát hành mẫu hóa đơn</div></a></div>
+    <div class="col-md-4"><a href="/Invoice" class="card p-3 text-decoration-none text-dark"><h6 class="fw-bold mb-1"><i class="bi bi-receipt-cutoff me-2 text-success"></i>Hóa đơn đầu ra</h6><div class="small text-muted">Quản lý lập &amp; ký điện tử hóa đơn</div></a></div>
+    <div class="col-md-4"><a href="/Invoice/InvoiceOut" class="card p-3 text-decoration-none text-dark"><h6 class="fw-bold mb-1"><i class="bi bi-box-arrow-in-down me-2 text-info"></i>Hóa đơn đầu vào</h6><div class="small text-muted">Tra cứu &amp; đối soát hóa đơn mua vào</div></a></div>
+    <div class="col-md-4"><a href="/Report/Rpt_InvoiceInvoice_ResultUsed" class="card p-3 text-decoration-none text-dark"><h6 class="fw-bold mb-1"><i class="bi bi-bar-chart-line me-2 text-warning"></i>Báo cáo</h6><div class="small text-muted">BC tình hình sử dụng hóa đơn</div></a></div>
+    <div class="col-md-4"><a href="/Home/License" class="card p-3 text-decoration-none text-dark"><h6 class="fw-bold mb-1"><i class="bi bi-award-fill me-2 text-danger"></i>License</h6><div class="small text-muted">Mua thêm &amp; quản lý gói License</div></a></div>
+    <div class="col-md-4"><a href="/Mst_CustomerNNTType/Index" class="card p-3 text-decoration-none text-dark"><h6 class="fw-bold mb-1"><i class="bi bi-gear-fill me-2 text-secondary"></i>Quản trị</h6><div class="small text-muted">Danh mục &amp; phân quyền hệ thống</div></a></div>
+</div>

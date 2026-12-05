@@ -2196,9 +2196,9 @@ public class TempInvoiceController(ITvanService svc) : Controller
     }
 }
 
-public class DashboardController(ITvanService svc) : Controller
+public class DashboardController(ITvanService svc, ITurboBWave3Service w3) : Controller
 {
-    // Wave 7 Screen 3: Port 1:1 Views/Dashboard/DashboardLicense.cshtml — Rpt_InvoiceForDashboard + Invoice_license
+    // Wave 7 Screen 3 + TurboB W3 Screen 1: Port 1:1 Views/Dashboard/DashboardLicense.cshtml — Rpt_InvoiceForDashboard + Invoice_license
     [HttpGet("/Dashboard/DashboardLicense")]
     public async Task<IActionResult> DashboardLicense(string? mst = null, string? networkId = null, string? parentId = null)
     {
@@ -2206,6 +2206,7 @@ public class DashboardController(ITvanService svc) : Controller
         ViewBag.NetworkId = networkId;
         ViewBag.ParentId = parentId;
         ViewBag.Nnts = await svc.NntsAsync();
+        ViewBag.SelectedLicense = await w3.GetDashboardLicenseAsync(mst);
         var model = await svc.GetDashboardLicenseAsync(mst, networkId, parentId);
         return View("~/Views/Dashboard/DashboardLicense.cshtml", model);
     }

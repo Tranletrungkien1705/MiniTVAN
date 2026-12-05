@@ -1,0 +1,86 @@
+@model List<MiniTVAN.Models.SysObject>
+@{
+    ViewData["Title"] = "Gán Menu - Button vào nhóm — GetSysObject";
+    var groups = ViewBag.Groups as List<MiniTVAN.Models.SysGroup> ?? new();
+    string groupCode = ViewBag.GroupCode as string ?? "";
+    var selectedCodes = ViewBag.SelectedObjectCodes as List<string> ?? new();
+    string? q = ViewBag.Q as string;
+}
+
+<div class="d-flex align-items-center justify-content-between mb-3">
+    <div>
+        <h1 class="h4 fw-bold mb-1">Gán Menu - Button vào nhóm: <span class="text-primary">@groupCode</span> <small class="text-muted fw-normal fs-6">(port 1:1 GetSysObject.cshtml — Sys_Group)</small></h1>
+        <div class="text-muted small">Nguồn: <code>idN.TVAN.Web/Views/Sys_Group/GetSysObject.cshtml</code> · Tổng số module: <strong>@Model.Count</strong></div>
+    </div>
+</div>
+
+<div class="card p-3 mb-3">
+    <form method="get" action="/Sys_Group/GetSysObject" class="row g-2 align-items-end">
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold">Nhóm người dùng (GroupCode)</label>
+            <select name="groupcode" class="form-select form-select-sm">
+                @foreach (var g in groups)
+                {
+                    <option value="@g.GroupCode" selected="@(string.Equals(g.GroupCode, groupCode, StringComparison.OrdinalIgnoreCase) ? "selected" : null)">@g.GroupCode — @g.GroupName</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold">Tìm kiếm module</label>
+            <input type="text" name="q" value="@q" placeholder="Mã module / Mô tả" class="form-control form-control-sm" />
+        </div>
+        <div class="col-md-2">
+            <button class="btn btn-outline-primary btn-sm w-100">Tải danh sách</button>
+        </div>
+    </form>
+</div>
+
+<div class="card p-3">
+    <form method="post" action="/Sys_Group/SaveObjectInGroup" id="formGetSysObject">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="groupCode" value="@groupCode" />
+        <div class="table-responsive">
+            <table class="table table-striped table-bordered table-hover table-sm align-middle mb-3">
+                <thead class="table-light">
+                    <tr>
+                        <th class="text-center" style="width:45px"><input type="checkbox" id="chkAllObj" class="form-check-input" /></th>
+                        <th>Mã module (ObjectCode)</th>
+                        <th>Mô tả module (ObjectName)</th>
+                        <th>Loại (ObjectType)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model)
+                    {
+                        bool isChecked = selectedCodes.Any(s => string.Equals(s, item.ObjectCode, StringComparison.OrdinalIgnoreCase));
+                        <tr>
+                            <td class="text-center">
+                                <input type="checkbox" class="form-check-input chk-obj-row" name="selectedObjectCodes" value="@item.ObjectCode" checked="@(isChecked ? "checked" : null)" />
+                            </td>
+                            <td><code>@item.ObjectCode</code></td>
+                            <td>@item.ObjectName</td>
+                            <td><span class="badge bg-secondary">@item.ObjectType</span></td>
+                        </tr>
+                    }
+                    @if (Model.Count == 0)
+                    {
+                        <tr><td colspan="4" class="text-center text-muted py-3">Lưới danh sách module trống!</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-save me-1"></i>Cập nhật</button>
+    </form>
+</div>
+
+@section Scripts {
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    var all = document.getElementById("chkAllObj");
+    if (!all) return;
+    all.addEventListener("change", function () {
+        document.querySelectorAll(".chk-obj-row").forEach(function (el) { el.checked = all.checked; });
+    });
+});
+</script>
+}

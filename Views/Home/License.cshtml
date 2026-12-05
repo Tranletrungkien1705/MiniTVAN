@@ -1,0 +1,227 @@
+@model MiniTVAN.Models.HomeLicenseViewModel
+@using MiniTVAN.Models
+@{
+    ViewData["Title"] = "Quản lý & Mua License";
+    string fromDate = ViewBag.FromDate as string ?? "";
+    string toDate = ViewBag.ToDate as string ?? "";
+    var nnts = ViewBag.Nnts as List<Nnt> ?? new();
+    var lic = Model.License ?? new InvoiceLicense { MST = Model.MST };
+    int remain = Math.Max(0, lic.TotalQty - lic.TotalQtyUsed);
+}
+<!-- port 1:1 Home/License.cshtml — Invoice_license -->
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h1 class="h4 fw-bold mb-1">Quản lý License Hóa đơn <small class="text-muted fw-normal fs-6">port 1:1 Home/License.cshtml — Invoice_license</small></h1>
+        <div class="text-muted small">Theo dõi bản quyền hóa đơn và mua thêm gói License (Q-200 / Q-500 / Q-1000)</div>
+    </div>
+    <button type="button" class="btn btn-primary btn-sm" id="btnOpenBuyLicense" data-bs-toggle="modal" data-bs-target="#BuyLicense"><i class="bi bi-plus-circle me-1"></i>Mua License</button>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-md-3"><div class="card p-3"><div class="small text-muted">Đã mua</div><div class="h4 fw-bold mb-0">@lic.TotalQty.ToString("N0")</div></div></div>
+    <div class="col-md-3"><div class="card p-3"><div class="small text-muted">Đã phát hành</div><div class="h4 fw-bold text-primary mb-0">@lic.TotalQtyIssued.ToString("N0")</div></div></div>
+    <div class="col-md-3"><div class="card p-3"><div class="small text-muted">Đã sử dụng</div><div class="h4 fw-bold text-warning mb-0">@lic.TotalQtyUsed.ToString("N0")</div></div></div>
+    <div class="col-md-3"><div class="card p-3"><div class="small text-muted">Còn lại</div><div class="h4 fw-bold text-success mb-0">@remain.ToString("N0")</div></div></div>
+</div>
+
+<div class="card mb-3">
+    <div class="card-body">
+        <form method="get" action="/Home/License" class="row g-2 align-items-end">
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">MST đơn vị</label>
+                <select name="mst" class="form-select form-select-sm">
+                    @foreach (var n in nnts)
+                    {
+                        <option value="@n.Mst" selected="@(n.Mst == Model.MST ? "selected" : null)">@n.Mst — @n.Name</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Ngày tạo từ</label>
+                <input type="date" name="fromdate" value="@fromDate" class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">đến</label>
+                <input type="date" name="todate" value="@toDate" class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-primary btn-sm w-100">Tìm kiếm</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card mb-3">
+    <div class="card-header bg-white fw-semibold">Lịch sử mua / cấp License (@Model.History.Count)</div>
+    <div class="table-responsive">
+        <table class="table table-hover table-sm align-middle mb-0">
+            <thead class="table-light">
+                <tr><th>Mã package</th><th>Ngày</th><th>MST</th><th>Tên package</th><th class="text-end">Giá (VNĐ)</th><th>Kiểu thanh toán</th><th class="text-end">SL hóa đơn</th><th>Hiệu lực từ</th><th>Đến ngày</th><th>Trạng thái</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var h in Model.History)
+                {
+                    <tr>
+                        <td><code>@h.PackageCode</code></td>
+                        <td class="small">@h.CreatedAt.ToString("yyyy-MM-dd HH:mm")</td>
+                        <td>@h.MST</td>
+                        <td>@h.PackageName</td>
+                        <td class="text-end">@h.TotalAmount.ToString("N0")</td>
+                        <td>@h.PaymentMethod</td>
+                        <td class="text-end fw-semibold">@h.Qty.ToString("N0")</td>
+                        <td class="small">@(h.StartDate ?? "—")</td>
+                        <td class="small">@(h.EndDate ?? "—")</td>
+                        <td><span class="badge bg-success">@h.Status</span></td>
+                    </tr>
+                }
+                @if (Model.History.Count == 0)
+                {
+                    <tr><td colspan="10" class="text-center text-muted py-3">Chưa có giao dịch mua License nào.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header bg-white fw-semibold">Dải hóa đơn mẫu theo MST (@Model.Total)</div>
+    <div class="table-responsive">
+        <table class="table table-hover table-sm align-middle mb-0">
+            <thead class="table-light">
+                <tr><th>MST</th><th>Tên mẫu</th><th>Loại HĐ</th><th>Mẫu số / Ký hiệu</th><th class="text-center">Từ số</th><th class="text-center">Đến số</th><th>Trạng thái</th><th>Ngày hiệu lực</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var t in Model.TempInvoices)
+                {
+                    <tr>
+                        <td>@t.Mst</td>
+                        <td>@t.TInvoiceName</td>
+                        <td>@t.InvoiceType</td>
+                        <td>@t.FormNo / @t.Symbol</td>
+                        <td class="text-center">@t.StartInvoiceNo.ToString("D7")</td>
+                        <td class="text-center">@t.EndInvoiceNo.ToString("D7")</td>
+                        <td><span class="badge @(t.Status == "ISSUED" ? "bg-success" : "bg-secondary")">@t.Status</span></td>
+                        <td class="small text-muted">@(t.EffDateStart?.ToString("yyyy-MM-dd") ?? "—")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="modal fade" id="BuyLicense" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <form method="post" action="/Home/License/Buy" class="modal-content" id="formBuyLicense">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="MST" value="@Model.MST" />
+            <div class="modal-header"><h5 class="modal-title">MUA LICENSE (MST: @Model.MST)</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <table class="table table-bordered align-middle mb-2">
+                    <tbody id="tbodyLicense">
+                        <tr data-unitprice="1000000" data-qtylic="0">
+                            <td><strong>Phí khởi tạo</strong><div class="small text-muted">1,000,000 VNĐ / Tài khoản (MST)</div></td>
+                            <td class="text-center" style="width:170px">
+                                <div class="input-group input-group-sm">
+                                    <button type="button" class="btn btn-outline-secondary js-lic-dec">-</button>
+                                    <input type="number" name="InitQty" class="form-control text-center js-lic-qty" min="0" max="999" value="0" />
+                                    <button type="button" class="btn btn-outline-secondary js-lic-inc">+</button>
+                                </div>
+                            </td>
+                            <td class="text-end js-lic-sub">0</td>
+                        </tr>
+                        <tr data-unitprice="200000" data-qtylic="200">
+                            <td><strong>Gói 200 hóa đơn (Q-200)</strong><div class="small text-muted">200,000 VNĐ / Gói</div></td>
+                            <td class="text-center">
+                                <div class="input-group input-group-sm">
+                                    <button type="button" class="btn btn-outline-secondary js-lic-dec">-</button>
+                                    <input type="number" name="Q200Qty" class="form-control text-center js-lic-qty" min="0" max="999" value="1" />
+                                    <button type="button" class="btn btn-outline-secondary js-lic-inc">+</button>
+                                </div>
+                            </td>
+                            <td class="text-end js-lic-sub">200,000</td>
+                        </tr>
+                        <tr data-unitprice="425000" data-qtylic="500">
+                            <td><strong>Gói 500 hóa đơn (Q-500)</strong><div class="small text-muted">425,000 VNĐ / Gói</div></td>
+                            <td class="text-center">
+                                <div class="input-group input-group-sm">
+                                    <button type="button" class="btn btn-outline-secondary js-lic-dec">-</button>
+                                    <input type="number" name="Q500Qty" class="form-control text-center js-lic-qty" min="0" max="999" value="0" />
+                                    <button type="button" class="btn btn-outline-secondary js-lic-inc">+</button>
+                                </div>
+                            </td>
+                            <td class="text-end js-lic-sub">0</td>
+                        </tr>
+                        <tr data-unitprice="650000" data-qtylic="1000">
+                            <td><strong>Gói 1000 hóa đơn (Q-1000)</strong><div class="small text-muted">650,000 VNĐ / Gói</div></td>
+                            <td class="text-center">
+                                <div class="input-group input-group-sm">
+                                    <button type="button" class="btn btn-outline-secondary js-lic-dec">-</button>
+                                    <input type="number" name="Q1000Qty" class="form-control text-center js-lic-qty" min="0" max="999" value="0" />
+                                    <button type="button" class="btn btn-outline-secondary js-lic-inc">+</button>
+                                </div>
+                            </td>
+                            <td class="text-end js-lic-sub">0</td>
+                        </tr>
+                    </tbody>
+                    <tfoot>
+                        <tr class="table-light">
+                            <th>TỔNG CỘNG (<span id="TotalQtyLicense">200</span> hóa đơn)</th>
+                            <th>
+                                <select name="PaymentMethod" class="form-select form-select-sm">
+                                    <option value="CHUYEN_KHOAN">Chuyển khoản</option>
+                                    <option value="VNPAY">VNPAY</option>
+                                    <option value="TIEN_MAT">Tiền mặt</option>
+                                </select>
+                            </th>
+                            <th class="text-end fw-bold" id="TotalPriceLicense">200,000</th>
+                        </tr>
+                    </tfoot>
+                </table>
+                <div class="text-center small text-muted">(Giá trên chưa bao gồm VAT)</div>
+            </div>
+            <div class="modal-footer"><button type="submit" class="btn btn-primary btn-sm">Mua ngay</button></div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    function recalcLicense() {
+        var totalAmt = 0;
+        var totalQty = 0;
+        document.querySelectorAll("#tbodyLicense tr").forEach(function (tr) {
+            var price = parseFloat(tr.getAttribute("data-unitprice") || "0");
+            var qtyLic = parseInt(tr.getAttribute("data-qtylic") || "0", 10);
+            var inp = tr.querySelector(".js-lic-qty");
+            var qty = Math.max(0, parseInt(inp.value || "0", 10) || 0);
+            inp.value = qty;
+            var sub = qty * price;
+            totalAmt += sub;
+            totalQty += qty * qtyLic;
+            tr.querySelector(".js-lic-sub").textContent = sub.toLocaleString("en-US");
+        });
+        document.getElementById("TotalQtyLicense").textContent = totalQty.toLocaleString("en-US");
+        document.getElementById("TotalPriceLicense").textContent = totalAmt.toLocaleString("en-US");
+    }
+    document.querySelectorAll(".js-lic-inc").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+            var inp = btn.closest("tr").querySelector(".js-lic-qty");
+            inp.value = (parseInt(inp.value || "0", 10) || 0) + 1;
+            recalcLicense();
+        });
+    });
+    document.querySelectorAll(".js-lic-dec").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+            var inp = btn.closest("tr").querySelector(".js-lic-qty");
+            inp.value = Math.max(0, (parseInt(inp.value || "0", 10) || 0) - 1);
+            recalcLicense();
+        });
+    });
+    document.querySelectorAll(".js-lic-qty").forEach(function (inp) {
+        inp.addEventListener("change", recalcLicense);
+    });
+    recalcLicense();
+});
+</script>
+}

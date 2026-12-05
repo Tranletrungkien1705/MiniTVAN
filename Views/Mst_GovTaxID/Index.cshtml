@@ -1,0 +1,203 @@
+@model List<MiniTVAN.Models.MstGovTaxId>
+@{
+    ViewData["Title"] = "Quản lý Cơ quan thuế";
+    var provinces = ViewBag.Provinces as List<MiniTVAN.Models.MstProvince> ?? new();
+    string provinceCode = ViewBag.ProvinceCode ?? "";
+    string districtCode = ViewBag.DistrictCode ?? "";
+    string govTaxId = ViewBag.GovTaxID ?? "";
+    string govTaxName = ViewBag.GovTaxName ?? "";
+    string flagActive = ViewBag.FlagActive ?? "";
+    int page = ViewBag.Page ?? 1;
+    int pageSize = ViewBag.PageSize ?? 20;
+    int total = ViewBag.Total ?? Model.Count;
+    int totalPages = ViewBag.TotalPages ?? 1;
+}
+<!-- port 1:1 Mst_GovTaxID/Index.cshtml — Mst_GovTaxID -->
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h1 class="h4 fw-bold mb-1">Quản lý Cơ quan thuế <small class="text-muted fw-normal fs-6">port 1:1 Mst_GovTaxID/Index.cshtml — Mst_GovTaxID</small></h1>
+        <div class="text-muted small">Quản trị CRUD 16 cột bảng Mst_GovTaxID (khác fragment LoadMst_GovTaxID)</div>
+    </div>
+    <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modalCreateGovTax"><i class="bi bi-plus-lg me-1"></i>Tạo mới</button>
+</div>
+
+<div class="card mb-3">
+    <div class="card-body">
+        <form method="get" action="/Mst_GovTaxID/Index" class="row g-2 align-items-end">
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Tỉnh/TP</label>
+                <select name="provinceCode" class="form-select form-select-sm">
+                    <option value="">-- Tất cả --</option>
+                    @foreach (var p in provinces)
+                    {
+                        <option value="@p.ProvinceCode" selected="@(provinceCode == p.ProvinceCode)">@p.ProvinceCode — @p.ProvinceName</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Mã CQT</label>
+                <input name="govTaxId" value="@govTaxId" class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Tên CQT</label>
+                <input name="govTaxName" value="@govTaxName" class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Mã Quận/Huyện</label>
+                <input name="districtCode" value="@districtCode" class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-1">
+                <label class="form-label small fw-semibold">TT</label>
+                <select name="flagActive" class="form-select form-select-sm">
+                    <option value="">All</option>
+                    <option value="1" selected="@(flagActive == "1")">Active</option>
+                    <option value="0" selected="@(flagActive == "0")">Off</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-primary btn-sm w-100"><i class="bi bi-search me-1"></i>Tìm kiếm</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <span class="fw-semibold">Tổng số @total cơ quan thuế</span>
+        <span class="small text-muted">Trang @(page)/@totalPages</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover table-sm align-middle mb-0">
+            <thead class="table-light">
+                <tr><th class="text-center" style="width:50px">TT</th><th>Mã CQT</th><th>Tên CQT</th><th>CQT cấp trên</th><th>Cấp</th><th>Địa chỉ</th><th>Quận/Huyện</th><th>Email</th><th>Điện thoại</th><th>Trạng thái</th><th class="text-end">Thao tác</th></tr>
+            </thead>
+            <tbody>
+                @{
+                    var idx = (page - 1) * pageSize;
+                    foreach (var it in Model)
+                    {
+                        idx++;
+                        <tr>
+                            <td class="text-center">@idx</td>
+                            <td class="fw-semibold">@it.GovTaxID</td>
+                            <td>@it.GovTaxName</td>
+                            <td>@it.GovTaxIDParent</td>
+                            <td>@it.Level</td>
+                            <td class="small">@it.Address</td>
+                            <td>@it.DistrictCode</td>
+                            <td class="small">@it.ContactEmail</td>
+                            <td class="small">@it.ContactPhone</td>
+                            <td><span class="badge @(it.FlagActive == "1" ? "bg-success" : "bg-danger")">@(it.FlagActive == "1" ? "Active" : "Inactive")</span></td>
+                            <td class="text-end">
+                                <button type="button" class="btn btn-outline-primary btn-sm js-edit-gov"
+                                        data-code="@it.GovTaxID" data-name="@it.GovTaxName" data-prov="@it.ProvinceCode"
+                                        data-dist="@it.DistrictCode" data-parent="@it.GovTaxIDParent" data-level="@it.Level"
+                                        data-addr="@it.Address" data-email="@it.ContactEmail" data-phone="@it.ContactPhone"
+                                        data-scope="@it.Scope" data-active="@it.FlagActive">Sửa</button>
+                                <form method="post" action="/Mst_GovTaxID/Delete" class="d-inline js-del-gov" data-label="@it.GovTaxName">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="govTaxId" value="@it.GovTaxID" />
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">Xóa</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+    @if (totalPages > 1)
+    {
+        <div class="card-footer bg-white d-flex justify-content-end gap-1">
+            @for (var p = 1; p <= totalPages; p++)
+            {
+                <a class="btn btn-sm @(p == page ? "btn-primary" : "btn-outline-secondary")"
+                   href="/Mst_GovTaxID/Index?provinceCode=@Uri.EscapeDataString(provinceCode)&districtCode=@Uri.EscapeDataString(districtCode)&govTaxId=@Uri.EscapeDataString(govTaxId)&govTaxName=@Uri.EscapeDataString(govTaxName)&flagActive=@Uri.EscapeDataString(flagActive)&page=@p&pageSize=@pageSize">@p</a>
+            }
+        </div>
+    }
+</div>
+
+<div class="modal fade" id="modalCreateGovTax" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <form method="post" action="/Mst_GovTaxID/Create" class="modal-content">
+            @Html.AntiForgeryToken()
+            <div class="modal-header"><h5 class="modal-title">Tạo mới Cơ quan thuế</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body row g-2">
+                <div class="col-md-4"><label class="form-label small fw-semibold">Mã CQT *</label><input name="govTaxId" class="form-control form-control-sm" required /></div>
+                <div class="col-md-8"><label class="form-label small fw-semibold">Tên CQT *</label><input name="govTaxName" class="form-control form-control-sm" required /></div>
+                <div class="col-md-4"><label class="form-label small fw-semibold">Mã Tỉnh/TP *</label><input name="provinceCode" class="form-control form-control-sm" required /></div>
+                <div class="col-md-4"><label class="form-label small fw-semibold">Mã Quận/Huyện</label><input name="districtCode" class="form-control form-control-sm" /></div>
+                <div class="col-md-4"><label class="form-label small fw-semibold">CQT cấp trên</label><input name="govTaxIdParent" class="form-control form-control-sm" /></div>
+                <div class="col-md-3"><label class="form-label small fw-semibold">Cấp</label><input name="level" class="form-control form-control-sm" value="2" /></div>
+                <div class="col-md-5"><label class="form-label small fw-semibold">Địa chỉ</label><input name="address" class="form-control form-control-sm" /></div>
+                <div class="col-md-4"><label class="form-label small fw-semibold">Email</label><input name="contactEmail" class="form-control form-control-sm" /></div>
+                <div class="col-md-4"><label class="form-label small fw-semibold">Điện thoại</label><input name="contactPhone" class="form-control form-control-sm" /></div>
+                <div class="col-md-4"><label class="form-label small fw-semibold">Scope</label><select name="scope" class="form-select form-select-sm"><option value="BOTH">BOTH</option><option value="RPTSV">RPTSV</option><option value="INSOLUTION">INSOLUTION</option></select></div>
+                <div class="col-md-4 d-flex align-items-end">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" name="flagActive" value="true" id="govCreateActive" checked />
+                        <input type="hidden" name="flagActive" value="false" />
+                        <label class="form-check-label small" for="govCreateActive">Active</label>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer"><button type="submit" class="btn btn-primary btn-sm">Lưu</button></div>
+        </form>
+    </div>
+</div>
+
+<div class="modal fade" id="modalEditGovTax" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <form method="post" action="/Mst_GovTaxID/Edit" class="modal-content">
+            @Html.AntiForgeryToken()
+            <div class="modal-header"><h5 class="modal-title">Cập nhật Cơ quan thuế</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body row g-2">
+                <div class="col-md-4"><label class="form-label small fw-semibold">Mã CQT</label><input name="govTaxId" id="editGovCode" class="form-control form-control-sm" readonly /></div>
+                <div class="col-md-8"><label class="form-label small fw-semibold">Tên CQT *</label><input name="govTaxName" id="editGovName" class="form-control form-control-sm" required /></div>
+                <div class="col-md-4"><label class="form-label small fw-semibold">Mã Tỉnh/TP</label><input name="provinceCode" id="editGovProv" class="form-control form-control-sm" /></div>
+                <div class="col-md-4"><label class="form-label small fw-semibold">Mã Quận/Huyện</label><input name="districtCode" id="editGovDist" class="form-control form-control-sm" /></div>
+                <div class="col-md-4"><label class="form-label small fw-semibold">CQT cấp trên</label><input name="govTaxIdParent" id="editGovParent" class="form-control form-control-sm" /></div>
+                <div class="col-md-3"><label class="form-label small fw-semibold">Cấp</label><input name="level" id="editGovLevel" class="form-control form-control-sm" /></div>
+                <div class="col-md-5"><label class="form-label small fw-semibold">Địa chỉ</label><input name="address" id="editGovAddr" class="form-control form-control-sm" /></div>
+                <div class="col-md-4"><label class="form-label small fw-semibold">Email</label><input name="contactEmail" id="editGovEmail" class="form-control form-control-sm" /></div>
+                <div class="col-md-4"><label class="form-label small fw-semibold">Điện thoại</label><input name="contactPhone" id="editGovPhone" class="form-control form-control-sm" /></div>
+                <div class="col-md-4"><label class="form-label small fw-semibold">Scope</label><input name="scope" id="editGovScope" class="form-control form-control-sm" /></div>
+                <div class="col-md-4 d-flex align-items-end">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" name="flagActive" value="true" id="editGovActive" />
+                        <input type="hidden" name="flagActive" value="false" />
+                        <label class="form-check-label small" for="editGovActive">Active</label>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer"><button type="submit" class="btn btn-primary btn-sm">Cập nhật</button></div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+document.querySelectorAll('.js-edit-gov').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+        document.getElementById('editGovCode').value = btn.getAttribute('data-code') || '';
+        document.getElementById('editGovName').value = btn.getAttribute('data-name') || '';
+        document.getElementById('editGovProv').value = btn.getAttribute('data-prov') || '';
+        document.getElementById('editGovDist').value = btn.getAttribute('data-dist') || '';
+        document.getElementById('editGovParent').value = btn.getAttribute('data-parent') || '';
+        document.getElementById('editGovLevel').value = btn.getAttribute('data-level') || '';
+        document.getElementById('editGovAddr').value = btn.getAttribute('data-addr') || '';
+        document.getElementById('editGovEmail').value = btn.getAttribute('data-email') || '';
+        document.getElementById('editGovPhone').value = btn.getAttribute('data-phone') || '';
+        document.getElementById('editGovScope').value = btn.getAttribute('data-scope') || 'BOTH';
+        document.getElementById('editGovActive').checked = btn.getAttribute('data-active') === '1';
+        new bootstrap.Modal(document.getElementById('modalEditGovTax')).show();
+    });
+});
+document.querySelectorAll('.js-del-gov').forEach(function (f) {
+    f.addEventListener('submit', function (e) {
+        if (!confirm('Xóa cơ quan thuế: ' + (f.getAttribute('data-label') || '') + '?')) e.preventDefault();
+    });
+});
+</script>
+}

@@ -1,0 +1,105 @@
+@model List<MiniTVAN.Models.Invoice>
+@using MiniTVAN.Models
+@{
+    ViewData["Title"] = "Ký điện tử Hóa đơn (Token & Server)";
+    string q = ViewBag.Q as string ?? "";
+    int? status = ViewBag.Status as int?;
+    string todayStr = DateTime.Today.ToString("yyyy-MM-dd");
+}
+<!-- port 1:1 Invoice_Invoice/Scripts_Invoice_ESign.cshtml — Invoice_Invoice -->
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h1 class="h4 fw-bold mb-1">Ký điện tử Hóa đơn (Token &amp; Server HSM) <small class="text-muted fw-normal fs-6">port 1:1 Invoice_Invoice/Scripts_Invoice_ESign.cshtml — Invoice_Invoice</small></h1>
+        <div class="text-muted small">Kiểm tra điều kiện 60 ngày ngày ký (SignedDate), ký USB Token (KyDienTu) hoặc Server HSM (KyDienTuServer)</div>
+    </div>
+</div>
+
+<div class="card mb-3">
+    <div class="card-header bg-white fw-semibold">Thực hiện ký điện tử hóa đơn (Guard 60 ngày)</div>
+    <div class="card-body">
+        <form method="post" action="/Invoice_Invoice/KyDienTu" id="manageFormInvoiceESign" class="row g-3">
+            @Html.AntiForgeryToken()
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold" for="InvoiceCode">Mã tra cứu HĐ (InvoiceCode) *</label>
+                <input id="InvoiceCode" name="InvoiceCode" class="form-control form-control-sm" placeholder="INV2026DRAFT1" required />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold" for="SignedDate">Ngày ký (SignedDate) *</label>
+                <input type="date" id="SignedDate" name="SignedDate" value="@todayStr" class="form-control form-control-sm" required />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold" for="SerialNumberCA">Serial CA (Token / HSM)</label>
+                <input id="SerialNumberCA" name="SerialNumberCA" value="54010102030405060708090A0B0C" class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold" for="EmailSend">Email nhận HĐ</label>
+                <input id="EmailSend" name="EmailSend" class="form-control form-control-sm" placeholder="ketoan@abc.vn" />
+            </div>
+            <div class="col-12 d-flex gap-2">
+                <button type="submit" id="btnSignToken" class="btn btn-primary btn-sm">Ký USB Token (KyDienTu)</button>
+                <button type="submit" id="btnSignServer" formaction="/Invoice_Invoice/KyDienTuServer" class="btn btn-outline-primary btn-sm">Ký Server HSM (KyDienTuServer)</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <span class="fw-semibold">Danh sách hóa đơn (@Model.Count)</span>
+        <form method="get" action="/Invoice_Invoice/Scripts_Invoice_ESign" class="d-flex gap-2">
+            <input name="q" value="@q" class="form-control form-control-sm" placeholder="InvoiceCode / Số HĐ / Người mua" />
+            <select name="status" class="form-select form-select-sm" style="width:140px">
+                <option value="">Tất cả</option>
+                <option value="0" selected="@(status == 0)">Draft (Chờ ký)</option>
+                <option value="2" selected="@(status == 2)">Accepted</option>
+            </select>
+            <button type="submit" class="btn btn-outline-primary btn-sm">Lọc</button>
+        </form>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover table-sm align-middle mb-0">
+            <thead class="table-light">
+                <tr><th>InvoiceCode</th><th>Mẫu / Ký hiệu / Số</th><th>Người mua</th><th class="text-end">Tổng tiền</th><th>Ngày ký</th><th>Trạng thái</th><th class="text-end">Chọn</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var inv in Model)
+                {
+                    <tr>
+                        <td><code>@inv.InvoiceCode</code></td>
+                        <td>@inv.FormNo / @inv.Symbol / <strong>@inv.No</strong></td>
+                        <td>@inv.BuyerName</td>
+                        <td class="text-end">@inv.Total.ToString("N0")</td>
+                        <td class="small">@(inv.SignedDate?.ToString("yyyy-MM-dd") ?? "—")</td>
+                        <td><span class="badge @(inv.Status == InvoiceStatus.Accepted ? "bg-success" : "bg-warning text-dark")">@inv.Status</span></td>
+                        <td class="text-end">
+                            <button type="button" class="btn btn-outline-secondary btn-sm js-pick-inv" data-code="@inv.InvoiceCode" data-email="@inv.EmailSend">Chọn ký</button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    document.querySelectorAll(".js-pick-inv").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+            document.getElementById("InvoiceCode").value = btn.getAttribute("data-code") || "";
+            document.getElementById("EmailSend").value = btn.getAttribute("data-email") || "";
+        });
+    });
+    var form = document.getElementById("manageFormInvoiceESign");
+    if (form) {
+        form.addEventListener("submit", function (e) {
+            var code = document.getElementById("InvoiceCode").value.trim();
+            if (!code) {
+                e.preventDefault();
+                alert("Số tra cứu hóa đơn (InvoiceCode) không được trống!");
+            }
+        });
+    }
+});
+</script>
+}
