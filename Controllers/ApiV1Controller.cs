@@ -1771,7 +1771,11 @@ public class ApiV1Controller(ITvanService svc, ICache cache, ITenantContext tena
             DiscountCode = r.DiscountCode, DiscountAmount = r.DiscountAmount,
             TotalAmount = r.TotalAmount, TotalAmountActual = r.TotalAmountActual,
             PaymentCode = r.PaymentCode ?? "", OrderStatus = r.OrderStatus ?? "PENDING",
-            UserCode = r.UserCode, VerCode = r.VerCode, PaymentMethod = r.PaymentMethod,
+            UserCode = r.UserCode, UserFullName = r.UserFullName, VerCode = r.VerCode,
+            IsUseCode = r.IsUseCode, IsAgreedTerms = r.IsAgreedTerms ?? false,
+            PaymentMethod = r.PaymentMethod,
+            ContractStartDate = r.ContractStartDate, ContractEndDate = r.ContractEndDate,
+            AgencyTaxCode = r.AgencyTaxCode, PartnerCode = r.PartnerCode,
             Remark = r.Remark
         };
         var (ok, msg, created) = await svc.CreateOldRegistrationAsync(nnt, reg, r.Password, r.ConfirmPassword, User?.Identity?.Name ?? "register");

@@ -28,7 +28,9 @@
         Add("ToDate", f.ToDate?.ToString("yyyy-MM-dd"));
         Add("InvoiceCode", f.InvoiceCode);
         Add("TctCode", f.TctCode);
+        Add("TInvoiceCode", f.TInvoiceCode);
         if (f.Status.HasValue) Add("Status", ((int)f.Status.Value).ToString());
+        Add("InvoiceStatusText", f.InvoiceStatusText);
         Add("SourceInvoiceCode", f.SourceInvoiceCode);
         Add("InvoiceAdjType", f.InvoiceAdjType);
         Add("CustomerNntName", f.CustomerNntName);

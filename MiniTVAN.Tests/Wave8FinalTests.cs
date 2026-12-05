@@ -1,6 +1,11 @@
 using System.Text;
+using System.Text.Json;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging.Abstractions;
+using MiniTVAN.Controllers;
 using MiniTVAN.Data;
 using MiniTVAN.Models;
 using MiniTVAN.Services;
@@ -45,6 +50,8 @@ public class Wave8FinalTests
             {
                 NntId = nntId,
                 InvoiceCode = "W8DET001",
+                InvoiceType = "01GTKT",
+                TInvoiceCode = "MAU_CKTM",
                 FormNo = "1",
                 Symbol = "1C26TAA",
                 DeclareNo = "BK-W8-01",
@@ -344,6 +351,101 @@ public class Wave8FinalTests
             var (badAssignAccepted, errAssignAccepted, _) = await svc.AssignCustomerToInvoiceAsync(draftId, 1);
             Assert.False(badAssignAccepted);
             Assert.Contains(ErridNTVAN.Invoice_Invoice_CheckDB_CheckDB_InvoiceStatusNotMatched, errAssignAccepted);
+        }
+    }
+
+    [Fact]
+    public async Task Wave8_ApiV1_CreateOldRegistration_ControllerMapping_And_TxRollback()
+    {
+        var (db, svc, conn) = NewSvc();
+        using (conn)
+        {
+            db.ServicePackages.Add(new ServicePackage
+            {
+                PackageCode = "PKG_OLD_CTRL",
+                PackageName = "Gói CreateOld Controller",
+                InvoiceQuantity = 500,
+                UnitPrice = 1_500_000m,
+                IsActive = true
+            });
+            await db.SaveChangesAsync();
+
+            var cfg = new ConfigurationBuilder().Build();
+            var ctrl = new ApiV1Controller(
+                svc,
+                new RedisCache(cfg, NullLogger<RedisCache>.Instance),
+                new TenantContext { OrgId = TenantContext.DefaultOrgId });
+
+            CreateStandardRegReq BuildReq(string mst, string paymentCode, bool? isAgreedTerms) => new()
+            {
+                Mst = mst,
+                Name = $"Cty CreateOld {mst}",
+                ShortName = $"CO{mst[^4..]}",
+                Address = "Hà Nội",
+                PresentBy = "Nguyễn Văn A",
+                NntPosition = "Giám đốc",
+                ProvinceCode = "01",
+                DistrictCode = "0101",
+                GovTaxId = "10100",
+                DlCode = "idocNet",
+                ContactName = "Nguyễn Văn A",
+                ContactPhone = "0901234567",
+                Email = $"co{mst}@w8.vn",
+                PackageIds = "PKG_OLD_CTRL",
+                QtyLicense = 1,
+                PaymentCode = paymentCode,
+                Password = "Password123!",
+                ConfirmPassword = "Password123!",
+                IsAgreedTerms = isAgreedTerms,
+                UserFullName = "Trần Thị CreateOld",
+                IsUseCode = false,
+                ContractStartDate = new DateTime(2026, 2, 1),
+                ContractEndDate = new DateTime(2027, 2, 1),
+                AgencyTaxCode = "0109998887",
+                PartnerCode = "PARTNER_CTRL_W8"
+            };
+
+            // 1. IsAgreedTerms = false -> 400 ErridNTVAN.Inos_AccountService_Register
+            var resFalse = await ctrl.CreateOldRegistration(BuildReq("0101243150", "PAY_OLD_CTRL_0", false));
+            var badFalse = Assert.IsType<BadRequestObjectResult>(resFalse);
+            Assert.Contains(ErridNTVAN.Inos_AccountService_Register, JsonSerializer.Serialize(badFalse.Value));
+
+            // 2. IsAgreedTerms = null -> must NOT default true -> 400 ErridNTVAN.Inos_AccountService_Register
+            var resNull = await ctrl.CreateOldRegistration(BuildReq("0101243150", "PAY_OLD_CTRL_N", null));
+            var badNull = Assert.IsType<BadRequestObjectResult>(resNull);
+            Assert.Contains(ErridNTVAN.Inos_AccountService_Register, JsonSerializer.Serialize(badNull.Value));
+
+            // 3. IsAgreedTerms = true + 6 columns -> 200 OK & read back all 6 columns in DTO
+            var resOk = await ctrl.CreateOldRegistration(BuildReq("0101243150", "PAY_OLD_CTRL_1", true));
+            var okObj = Assert.IsType<OkObjectResult>(resOk);
+            using var okDoc = JsonDocument.Parse(JsonSerializer.Serialize(okObj.Value));
+            var regDto = okDoc.RootElement.GetProperty("registration");
+            Assert.True(regDto.GetProperty("IsAgreedTerms").GetBoolean());
+            Assert.Equal("Trần Thị CreateOld", regDto.GetProperty("UserFullName").GetString());
+            Assert.False(regDto.GetProperty("IsUseCode").GetBoolean());
+            Assert.Equal(new DateTime(2026, 2, 1), regDto.GetProperty("ContractStartDate").GetDateTime());
+            Assert.Equal(new DateTime(2027, 2, 1), regDto.GetProperty("ContractEndDate").GetDateTime());
+            Assert.Equal("0109998887", regDto.GetProperty("AgencyTaxCode").GetString());
+            Assert.Equal("PARTNER_CTRL_W8", regDto.GetProperty("PartnerCode").GetString());
+
+            // Read back via ListCreateOld endpoint
+            var listRes = Assert.IsType<OkObjectResult>(await ctrl.ListCreateOld("0101243150"));
+            using var listDoc = JsonDocument.Parse(JsonSerializer.Serialize(listRes.Value));
+            var listed = listDoc.RootElement.EnumerateArray().Single();
+            Assert.Equal("Trần Thị CreateOld", listed.GetProperty("UserFullName").GetString());
+            Assert.False(listed.GetProperty("IsUseCode").GetBoolean());
+            Assert.Equal("0109998887", listed.GetProperty("AgencyTaxCode").GetString());
+            Assert.Equal("PARTNER_CTRL_W8", listed.GetProperty("PartnerCode").GetString());
+
+            // 4. Duplicate PaymentCode triggers tx rollback & ChangeTracker.Clear() -> no orphan Nnt or Org
+            int nntBefore = await db.Nnts.CountAsync();
+            int orgBefore = await db.Orgs.CountAsync();
+            var resDupPay = await ctrl.CreateOldRegistration(BuildReq("0101243150-001", "PAY_OLD_CTRL_1", true));
+            Assert.IsType<BadRequestObjectResult>(resDupPay);
+            Assert.Equal(nntBefore, await db.Nnts.CountAsync());
+            Assert.Equal(orgBefore, await db.Orgs.CountAsync());
+            Assert.False(await db.Nnts.AnyAsync(n => n.Mst == "0101243150-001"));
+            Assert.Empty(db.ChangeTracker.Entries());
         }
     }
 }

@@ -6473,86 +6473,97 @@ public class TvanService(AppDbContext db) : ITvanService
         decimal discount = Math.Clamp(regInput.DiscountAmount, 0m, serverTotal);
         decimal actualTotal = Math.Max(0m, serverTotal - discount);
 
-        var nnt = new Nnt
+        await using var tx = await db.Database.BeginTransactionAsync();
+        try
         {
-            Mst = mst,
-            Name = nntInput.Name.Trim(),
-            ShortName = nntInput.ShortName.Trim(),
-            Address = nntInput.Address.Trim(),
-            Email = nntInput.Email.Trim(),
-            PresentBy = nntInput.PresentBy.Trim(),
-            NntPosition = nntInput.NntPosition.Trim(),
-            BusinessRegNo = NullIfBlank(nntInput.BusinessRegNo),
-            PresentIdNo = NullIfBlank(nntInput.PresentIdNo),
-            PresentIdType = NullIfBlank(nntInput.PresentIdType),
-            ProvinceCode = nntInput.ProvinceCode.Trim(),
-            DistrictCode = nntInput.DistrictCode.Trim(),
-            GovTaxId = nntInput.GovTaxId.Trim(),
-            NntMobile = NullIfBlank(nntInput.NntMobile),
-            NntPhone = NullIfBlank(nntInput.NntPhone),
-            NntFax = NullIfBlank(nntInput.NntFax),
-            Website = NullIfBlank(nntInput.Website),
-            BizType = NullIfBlank(nntInput.BizType),
-            BizFieldCode = NullIfBlank(nntInput.BizFieldCode),
-            BizSizeCode = NullIfBlank(nntInput.BizSizeCode),
-            ContactName = nntInput.ContactName.Trim(),
-            ContactPhone = nntInput.ContactPhone.Trim(),
-            DlCode = nntInput.DlCode.Trim(),
-            PackageCode = pkgCodes.FirstOrDefault(),
-            NntType = NullIfBlank(nntInput.NntType) ?? "DN",
-            QtyLicense = qty,
-            RegStatus = RegStatus.Pending,
-            RegisterStatus = NntRegisterStatuses.Pending,
-            FlagActive = "1",
-            LogLuDTimeUtc = DateTime.UtcNow,
-            LogLuBy = string.IsNullOrWhiteSpace(actor) ? "register" : actor.Trim()
-        };
-        db.Nnts.Add(nnt);
-        await db.SaveChangesAsync();
+            var nnt = new Nnt
+            {
+                Mst = mst,
+                Name = nntInput.Name.Trim(),
+                ShortName = nntInput.ShortName.Trim(),
+                Address = nntInput.Address.Trim(),
+                Email = nntInput.Email.Trim(),
+                PresentBy = nntInput.PresentBy.Trim(),
+                NntPosition = nntInput.NntPosition.Trim(),
+                BusinessRegNo = NullIfBlank(nntInput.BusinessRegNo),
+                PresentIdNo = NullIfBlank(nntInput.PresentIdNo),
+                PresentIdType = NullIfBlank(nntInput.PresentIdType),
+                ProvinceCode = nntInput.ProvinceCode.Trim(),
+                DistrictCode = nntInput.DistrictCode.Trim(),
+                GovTaxId = nntInput.GovTaxId.Trim(),
+                NntMobile = NullIfBlank(nntInput.NntMobile),
+                NntPhone = NullIfBlank(nntInput.NntPhone),
+                NntFax = NullIfBlank(nntInput.NntFax),
+                Website = NullIfBlank(nntInput.Website),
+                BizType = NullIfBlank(nntInput.BizType),
+                BizFieldCode = NullIfBlank(nntInput.BizFieldCode),
+                BizSizeCode = NullIfBlank(nntInput.BizSizeCode),
+                ContactName = nntInput.ContactName.Trim(),
+                ContactPhone = nntInput.ContactPhone.Trim(),
+                DlCode = nntInput.DlCode.Trim(),
+                PackageCode = pkgCodes.FirstOrDefault(),
+                NntType = NullIfBlank(nntInput.NntType) ?? "DN",
+                QtyLicense = qty,
+                RegStatus = RegStatus.Pending,
+                RegisterStatus = NntRegisterStatuses.Pending,
+                FlagActive = "1",
+                LogLuDTimeUtc = DateTime.UtcNow,
+                LogLuBy = string.IsNullOrWhiteSpace(actor) ? "register" : actor.Trim()
+            };
+            db.Nnts.Add(nnt);
+            await db.SaveChangesAsync();
 
-        var org = new Org
-        {
-            Name = nnt.Name,
-            ShortName = nnt.ShortName,
-            ApiKey = "tvan_" + Guid.NewGuid().ToString("N")[..16]
-        };
-        db.Orgs.Add(org);
-        await db.SaveChangesAsync();
+            var org = new Org
+            {
+                Name = nnt.Name,
+                ShortName = nnt.ShortName,
+                ApiKey = "tvan_" + Guid.NewGuid().ToString("N")[..16]
+            };
+            db.Orgs.Add(org);
+            await db.SaveChangesAsync();
 
-        var reg = new NetworkRegistration
+            var reg = new NetworkRegistration
+            {
+                NntId = nnt.Id,
+                CreatedOrgId = org.Id,
+                Mst = mst,
+                OrgName = nnt.Name,
+                ShortName = nnt.ShortName,
+                DlCode = nnt.DlCode,
+                SolutionCode = "HDDT",
+                RegistrationType = "CREATE_OLD",
+                PackageIds = string.Join(";", pkgCodes),
+                QtyLicense = qty,
+                DiscountCode = NullIfBlank(regInput.DiscountCode),
+                DiscountAmount = discount,
+                TotalAmount = serverTotal,
+                TotalAmountActual = actualTotal,
+                PaymentCode = string.IsNullOrWhiteSpace(regInput.PaymentCode) ? $"OLD{DateTime.UtcNow:yyyyMMddHHmmss}{Random.Shared.Next(10, 99)}" : regInput.PaymentCode.Trim(),
+                OrderStatus = string.IsNullOrWhiteSpace(regInput.OrderStatus) ? "PENDING" : regInput.OrderStatus.Trim().ToUpperInvariant(),
+                UserCode = NullIfBlank(regInput.UserCode) ?? nnt.Email,
+                UserFullName = NullIfBlank(regInput.UserFullName) ?? nnt.ContactName,
+                VerCode = NullIfBlank(regInput.VerCode),
+                IsUseCode = regInput.IsUseCode,
+                PaymentMethod = string.IsNullOrWhiteSpace(regInput.PaymentMethod) ? "VNPAY" : regInput.PaymentMethod.Trim().ToUpperInvariant(),
+                ContractStartDate = regInput.ContractStartDate,
+                ContractEndDate = regInput.ContractEndDate,
+                AgencyTaxCode = NullIfBlank(regInput.AgencyTaxCode),
+                PartnerCode = NullIfBlank(regInput.PartnerCode),
+                IsAgreedTerms = regInput.IsAgreedTerms,
+                Remark = NullIfBlank(regInput.Remark)
+            };
+            db.NetworkRegistrations.Add(reg);
+            await db.SaveChangesAsync();
+            await tx.CommitAsync();
+            reg.Nnt = nnt;
+            return (true, $"Đã tạo hồ sơ đăng ký (CreateOld) cho MST {mst} — Mã thanh toán {reg.PaymentCode}.", reg);
+        }
+        catch (Exception ex)
         {
-            NntId = nnt.Id,
-            CreatedOrgId = org.Id,
-            Mst = mst,
-            OrgName = nnt.Name,
-            ShortName = nnt.ShortName,
-            DlCode = nnt.DlCode,
-            SolutionCode = "HDDT",
-            RegistrationType = "CREATE_OLD",
-            PackageIds = string.Join(";", pkgCodes),
-            QtyLicense = qty,
-            DiscountCode = NullIfBlank(regInput.DiscountCode),
-            DiscountAmount = discount,
-            TotalAmount = serverTotal,
-            TotalAmountActual = actualTotal,
-            PaymentCode = string.IsNullOrWhiteSpace(regInput.PaymentCode) ? $"OLD{DateTime.UtcNow:yyyyMMddHHmmss}{Random.Shared.Next(10, 99)}" : regInput.PaymentCode.Trim(),
-            OrderStatus = string.IsNullOrWhiteSpace(regInput.OrderStatus) ? "PENDING" : regInput.OrderStatus.Trim().ToUpperInvariant(),
-            UserCode = NullIfBlank(regInput.UserCode) ?? nnt.Email,
-            UserFullName = NullIfBlank(regInput.UserFullName) ?? nnt.ContactName,
-            VerCode = NullIfBlank(regInput.VerCode),
-            IsUseCode = regInput.IsUseCode,
-            PaymentMethod = string.IsNullOrWhiteSpace(regInput.PaymentMethod) ? "VNPAY" : regInput.PaymentMethod.Trim().ToUpperInvariant(),
-            ContractStartDate = regInput.ContractStartDate,
-            ContractEndDate = regInput.ContractEndDate,
-            AgencyTaxCode = NullIfBlank(regInput.AgencyTaxCode),
-            PartnerCode = NullIfBlank(regInput.PartnerCode),
-            IsAgreedTerms = regInput.IsAgreedTerms,
-            Remark = NullIfBlank(regInput.Remark)
-        };
-        db.NetworkRegistrations.Add(reg);
-        await db.SaveChangesAsync();
-        reg.Nnt = nnt;
-        return (true, $"Đã tạo hồ sơ đăng ký (CreateOld) cho MST {mst} — Mã thanh toán {reg.PaymentCode}.", reg);
+            await tx.RollbackAsync();
+            db.ChangeTracker.Clear();
+            return (false, $"{ErridNTVAN.Inos_AccountService_Register}: Không thể lưu hồ sơ đăng ký ({ex.GetBaseException().Message}).", null);
+        }
     }
 
     // 4. Register/FormInfoSimple.cshtml
