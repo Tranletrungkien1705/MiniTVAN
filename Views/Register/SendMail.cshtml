@@ -1,0 +1,207 @@
+@model MiniTVAN.Models.SendMailTemplateLog
+@using MiniTVAN.Models
+@{
+    ViewData["Title"] = "Hướng dẫn nhận Hóa đơn điện tử (SendMail)";
+    var logs = ViewBag.Logs as List<SendMailTemplateLog> ?? new();
+    var nnts = ViewBag.Nnts as List<Nnt> ?? new();
+    string q = ViewBag.Q as string ?? "";
+    int total = ViewBag.Total ?? logs.Count;
+}
+<!-- port 1:1 Register/SendMail.cshtml — Email_BatchSendEmail -->
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h1 class="h4 fw-bold mb-1">Email Hướng dẫn nhận HĐĐT / HĐ Xác thực <small class="text-muted fw-normal fs-6">port 1:1 Register/SendMail.cshtml — Email_BatchSendEmail</small></h1>
+        <div class="text-muted small">Mẫu email song ngữ Việt-Anh hướng dẫn khách hàng tra cứu &amp; tải hóa đơn điện tử Q-Invoice</div>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="/Register/SendMailActive" class="btn btn-outline-secondary btn-sm">SendMailActive</a>
+        <a href="/Register/SendMailIsDelete" class="btn btn-outline-secondary btn-sm">SendMailIsDelete</a>
+        <a href="/Register/SendMailRegister" class="btn btn-outline-secondary btn-sm">SendMailRegister</a>
+    </div>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header bg-white fw-semibold">Soạn &amp; Gửi Email Hướng dẫn nhận HĐĐT</div>
+            <div class="card-body">
+                <form method="post" action="/Register/SendMail/Save" id="sendMailGuideForm" class="row g-2">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="TemplateType" value="INVOICE_GUIDE" />
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold" for="MST">MST ĐV phát hành</label>
+                        <select id="MST" name="MST" class="form-select form-select-sm">
+                            @foreach (var n in nnts)
+                            {
+                                <option value="@n.Mst" selected="@(n.Mst == Model.MST ? "selected" : null)">@n.Mst — @n.Name</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-8">
+                        <label class="form-label small fw-semibold" for="CompanyName">Tên công ty XHĐ</label>
+                        <input id="CompanyName" name="CompanyName" value="@(Model.CompanyName ?? "Công ty CP Đầu tư và Công nghệ idocNet")" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold" for="RecipientEmail">Email người nhận *</label>
+                        <input id="RecipientEmail" name="RecipientEmail" type="email" value="@Model.RecipientEmail" class="form-control form-control-sm" placeholder="khachhang@congty.vn" required />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold" for="CcEmail">Email CC</label>
+                        <input id="CcEmail" name="CcEmail" value="@Model.CcEmail" class="form-control form-control-sm" placeholder="ketoan@congty.vn" />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small fw-semibold" for="InvoiceFormNo">Mẫu số</label>
+                        <input id="InvoiceFormNo" name="InvoiceFormNo" value="@(Model.InvoiceFormNo ?? "01GTKT0/001")" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small fw-semibold" for="InvoiceSymbol">Ký hiệu</label>
+                        <input id="InvoiceSymbol" name="InvoiceSymbol" value="@(Model.InvoiceSymbol ?? "1C26TAA")" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small fw-semibold" for="InvoiceNo">Số hóa đơn</label>
+                        <input id="InvoiceNo" name="InvoiceNo" value="@(Model.InvoiceNo ?? "00000001")" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small fw-semibold" for="InvoiceDate">Ngày hóa đơn</label>
+                        <input id="InvoiceDate" name="InvoiceDate" value="@(Model.InvoiceDate ?? DateTime.Today.ToString("dd/MM/yyyy"))" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold" for="LookupCode">Mã tra cứu hóa đơn</label>
+                        <input id="LookupCode" name="LookupCode" value="@(Model.LookupCode ?? "0026082512345678")" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold" for="PortalUrl">Link tra cứu</label>
+                        <input id="PortalUrl" name="PortalUrl" value="@(Model.PortalUrl ?? "https://hoadontvan.com/tracuu/")" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold" for="ContactName">Người liên hệ</label>
+                        <input id="ContactName" name="ContactName" value="@(Model.ContactName ?? "Nguyễn Thị Đông")" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold" for="ContactPhone">Số điện thoại</label>
+                        <input id="ContactPhone" name="ContactPhone" value="@(Model.ContactPhone ?? "0966593148")" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold" for="ContactEmail">Email liên hệ</label>
+                        <input id="ContactEmail" name="ContactEmail" value="@(Model.ContactEmail ?? "dongnt@idocnet.com")" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-12">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="FlagActive" name="FlagActive" value="true" checked />
+                            <input type="hidden" name="FlagActive" value="false" />
+                            <label class="form-check-label small" for="FlagActive">Kích hoạt lưu nhật ký gửi mail (FlagActive)</label>
+                        </div>
+                    </div>
+                    <div class="col-12 pt-1">
+                        <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-send me-1"></i>Lưu &amp; Gửi Email Hướng dẫn</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card h-100 bg-white border">
+            <div class="card-header bg-light fw-semibold">Xem trước nội dung Email (Song ngữ Việt - Anh)</div>
+            <div class="card-body small">
+                <div class="row text-center text-uppercase fw-semibold mb-2">
+                    <div class="col-6">
+                        <div>Đơn vị sử dụng dịch vụ Q-Invoice</div>
+                        <div class="text-primary" id="pvCompany">@(Model.CompanyName ?? "Công ty CP Đầu tư và Công nghệ idocNet")</div>
+                    </div>
+                    <div class="col-6">
+                        <div>Cộng hòa xã hội chủ nghĩa Việt Nam</div>
+                        <div class="text-muted text-capitalize">Độc lập - Tự do - Hạnh phúc</div>
+                    </div>
+                </div>
+                <div class="text-center fw-bold text-uppercase my-2">HƯỚNG DẪN NHẬN HÓA ĐƠN ĐIỆN TỬ/ HÓA ĐƠN XÁC THỰC</div>
+                <p><strong>Kính gửi:</strong> Quý khách hàng</p>
+                <ul class="list-unstyled ps-3 mb-2">
+                    <li>Mẫu số: <strong id="pvFormNo">@(Model.InvoiceFormNo ?? "01GTKT0/001")</strong></li>
+                    <li>Ký hiệu: <strong id="pvSymbol">@(Model.InvoiceSymbol ?? "1C26TAA")</strong></li>
+                    <li>Số hóa đơn: <strong id="pvNo">@(Model.InvoiceNo ?? "00000001")</strong></li>
+                    <li>Ngày hóa đơn: <strong id="pvDate">@(Model.InvoiceDate ?? DateTime.Today.ToString("dd/MM/yyyy"))</strong></li>
+                    <li>Mã tra cứu: <strong class="text-primary" id="pvLookup">@(Model.LookupCode ?? "0026082512345678")</strong></li>
+                </ul>
+                <div class="text-danger fw-semibold">Chúng tôi hỗ trợ 02 cách nhận hóa đơn:</div>
+                <ol class="ps-3 mb-2">
+                    <li>Nhận hóa đơn qua email này;</li>
+                    <li>Tra cứu trực tuyến tại <span class="text-primary" id="pvPortal">@(Model.PortalUrl ?? "https://hoadontvan.com/tracuu/")</span></li>
+                </ol>
+                <hr />
+                <div class="fst-italic text-muted">
+                    <div><strong>Dear Valued Customers,</strong></div>
+                    <div>Please view and download your e-invoice (Form <span id="pvFormNoEn">@(Model.InvoiceFormNo ?? "01GTKT0/001")</span>, Serial <span id="pvSymbolEn">@(Model.InvoiceSymbol ?? "1C26TAA")</span>, No <span id="pvNoEn">@(Model.InvoiceNo ?? "00000001")</span>, Download code <span id="pvLookupEn">@(Model.LookupCode ?? "0026082512345678")</span>).</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <span class="fw-semibold">Nhật ký Email Hướng dẫn HĐĐT (@total)</span>
+        <form method="get" action="/Register/SendMail" class="d-flex gap-2">
+            <input name="q" value="@q" class="form-control form-control-sm" placeholder="Mã mail / Email / Số HĐ" />
+            <button type="submit" class="btn btn-outline-primary btn-sm">Lọc</button>
+        </form>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover table-sm align-middle mb-0">
+            <thead class="table-light">
+                <tr><th>Mã</th><th>MST</th><th>Người nhận</th><th>Số HĐ / Mã tra cứu</th><th>Trạng thái</th><th>Thời gian gửi</th><th class="text-end">Thao tác</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var item in logs)
+                {
+                    <tr>
+                        <td><code>@item.MailLogCode</code></td>
+                        <td>@item.MST</td>
+                        <td>@item.RecipientEmail</td>
+                        <td>@item.InvoiceSymbol / <strong>@item.InvoiceNo</strong> <span class="text-muted small">(@item.LookupCode)</span></td>
+                        <td><span class="badge bg-success">@item.Status</span></td>
+                        <td class="small">@item.SentAt</td>
+                        <td class="text-end">
+                            <form method="post" action="/Register/SendMail/Delete" class="d-inline js-del-mail" data-code="@item.MailLogCode">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="mailLogCode" value="@item.MailLogCode" />
+                                <input type="hidden" name="templateType" value="INVOICE_GUIDE" />
+                                <button type="submit" class="btn btn-outline-danger btn-sm">Xóa</button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    function bindMirror(inputId, targetIds) {
+        var el = document.getElementById(inputId);
+        if (!el) return;
+        el.addEventListener("input", function () {
+            targetIds.forEach(function (tid) {
+                var t = document.getElementById(tid);
+                if (t) t.textContent = el.value;
+            });
+        });
+    }
+    bindMirror("CompanyName", ["pvCompany"]);
+    bindMirror("InvoiceFormNo", ["pvFormNo", "pvFormNoEn"]);
+    bindMirror("InvoiceSymbol", ["pvSymbol", "pvSymbolEn"]);
+    bindMirror("InvoiceNo", ["pvNo", "pvNoEn"]);
+    bindMirror("InvoiceDate", ["pvDate"]);
+    bindMirror("LookupCode", ["pvLookup", "pvLookupEn"]);
+    bindMirror("PortalUrl", ["pvPortal"]);
+
+    document.querySelectorAll(".js-del-mail").forEach(function (f) {
+        f.addEventListener("submit", function (e) {
+            if (!confirm("Xóa nhật ký mail " + (f.getAttribute("data-code") || "") + "?")) e.preventDefault();
+        });
+    });
+});
+</script>
+}

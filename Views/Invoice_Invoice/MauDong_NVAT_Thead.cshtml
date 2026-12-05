@@ -1,0 +1,66 @@
+@using MiniTVAN.Models
+@{
+    bool isDirect = ViewData["IsDirectPage"] as bool? ?? false;
+    Layout = isDirect ? "_Layout" : null;
+    if (isDirect) ViewData["Title"] = "Mẫu dòng NVAT — Thead (MauDong_NVAT_Thead)";
+    var sortCols = ViewBag.ListTempInvoice_SortColumnInvoice as List<TempInvoiceSortColumn> ?? new();
+}
+@if (isDirect)
+{
+    <!-- port 1:1 Invoice_Invoice/MauDong_NVAT_Thead.cshtml — TempInvoice_SortColumnInvoice -->
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <div>
+            <h1 class="h4 fw-bold mb-1">Cấu trúc Header bảng hàng hóa NVAT <small class="text-muted fw-normal fs-6">port 1:1 Invoice_Invoice/MauDong_NVAT_Thead.cshtml — TempInvoice_SortColumnInvoice</small></h1>
+            <div class="text-muted small">Cột động cho hóa đơn nhiều thuế suất (gồm cột VATRateCode cấp dòng, 3 hàng thead chuẩn V22.Dev)</div>
+        </div>
+        <a href="/Invoice_Invoice/NVAT?vatMode=NVAT" class="btn btn-outline-primary btn-sm">Mở trang lập HĐ NVAT</a>
+    </div>
+    <div class="card">
+        <div class="card-body table-responsive">
+            <table class="table table-bordered table-sm align-middle mb-0">
+                <thead>
+                    <tr>
+                        @foreach (var col in sortCols)
+                        {
+                            var parts = (col.ColumnName ?? col.ColumnCode).Split('|');
+                            <th class="text-center">@parts[0]</th>
+                        }
+                    </tr>
+                    <tr class="table-light">
+                        @foreach (var col in sortCols)
+                        {
+                            var parts = (col.ColumnName ?? "").Split('|');
+                            <th class="text-center text-muted small">@(parts.Length > 1 ? parts[1] : "")</th>
+                        }
+                    </tr>
+                    <tr class="trAddSpec bg-light">
+                        @foreach (var col in sortCols)
+                        {
+                            <th class="text-center small text-secondary"><code>@col.ColumnCode</code></th>
+                        }
+                    </tr>
+                </thead>
+            </table>
+        </div>
+    </div>
+}
+else
+{
+    <!-- port 1:1 Invoice_Invoice/MauDong_NVAT_Thead.cshtml — TempInvoice_SortColumnInvoice -->
+    <thead>
+        <tr>
+            @foreach (var col in sortCols)
+            {
+                var parts = (col.ColumnName ?? col.ColumnCode).Split('|');
+                <th class="text-center">@parts[0]</th>
+            }
+        </tr>
+        <tr class="table-light">
+            @foreach (var col in sortCols)
+            {
+                var parts = (col.ColumnName ?? "").Split('|');
+                <th class="text-center text-muted small">@(parts.Length > 1 ? parts[1] : "")</th>
+            }
+        </tr>
+    </thead>
+}

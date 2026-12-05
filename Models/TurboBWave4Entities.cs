@@ -94,6 +94,8 @@ public class AccountPasswordReset : IOrgOwned
     public DateTime ExpiresAt { get; set; } = DateTime.UtcNow.AddHours(24);
     public DateTime? UsedAt { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public string? StartDate { get; set; }                    // StartDate — Ngày bắt đầu hiệu lực
+    public string? EndDate { get; set; }                      // EndDate — Ngày hết hạn hiệu lực
     public string? LogLUDTimeUTC { get; set; }                // LogLUDTimeUTC
     public string? LogLUBy { get; set; }                      // LogLUBy
 }
@@ -118,6 +120,8 @@ public class SupportContactTicket : IOrgOwned
     public string Subject { get; set; } = "";                 // Tiêu đề
     public string? Message { get; set; }                      // Nội dung yêu cầu
     public string Status { get; set; } = "OPEN";              // OPEN / IN_PROGRESS / RESOLVED
+    public string? StartDate { get; set; }                    // StartDate — Ngày bắt đầu hiệu lực
+    public string? EndDate { get; set; }                      // EndDate — Ngày hết hạn hiệu lực
     public string? LogLUDTimeUTC { get; set; }                // LogLUDTimeUTC
     public string? LogLUBy { get; set; }                      // LogLUBy
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
@@ -140,6 +144,8 @@ public class InvoiceLicenseCreHist : IOrgOwned
     public decimal TotalAmount { get; set; }                  // Tổng tiền chưa VAT (VNĐ)
     public string PaymentMethod { get; set; } = "CHUYEN_KHOAN"; // Kiểu thanh toán
     public string Status { get; set; } = "ACTIVE";            // ACTIVE / PENDING
+    public string? StartDate { get; set; }                    // StartDate — Ngày bắt đầu hiệu lực
+    public string? EndDate { get; set; }                      // EndDate — Ngày hết hạn hiệu lực
     public string? LogLUDTimeUTC { get; set; }                // LogLUDTimeUTC
     public string? LogLUBy { get; set; }                      // LogLUBy
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
@@ -156,6 +162,7 @@ public class InvoiceTempGroup : IOrgOwned
     [Required]
     public string InvoiceTGroupCode { get; set; } = "";       // InvoiceTGroupCode — Mã nhóm mẫu hóa đơn
     public string? MST { get; set; }                          // MST — Mã số thuế
+    public string? NetworkID { get; set; }                    // NetworkID — Mã mạng lưới
     public string VATType { get; set; } = "1VAT";             // VATType — 1VAT / nVAT
     [Required]
     public string InvoiceTGroupName { get; set; } = "";       // InvoiceTGroupName — Tên loại mẫu
@@ -164,6 +171,8 @@ public class InvoiceTempGroup : IOrgOwned
     public string SpecPrdType { get; set; } = "SPEC";         // Spec_Prd_Type — SPEC / PRODUCT_ID
     public string FlagActive { get; set; } = "1";             // FlagActive — Trạng thái ("1"/"0")
     public string TTType { get; set; } = "C";                 // TTType — Có mã ("C") / Không mã ("K")
+    public string? StartDate { get; set; }                    // StartDate — Ngày bắt đầu hiệu lực
+    public string? EndDate { get; set; }                      // EndDate — Ngày hết hạn hiệu lực
     public string? LogLUDTimeUTC { get; set; }                // LogLUDTimeUTC
     public string? LogLUBy { get; set; }                      // LogLUBy
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
@@ -185,6 +194,8 @@ public class InvoiceTempGroupField : IOrgOwned
     public string TCFType { get; set; } = "Master";           // TCFType — Master / Detail
     public string? DBPhysicalType { get; set; }               // DBPhysicalType — nvarchar / decimal...
     public string FlagActive { get; set; } = "1";             // FlagActive ("1"/"0")
+    public string? StartDate { get; set; }                    // StartDate — Ngày bắt đầu hiệu lực
+    public string? EndDate { get; set; }                      // EndDate — Ngày hết hạn hiệu lực
     public string? LogLUDTimeUTC { get; set; }                // LogLUDTimeUTC
     public string? LogLUBy { get; set; }                      // LogLUBy
 }
@@ -203,6 +214,8 @@ public class InvoiceCustomField : IOrgOwned
     public string InvoiceCustomFieldName { get; set; } = "";  // InvoiceCustomFieldName
     public string? DBPhysicalType { get; set; } = "nvarchar"; // DBPhysicalType
     public string FlagActive { get; set; } = "1";             // FlagActive
+    public string? StartDate { get; set; }                    // StartDate — Ngày bắt đầu hiệu lực
+    public string? EndDate { get; set; }                      // EndDate — Ngày hết hạn hiệu lực
     public string? LogLUDTimeUTC { get; set; }                // LogLUDTimeUTC
     public string? LogLUBy { get; set; }                      // LogLUBy
 }
@@ -263,6 +276,8 @@ public class HistRegisterService : IOrgOwned
     public string? TCTMessage { get; set; }                   // TCTMessage
     public string? UpdDTime { get; set; }                     // UpdDTime
     public string? UpdBy { get; set; }                        // UpdBy
+    public string? StartDate { get; set; }                    // StartDate — Ngày bắt đầu hiệu lực
+    public string? EndDate { get; set; }                      // EndDate — Ngày hết hạn hiệu lực
     public string? LogLUDTimeUTC { get; set; }                // LogLUDTimeUTC
     public string? LogLUBy { get; set; }                      // LogLUBy
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
@@ -299,6 +314,8 @@ public class MstGuiTongHop : IOrgOwned
     public string MessageStatus { get; set; } = "SENT";       // MessageStatus — SENT / ACCEPTED / REJECTED
     public string? MessageSentCode { get; set; }              // MessageSentCode — Mã thông điệp gửi đi
     public string MaTDiep { get; set; } = "400";              // MaTDiep — 400
+    public string? StartDate { get; set; }                    // StartDate — Ngày bắt đầu hiệu lực
+    public string? EndDate { get; set; }                      // EndDate — Ngày hết hạn hiệu lực
     public string? LogLUDTimeUTC { get; set; }                // LogLUDTimeUTC
     public string? LogLUBy { get; set; }                      // LogLUBy
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

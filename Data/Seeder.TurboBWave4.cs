@@ -41,6 +41,7 @@ public static partial class Seeder
                 {
                     InvoiceTGroupCode = "INVOICETEMGROUP_1VAT_STD",
                     MST = "0101243150",
+                    NetworkID = "NET01",
                     VATType = "1VAT",
                     InvoiceTGroupName = "Mẫu hóa đơn GTGT 1 thuế suất chuẩn",
                     InvoiceTGroupBody = "<div class='inv-tpl'><h3>HÓA ĐƠN GIÁ TRỊ GIA TĂNG (1VAT)</h3></div>",
@@ -54,6 +55,7 @@ public static partial class Seeder
                 {
                     InvoiceTGroupCode = "INVOICETEMGROUP_NVAT_PRO",
                     MST = "0101243150",
+                    NetworkID = "NET01",
                     VATType = "nVAT",
                     InvoiceTGroupName = "Mẫu hóa đơn GTGT nhiều thuế suất (nVAT)",
                     InvoiceTGroupBody = "<div class='inv-tpl'><h3>HÓA ĐƠN GIÁ TRỊ GIA TĂNG (nVAT)</h3></div>",
@@ -169,6 +171,8 @@ public static partial class Seeder
                 TotalAmount = 650000m,
                 PaymentMethod = "CHUYEN_KHOAN",
                 Status = "ACTIVE",
+                StartDate = todayStr,
+                EndDate = DateTime.Today.AddYears(1).ToString("yyyy-MM-dd"),
                 LogLUDTimeUTC = nowStr,
                 LogLUBy = "seed"
             });
@@ -324,6 +328,8 @@ public static partial class Seeder
                 ""TotalAmount"" TEXT NOT NULL DEFAULT '0',
                 ""PaymentMethod"" TEXT NOT NULL DEFAULT 'CHUYEN_KHOAN',
                 ""Status"" TEXT NOT NULL DEFAULT 'ACTIVE',
+                ""StartDate"" TEXT NULL,
+                ""EndDate"" TEXT NULL,
                 ""LogLUDTimeUTC"" TEXT NULL,
                 ""LogLUBy"" TEXT NULL,
                 ""CreatedAt"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -334,6 +340,7 @@ public static partial class Seeder
                 ""OrgId"" TEXT NOT NULL,
                 ""InvoiceTGroupCode"" TEXT NOT NULL DEFAULT '',
                 ""MST"" TEXT NULL,
+                ""NetworkID"" TEXT NULL,
                 ""VATType"" TEXT NOT NULL DEFAULT '1VAT',
                 ""InvoiceTGroupName"" TEXT NOT NULL DEFAULT '',
                 ""InvoiceTGroupBody"" TEXT NULL,
@@ -453,6 +460,16 @@ public static partial class Seeder
         {
             await db.Database.ExecuteSqlRawAsync(s);
         }
+
+        await EnsureSqliteColumnsAsync(db, "InvoiceLicenseCreHists", new (string col, string def)[]
+        {
+            ("StartDate", "TEXT NULL"),
+            ("EndDate", "TEXT NULL")
+        });
+        await EnsureSqliteColumnsAsync(db, "InvoiceTempGroups", new (string col, string def)[]
+        {
+            ("NetworkID", "TEXT NULL")
+        });
     }
 
     private static async Task MigratePostgresTurboBWave4Async(AppDbContext db)
@@ -467,9 +484,12 @@ public static partial class Seeder
             "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_AccountPasswordResets_OrgId_ResetCode\" ON minitvan.\"AccountPasswordResets\" (\"OrgId\", \"ResetCode\")",
             "CREATE TABLE IF NOT EXISTS minitvan.\"SupportContactTickets\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"TicketCode\" text NOT NULL DEFAULT '', \"FullName\" text NOT NULL DEFAULT '', \"Email\" text NOT NULL DEFAULT '', \"PhoneNo\" text NULL, \"MST\" text NULL, \"Subject\" text NOT NULL DEFAULT '', \"Message\" text NULL, \"Status\" text NOT NULL DEFAULT 'OPEN', \"LogLUDTimeUTC\" text NULL, \"LogLUBy\" text NULL, \"CreatedAt\" timestamp NOT NULL DEFAULT now())",
             "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_SupportContactTickets_OrgId_TicketCode\" ON minitvan.\"SupportContactTickets\" (\"OrgId\", \"TicketCode\")",
-            "CREATE TABLE IF NOT EXISTS minitvan.\"InvoiceLicenseCreHists\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"MST\" text NOT NULL DEFAULT '', \"PackageCode\" text NOT NULL DEFAULT '', \"PackageName\" text NOT NULL DEFAULT '', \"Qty\" int NOT NULL DEFAULT 0, \"UnitPrice\" numeric(18,2) NOT NULL DEFAULT 0, \"TotalAmount\" numeric(18,2) NOT NULL DEFAULT 0, \"PaymentMethod\" text NOT NULL DEFAULT 'CHUYEN_KHOAN', \"Status\" text NOT NULL DEFAULT 'ACTIVE', \"LogLUDTimeUTC\" text NULL, \"LogLUBy\" text NULL, \"CreatedAt\" timestamp NOT NULL DEFAULT now())",
+            "CREATE TABLE IF NOT EXISTS minitvan.\"InvoiceLicenseCreHists\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"MST\" text NOT NULL DEFAULT '', \"PackageCode\" text NOT NULL DEFAULT '', \"PackageName\" text NOT NULL DEFAULT '', \"Qty\" int NOT NULL DEFAULT 0, \"UnitPrice\" numeric(18,2) NOT NULL DEFAULT 0, \"TotalAmount\" numeric(18,2) NOT NULL DEFAULT 0, \"PaymentMethod\" text NOT NULL DEFAULT 'CHUYEN_KHOAN', \"Status\" text NOT NULL DEFAULT 'ACTIVE', \"StartDate\" text NULL, \"EndDate\" text NULL, \"LogLUDTimeUTC\" text NULL, \"LogLUBy\" text NULL, \"CreatedAt\" timestamp NOT NULL DEFAULT now())",
+            "ALTER TABLE minitvan.\"InvoiceLicenseCreHists\" ADD COLUMN IF NOT EXISTS \"StartDate\" text NULL",
+            "ALTER TABLE minitvan.\"InvoiceLicenseCreHists\" ADD COLUMN IF NOT EXISTS \"EndDate\" text NULL",
             "CREATE INDEX IF NOT EXISTS \"IX_InvoiceLicenseCreHists_OrgId_MST_CreatedAt\" ON minitvan.\"InvoiceLicenseCreHists\" (\"OrgId\", \"MST\", \"CreatedAt\")",
-            "CREATE TABLE IF NOT EXISTS minitvan.\"InvoiceTempGroups\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"InvoiceTGroupCode\" text NOT NULL DEFAULT '', \"MST\" text NULL, \"VATType\" text NOT NULL DEFAULT '1VAT', \"InvoiceTGroupName\" text NOT NULL DEFAULT '', \"InvoiceTGroupBody\" text NULL, \"FilePathThumbnail\" text NULL, \"SpecPrdType\" text NOT NULL DEFAULT 'SPEC', \"FlagActive\" text NOT NULL DEFAULT '1', \"TTType\" text NOT NULL DEFAULT 'C', \"LogLUDTimeUTC\" text NULL, \"LogLUBy\" text NULL, \"CreatedAt\" timestamp NOT NULL DEFAULT now())",
+            "CREATE TABLE IF NOT EXISTS minitvan.\"InvoiceTempGroups\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"InvoiceTGroupCode\" text NOT NULL DEFAULT '', \"MST\" text NULL, \"NetworkID\" text NULL, \"VATType\" text NOT NULL DEFAULT '1VAT', \"InvoiceTGroupName\" text NOT NULL DEFAULT '', \"InvoiceTGroupBody\" text NULL, \"FilePathThumbnail\" text NULL, \"SpecPrdType\" text NOT NULL DEFAULT 'SPEC', \"FlagActive\" text NOT NULL DEFAULT '1', \"TTType\" text NOT NULL DEFAULT 'C', \"LogLUDTimeUTC\" text NULL, \"LogLUBy\" text NULL, \"CreatedAt\" timestamp NOT NULL DEFAULT now())",
+            "ALTER TABLE minitvan.\"InvoiceTempGroups\" ADD COLUMN IF NOT EXISTS \"NetworkID\" text NULL",
             "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_InvoiceTempGroups_OrgId_InvoiceTGroupCode\" ON minitvan.\"InvoiceTempGroups\" (\"OrgId\", \"InvoiceTGroupCode\")",
             "CREATE TABLE IF NOT EXISTS minitvan.\"InvoiceTempGroupFields\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"InvoiceTGroupCode\" text NOT NULL DEFAULT '', \"DBFieldName\" text NOT NULL DEFAULT '', \"NetworkID\" text NULL, \"TCFType\" text NOT NULL DEFAULT 'Master', \"DBPhysicalType\" text NULL, \"FlagActive\" text NOT NULL DEFAULT '1', \"LogLUDTimeUTC\" text NULL, \"LogLUBy\" text NULL)",
             "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_InvoiceTempGroupFields_OrgId_InvoiceTGroupCode_DBFieldName\" ON minitvan.\"InvoiceTempGroupFields\" (\"OrgId\", \"InvoiceTGroupCode\", \"DBFieldName\")",

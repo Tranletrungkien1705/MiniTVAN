@@ -267,22 +267,22 @@ public class TurboBWave4Service(AppDbContext db) : ITurboBWave4Service
         if (user == null)
             return (false, $"{TurboBWave4Errors.SysUserNotFound}: Không tìm thấy tài khoản '{email}'.", null);
 
-        if (!string.IsNullOrWhiteSpace(req.ResetCode))
-        {
-            var rc = req.ResetCode.Trim();
-            var resetRow = await db.AccountPasswordResets.FirstOrDefaultAsync(r => r.ResetCode == rc);
-            if (resetRow == null || resetRow.Email != (user.EMail ?? email) && resetRow.UserCode != user.UserCode)
-                return (false, $"{TurboBWave4Errors.SysUserInvalidPasswordNew}: Mã xác nhận đặt lại mật khẩu '{rc}' không hợp lệ.", null);
-            if (resetRow.Status != "PENDING" || resetRow.ExpiresAt < DateTime.UtcNow)
-                return (false, $"{TurboBWave4Errors.SysUserInvalidPasswordNew}: Mã xác nhận '{rc}' đã được sử dụng hoặc hết hạn.", null);
+        if (string.IsNullOrWhiteSpace(req.ResetCode))
+            return (false, $"{TurboBWave4Errors.SysUserInvalidPasswordNew}: Mã xác nhận đặt lại mật khẩu (ResetCode) không được trống.", null);
 
-            resetRow.Status = "USED";
-            resetRow.UsedAt = DateTime.UtcNow;
-            resetRow.IpAddress = req.IpAddress ?? resetRow.IpAddress;
-            resetRow.MyHost = req.MyHost ?? resetRow.MyHost;
-            resetRow.LogLUDTimeUTC = NowStr();
-            resetRow.LogLUBy = actor;
-        }
+        var rc = req.ResetCode.Trim();
+        var resetRow = await db.AccountPasswordResets.FirstOrDefaultAsync(r => r.ResetCode == rc);
+        if (resetRow == null || (resetRow.Email != (user.EMail ?? email) && resetRow.UserCode != user.UserCode))
+            return (false, $"{TurboBWave4Errors.SysUserInvalidPasswordNew}: Mã xác nhận đặt lại mật khẩu '{rc}' không hợp lệ.", null);
+        if (resetRow.Status != "PENDING" || resetRow.ExpiresAt < DateTime.UtcNow)
+            return (false, $"{TurboBWave4Errors.SysUserInvalidPasswordNew}: Mã xác nhận '{rc}' đã được sử dụng hoặc hết hạn.", null);
+
+        resetRow.Status = "USED";
+        resetRow.UsedAt = DateTime.UtcNow;
+        resetRow.IpAddress = req.IpAddress ?? resetRow.IpAddress;
+        resetRow.MyHost = req.MyHost ?? resetRow.MyHost;
+        resetRow.LogLUDTimeUTC = NowStr();
+        resetRow.LogLUBy = actor;
 
         user.UserPasswordHash = TurboBService.HashPassword(pwdNew.Trim());
         user.LogLUDTimeUTC = NowStr();
@@ -537,6 +537,8 @@ public class TurboBWave4Service(AppDbContext db) : ITurboBWave4Service
             TotalAmount = totalAmt > 0 ? totalAmt : addedQty * 650m,
             PaymentMethod = string.IsNullOrWhiteSpace(req.PaymentMethod) ? "CHUYEN_KHOAN" : req.PaymentMethod.Trim(),
             Status = "ACTIVE",
+            StartDate = DateTime.Today.ToString("yyyy-MM-dd"),
+            EndDate = DateTime.Today.AddYears(1).ToString("yyyy-MM-dd"),
             LogLUDTimeUTC = NowStr(),
             LogLUBy = actor
         };
@@ -619,7 +621,8 @@ public class TurboBWave4Service(AppDbContext db) : ITurboBWave4Service
         {
             InvoiceTGroupCode = code,
             MST = string.IsNullOrWhiteSpace(req.MST) ? "0101243150" : req.MST.Trim(),
-            VATType = vatType == "1VAT" ? "1VAT" : "nVAT",
+            NetworkID = "NET01",
+            VATType = string.Equals(vatType, "1VAT", StringComparison.OrdinalIgnoreCase) ? "1VAT" : "nVAT",
             InvoiceTGroupName = name,
             InvoiceTGroupBody = req.InvoiceTGroupBody,
             FilePathThumbnail = req.FilePathThumbnail?.Trim(),
@@ -668,7 +671,7 @@ public class TurboBWave4Service(AppDbContext db) : ITurboBWave4Service
             var vt = p.VATType.Trim();
             if (!ValidVatTypes.Contains(vt))
                 return (false, $"{TurboBWave4Errors.InvoiceTempGroupInvalidVatType}: VATType không hợp lệ.", null);
-            item.VATType = vt == "1VAT" ? "1VAT" : "nVAT";
+            item.VATType = string.Equals(vt, "1VAT", StringComparison.OrdinalIgnoreCase) ? "1VAT" : "nVAT";
         }
         if (p.SpecPrdType != null)
         {
@@ -1096,6 +1099,8 @@ public class TurboBWave4Service(AppDbContext db) : ITurboBWave4Service
             var cks = nnt != null ? await db.NntCks.AsNoTracking().FirstOrDefaultAsync(c => c.NntId == nnt.Id && c.FlagActive == "1") : null;
             if (string.IsNullOrWhiteSpace(req.CtsPath) && string.IsNullOrWhiteSpace(cks?.CtsPath) && string.IsNullOrWhiteSpace(nnt?.CaNumber))
                 return (false, "Chữ ký số Server HSM không tồn tại.", null);
+            if (cks != null && DateTime.TryParse(cks.CaEffDTimeUtcEnd, out var endDt) && endDt < DateTime.UtcNow)
+                return (false, "Chứng thư số hết hạn.", null);
             serial ??= cks?.CaNumber ?? nnt?.CaNumber ?? $"HSM-{mst}";
         }
         else
@@ -1122,7 +1127,7 @@ public class TurboBWave4Service(AppDbContext db) : ITurboBWave4Service
             PBan = "2.0.0",
             MSo = "01/TH-HĐĐT",
             Ten = "Bảng tổng hợp dữ liệu hóa đơn điện tử",
-            LDau = string.IsNullOrWhiteSpace(req.LDau) ? "1" : req.LDau.Trim(),
+            LDau = NormFlag(req.LDau, "1"),
             TNNT = string.IsNullOrWhiteSpace(req.TNNT) ? "Công ty CP Ô tô Đông Đô" : req.TNNT.Trim(),
             MST = mst,
             NLap = string.IsNullOrWhiteSpace(req.NLap) ? DateTime.Today.ToString("yyyy-MM-dd") : req.NLap.Trim(),
