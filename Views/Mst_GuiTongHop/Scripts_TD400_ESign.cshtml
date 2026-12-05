@@ -1,0 +1,145 @@
+@model List<MiniTVAN.Models.MstGuiTongHop>
+@using MiniTVAN.Models
+@{
+    ViewData["Title"] = "Ký số Bảng tổng hợp TD400 (Token & Server)";
+    var gthRows = ViewBag.GthRows as List<InvoiceGthItem> ?? new();
+    var nnts = ViewBag.Nnts as List<Nnt> ?? new();
+    int total = ViewBag.Total ?? Model.Count;
+    string todayStr = DateTime.Today.ToString("yyyy-MM-dd");
+}
+<!-- port 1:1 Mst_GuiTongHop/Scripts_TD400_ESign.cshtml — Mst_GuiTongHop -->
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h1 class="h4 fw-bold mb-1">Ký số Bảng tổng hợp TD400 (Token &amp; Server) <small class="text-muted fw-normal fs-6">port 1:1 Mst_GuiTongHop/Scripts_TD400_ESign.cshtml — Mst_GuiTongHop</small></h1>
+        <div class="text-muted small">Sinh XML TD400 Base64 từ dữ liệu tổng hợp (InvoiceGTH) &amp; ký gửi TCT</div>
+    </div>
+    <a href="/Mst_GuiTongHop/BindData_InvoiceGTH" class="btn btn-outline-secondary btn-sm">Xem dữ liệu GTH</a>
+</div>
+
+<div class="card mb-3">
+    <div class="card-header bg-white fw-semibold">Thông tin tờ khai TD400 (Bảng tổng hợp dữ liệu HĐĐT)</div>
+    <div class="card-body">
+        <form method="post" action="/Mst_GuiTongHop/SaveData" id="manageFormTd400" class="row g-3">
+            @Html.AntiForgeryToken()
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold" for="MST">MST NNT *</label>
+                <select id="MST" name="MST" class="form-select form-select-sm">
+                    @foreach (var n in nnts)
+                    {
+                        <option value="@n.Mst">@n.Mst — @n.Name</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold" for="LKDLieu">Loại kỳ (LKDLieu)</label>
+                <select id="LKDLieu" name="LKDLieu" class="form-select form-select-sm">
+                    <option value="N">N - Ngày</option>
+                    <option value="T">T - Tháng</option>
+                    <option value="Q">Q - Quý</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold" for="KDLieu">Kỳ dữ liệu (KDLieu)</label>
+                <input id="KDLieu" name="KDLieu" value="@todayStr" class="form-control form-control-sm" required />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold" for="BSLThu">Bổ sung lần (BSLThu)</label>
+                <input id="BSLThu" name="BSLThu" value="0" class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold" for="NLap">Ngày lập (NLap)</label>
+                <input type="date" id="NLap" name="NLap" value="@todayStr" class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold" for="HDDIn">Hóa đơn đặt in (HDDIn)</label>
+                <select id="HDDIn" name="HDDIn" class="form-select form-select-sm">
+                    <option value="0">0 - Hóa đơn điện tử</option>
+                    <option value="1">1 - Hóa đơn đặt in</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold" for="LHHoa">Loại hàng hóa (LHHoa)</label>
+                <select id="LHHoa" name="LHHoa" class="form-select form-select-sm">
+                    <option value="9">9 - Khác</option>
+                    <option value="1">1 - Xăng dầu</option>
+                    <option value="2">2 - Vận tải hàng không</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold" for="SerialNumberCA">Serial CA</label>
+                <input id="SerialNumberCA" name="SerialNumberCA" value="54010102030405060708090A0B0C" class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-3 d-flex align-items-end">
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="chkLDau" name="LDau" value="true" checked />
+                    <input type="hidden" name="LDau" value="false" />
+                    <label class="form-check-label small" for="chkLDau">Gửi lần đầu (LDau)</label>
+                </div>
+            </div>
+            <div class="col-12">
+                <label class="form-label small fw-semibold" for="XMLFileSpec">XML TD400 (Base64)</label>
+                <textarea id="XMLFileSpec" name="XMLFileSpec" rows="2" class="form-control form-control-sm" placeholder="Bấm 'Sinh XML TD400' hoặc hệ thống tự sinh khi ký"></textarea>
+            </div>
+            <div class="col-12 d-flex gap-2">
+                <button type="button" id="btnGenXmlTd400" class="btn btn-outline-secondary btn-sm">Sinh XML TD400 Base64</button>
+                <button type="submit" class="btn btn-primary btn-sm">Ký Token &amp; Gửi TD400</button>
+                <button type="submit" formaction="/Mst_GuiTongHop/SaveDataServer" class="btn btn-outline-primary btn-sm">Ký Server HSM &amp; Gửi TD400</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header bg-white fw-semibold">Lịch sử tờ khai TD400 (@total) — @gthRows.Count dòng hóa đơn tổng hợp</div>
+    <div class="table-responsive">
+        <table class="table table-hover table-sm align-middle mb-0">
+            <thead class="table-light">
+                <tr><th>Số BTH</th><th>MST</th><th>Kỳ dữ liệu</th><th>Lần BS</th><th>Chế độ ký</th><th>Trạng thái</th><th class="text-end">Thao tác</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var m in Model)
+                {
+                    <tr>
+                        <td><code>@m.SBTHDLieu</code></td>
+                        <td>@m.MST</td>
+                        <td>@m.LKDLieu — @m.KDLieu</td>
+                        <td>@m.BSLThu</td>
+                        <td><span class="badge bg-info text-dark">@m.SignMode</span></td>
+                        <td><span class="badge @(m.MessageStatus == "ACCEPTED" ? "bg-success" : "bg-primary")">@m.MessageStatus</span></td>
+                        <td class="text-end">
+                            <form method="post" action="/Mst_GuiTongHop/DeleteTD400" class="d-inline js-del-td400" data-code="@m.SBTHDLieu">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="sbthdLieu" value="@m.SBTHDLieu" />
+                                <button type="submit" class="btn btn-outline-danger btn-sm">Xóa</button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    var btnGen = document.getElementById("btnGenXmlTd400");
+    if (btnGen) {
+        btnGen.addEventListener("click", async function () {
+            var form = document.getElementById("manageFormTd400");
+            var fd = new FormData(form);
+            var res = await fetch("/Mst_GuiTongHop/GetXMLBase64", { method: "POST", body: fd });
+            var data = await res.json();
+            if (data.success) {
+                document.getElementById("XMLFileSpec").value = data.fileBase64 || "";
+            }
+        });
+    }
+    document.querySelectorAll(".js-del-td400").forEach(function (f) {
+        f.addEventListener("submit", function (e) {
+            if (!confirm("Xóa bảng tổng hợp " + (f.getAttribute("data-code") || "") + "?")) e.preventDefault();
+        });
+    });
+});
+</script>
+}

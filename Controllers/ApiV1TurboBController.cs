@@ -228,7 +228,8 @@ public class ApiV1TurboBController(ITurboBService tb) : ControllerBase
     public async Task<IActionResult> UpdateSysGroup(string groupCode, [FromBody] SysGroupPatch r)
     {
         var (ok, msg, grp) = await tb.UpdateSysGroupAsync(groupCode, r, Actor());
-        return ok ? Ok(new { ok = true, msg, group = grp }) : NotFound(new { ok = false, error = msg });
+        if (!ok && msg.Contains(TurboBWave3Errors.SysGroupNotFound)) return NotFound(new { ok = false, error = msg });
+        return ok ? Ok(new { ok = true, msg, group = grp }) : BadRequest(new { ok = false, error = msg });
     }
 
     [HttpGet("sys-groups/{groupCode}/objects")]
@@ -282,7 +283,8 @@ public class ApiV1TurboBController(ITurboBService tb) : ControllerBase
     public async Task<IActionResult> UpdateMstDistrict(string districtCode, [FromBody] MstDistrictPatch r)
     {
         var (ok, msg, item) = await tb.UpdateMstDistrictAsync(districtCode, r, Actor());
-        return ok ? Ok(new { ok = true, msg, item }) : NotFound(new { ok = false, error = msg });
+        if (!ok && msg.Contains(TurboBWave3Errors.MstDistrictNotFound)) return NotFound(new { ok = false, error = msg });
+        return ok ? Ok(new { ok = true, msg, item }) : BadRequest(new { ok = false, error = msg });
     }
 
     // ===== 8 & 9. Mst_GovTaxID =====
@@ -319,7 +321,8 @@ public class ApiV1TurboBController(ITurboBService tb) : ControllerBase
     public async Task<IActionResult> UpdateMstGovTaxId(string govTaxId, [FromBody] MstGovTaxIdPatch r)
     {
         var (ok, msg, item) = await tb.UpdateMstGovTaxIdAsync(govTaxId, r, Actor());
-        return ok ? Ok(new { ok = true, msg, item }) : NotFound(new { ok = false, error = msg });
+        if (!ok && msg.Contains(TurboBWave3Errors.MstGovTaxIdNotFound)) return NotFound(new { ok = false, error = msg });
+        return ok ? Ok(new { ok = true, msg, item }) : BadRequest(new { ok = false, error = msg });
     }
 
     // ===== 10. RptSv_Rpt_InvoiceSummary_01 =====

@@ -753,6 +753,8 @@ public class TurboBWave3Service(AppDbContext db) : ITurboBWave3Service
         var code = (userCode ?? "").Trim();
         var entity = await db.SysUserAccounts.FirstOrDefaultAsync(x => x.UserCode == code);
         if (entity == null) return (false, $"{TurboBWave3Errors.SysUserNotFound}: Không tìm thấy người dùng '{code}'.");
+        var memberships = await db.SysUserInGroups.Where(x => x.UserCode == code).ToListAsync();
+        if (memberships.Count > 0) db.SysUserInGroups.RemoveRange(memberships);
         db.SysUserAccounts.Remove(entity);
         await db.SaveChangesAsync();
         return (true, "Xóa người dùng thành công.");
@@ -784,6 +786,10 @@ public class TurboBWave3Service(AppDbContext db) : ITurboBWave3Service
         var code = (groupCode ?? "").Trim();
         var entity = await db.SysGroups.FirstOrDefaultAsync(x => x.GroupCode == code);
         if (entity == null) return (false, $"{TurboBWave3Errors.SysGroupNotFound}: Không tìm thấy nhóm '{code}'.");
+        var usersInGroup = await db.SysUserInGroups.Where(x => x.GroupCode == code).ToListAsync();
+        if (usersInGroup.Count > 0) db.SysUserInGroups.RemoveRange(usersInGroup);
+        var accesses = await db.SysAccesses.Where(x => x.GroupCode == code).ToListAsync();
+        if (accesses.Count > 0) db.SysAccesses.RemoveRange(accesses);
         db.SysGroups.Remove(entity);
         await db.SaveChangesAsync();
         return (true, "Xóa nhóm người dùng thành công.");
@@ -906,8 +912,27 @@ public class TurboBWave3Service(AppDbContext db) : ITurboBWave3Service
 
         var old = await db.SysObjectInModules.Where(x => x.ModuleCode == code).ToListAsync();
         db.SysObjectInModules.RemoveRange(old);
+        var distinctInput = objectCodes
+            .Where(s => !string.IsNullOrWhiteSpace(s))
+            .Select(s => s.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        // Resolve MENU -> FUNC tự động qua SysMenuFunctions (khớp Sys_ModulesController.cs:748-782)
+        var linkedFuncs = distinctInput.Count == 0
+            ? new List<string>()
+            : await db.SysMenuFunctions.AsNoTracking()
+                .Where(m => distinctInput.Contains(m.MenuCode))
+                .Select(m => m.FunctionCode)
+                .ToListAsync();
+
+        var resolved = distinctInput
+            .Concat(linkedFuncs.Where(f => !string.IsNullOrWhiteSpace(f)).Select(f => f.Trim()))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
         var nowStr = NowStr();
-        foreach (var oc in objectCodes.Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s.Trim()).Distinct(StringComparer.OrdinalIgnoreCase))
+        foreach (var oc in resolved)
         {
             db.SysObjectInModules.Add(new SysObjectInModule
             {
@@ -918,6 +943,6 @@ public class TurboBWave3Service(AppDbContext db) : ITurboBWave3Service
             });
         }
         await db.SaveChangesAsync();
-        return (true, $"Đã gán {objectCodes.Count} đối tượng vào gói Module '{code}'.");
+        return (true, $"Đã gán {resolved.Count} đối tượng (gồm {linkedFuncs.Distinct(StringComparer.OrdinalIgnoreCase).Count()} FUNC) vào gói Module '{code}'.");
     }
 }

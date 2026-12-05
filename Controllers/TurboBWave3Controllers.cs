@@ -184,16 +184,20 @@ public class MstGovTaxIdController(ITurboBWave3Service w3, ITurboBService tb) : 
 
     [HttpPost("/Mst_GovTaxID/Create")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(string govTaxId, string govTaxName, string provinceCode, string? districtCode, string? govTaxIdParent, string? level, string? address, string? contactEmail, string? contactPhone, string? scope = "BOTH", string? flagActive = "true")
+    public async Task<IActionResult> Create(string govTaxId, string govTaxName, string provinceCode, string? districtCode, string? govTaxIdParent, string? level, string? address, string? contactEmail, string? contactPhone, string? networkId = null, string? govTaxIdBuCode = null, string? govTaxIdBuPattern = null, string? govTaxIdLevel = null, string? scope = "BOTH", string? flagActive = "true")
     {
         var flag = (flagActive is "true" or "1") ? "1" : "0";
         var (ok, msg, _) = await tb.CreateMstGovTaxIdAsync(new MstGovTaxId
         {
             GovTaxID = govTaxId,
+            NetworkID = networkId,
             GovTaxName = govTaxName,
             ProvinceCode = provinceCode,
             DistrictCode = districtCode,
             GovTaxIDParent = govTaxIdParent,
+            GovTaxIDBUCode = govTaxIdBuCode,
+            GovTaxIDBUPattern = govTaxIdBuPattern,
+            GovTaxIDLevel = govTaxIdLevel,
             Level = level,
             Address = address,
             ContactEmail = contactEmail,
@@ -207,15 +211,19 @@ public class MstGovTaxIdController(ITurboBWave3Service w3, ITurboBService tb) : 
 
     [HttpPost("/Mst_GovTaxID/Edit")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(string govTaxId, string? govTaxName, string? provinceCode, string? districtCode, string? govTaxIdParent, string? level, string? address, string? contactEmail, string? contactPhone, string? scope = null, string? flagActive = null)
+    public async Task<IActionResult> Edit(string govTaxId, string? govTaxName, string? provinceCode, string? districtCode, string? govTaxIdParent, string? level, string? address, string? contactEmail, string? contactPhone, string? networkId = null, string? govTaxIdBuCode = null, string? govTaxIdBuPattern = null, string? govTaxIdLevel = null, string? scope = null, string? flagActive = null)
     {
         var flag = flagActive == null ? null : ((flagActive is "true" or "1") ? "1" : "0");
         var (ok, msg, _) = await tb.UpdateMstGovTaxIdAsync(govTaxId, new MstGovTaxIdPatch
         {
+            NetworkID = networkId,
             GovTaxName = govTaxName,
             ProvinceCode = provinceCode,
             DistrictCode = districtCode,
             GovTaxIDParent = govTaxIdParent,
+            GovTaxIDBUCode = govTaxIdBuCode,
+            GovTaxIDBUPattern = govTaxIdBuPattern,
+            GovTaxIDLevel = govTaxIdLevel,
             Level = level,
             Address = address,
             ContactEmail = contactEmail,
@@ -567,18 +575,33 @@ public class SysUserIndexController(ITurboBWave3Service w3, ITurboBService tb, I
         var (ok, msg, _) = await tb.CreateSysUserAsync(new SysUserAccount
         {
             UserCode = req.UserCode ?? "",
+            NetworkID = req.NetworkID,
             UserName = req.UserName ?? "",
-            EMail = string.IsNullOrWhiteSpace(req.EMail) ? req.UserCode : req.EMail,
             PhoneNo = req.PhoneNo,
+            EMail = string.IsNullOrWhiteSpace(req.EMail) ? req.UserCode : req.EMail,
             MST = req.MST,
+            OrganCode = req.OrganCode,
             DepartmentCode = req.DepartmentCode,
-            ACId = req.ACId,
-            ACLanguage = req.ACLanguage,
-            ACTimeZone = req.ACTimeZone,
-            FlagNNTAdmin = FlagStr(req.FlagNNTAdmin),
-            FlagSysAdmin = FlagStr(req.FlagSysAdmin),
+            Position = req.Position,
+            UUID = req.UUID,
             FlagDLAdmin = FlagStr(req.FlagDLAdmin),
-            FlagActive = FlagStr(req.FlagActive ?? "true")
+            FlagSysAdmin = FlagStr(req.FlagSysAdmin),
+            FlagNNTAdmin = FlagStr(req.FlagNNTAdmin),
+            FlagActive = FlagStr(req.FlagActive ?? "true"),
+            FlagBG = FlagStr(req.FlagBG),
+            ACId = req.ACId,
+            ACAvatar = req.ACAvatar,
+            ACEmail = req.ACEmail,
+            ACLanguage = req.ACLanguage,
+            ACName = req.ACName,
+            ACPhone = req.ACPhone,
+            ACTimeZone = req.ACTimeZone,
+            MoOrganCode = req.MoOrganCode,
+            MoOrganName = req.MoOrganName,
+            MdeptDepartmentCode = req.MdeptDepartmentCode,
+            MdeptDepartmentName = req.MdeptDepartmentName,
+            MnntOrgID = req.MnntOrgID,
+            CustomerCodeSys = req.CustomerCodeSys
         }, req.Password ?? "123456", User?.Identity?.Name ?? "admin");
         TempData[ok ? "Success" : "Error"] = msg;
         return RedirectToAction(nameof(Index));
@@ -757,6 +780,7 @@ public class SysModulesController(ITurboBWave3Service w3) : Controller
     }
 
     [HttpPost("/Sys_Modules/SaveSysObject")]
+    [HttpPost("/Sys_Modules/SaveObjectInModules")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> SaveSysObject(string moduleCode, List<string>? selectedObjectCodes = null)
     {

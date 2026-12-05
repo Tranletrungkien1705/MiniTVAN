@@ -343,14 +343,16 @@ public class TurboBService(AppDbContext db) : ITurboBService
     public async Task<(bool ok, string msg, SysUserAccount? user)> CreateSysUserAsync(SysUserAccount user, string rawPassword, string actor = "admin")
     {
         var uc = (user.UserCode ?? "").Trim();
-        if (string.IsNullOrWhiteSpace(uc)) return (false, "Mã người dùng trống!", null);
+        if (string.IsNullOrWhiteSpace(uc)) return (false, $"{TurboBWave3Errors.SysUserInvalidCode}: Mã người dùng trống!", null);
+        if (string.IsNullOrWhiteSpace(user.UserName))
+            return (false, $"{TurboBWave3Errors.SysUserInvalidName}: Tên người dùng không được trống!", null);
         if (string.IsNullOrWhiteSpace(rawPassword) || rawPassword.Trim().Length < 6)
             return (false, "Mật khẩu phải từ 6 ký tự trở lên!", null);
         if (await db.SysUserAccounts.AnyAsync(u => u.UserCode == uc))
-            return (false, $"Mã người dùng '{uc}' đã tồn tại!", null);
+            return (false, $"{TurboBWave3Errors.SysUserExist}: Mã người dùng '{uc}' đã tồn tại!", null);
 
         user.UserCode = uc;
-        user.UserName = string.IsNullOrWhiteSpace(user.UserName) ? uc : user.UserName.Trim();
+        user.UserName = user.UserName.Trim();
         user.UserPasswordHash = HashPassword(rawPassword.Trim());
         user.FlagActive = string.IsNullOrWhiteSpace(user.FlagActive) ? "1" : user.FlagActive.Trim();
         user.LogLUDTimeUTC = DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss");
@@ -364,10 +366,15 @@ public class TurboBService(AppDbContext db) : ITurboBService
     {
         var uc = (userCode ?? "").Trim();
         var user = await db.SysUserAccounts.FirstOrDefaultAsync(u => u.UserCode == uc);
-        if (user == null) return (false, $"Mã người dùng '{uc}' không có trong hệ thống!", null);
+        if (user == null) return (false, $"{TurboBWave3Errors.SysUserNotFound}: Mã người dùng '{uc}' không có trong hệ thống!", null);
 
+        if (p.UserName != null)
+        {
+            if (string.IsNullOrWhiteSpace(p.UserName))
+                return (false, $"{TurboBWave3Errors.SysUserInvalidName}: Tên người dùng không được trống!", null);
+            user.UserName = p.UserName.Trim();
+        }
         if (p.NetworkID != null) user.NetworkID = p.NetworkID.Trim();
-        if (p.UserName != null) user.UserName = p.UserName.Trim();
         if (p.PhoneNo != null) user.PhoneNo = p.PhoneNo.Trim();
         if (p.EMail != null) user.EMail = p.EMail.Trim();
         if (p.MST != null) user.MST = p.MST.Trim();
@@ -570,12 +577,15 @@ public class TurboBService(AppDbContext db) : ITurboBService
     public async Task<(bool ok, string msg, SysGroup? grp)> CreateSysGroupAsync(SysGroup grp, string actor = "admin")
     {
         var gc = (grp.GroupCode ?? "").Trim();
-        if (string.IsNullOrWhiteSpace(gc)) return (false, "Mã nhóm người dùng trống!", null);
+        if (string.IsNullOrWhiteSpace(gc))
+            return (false, $"{TurboBWave3Errors.SysGroupInvalidCode}: Mã nhóm người dùng trống!", null);
+        if (string.IsNullOrWhiteSpace(grp.GroupName))
+            return (false, $"{TurboBWave3Errors.SysGroupInvalidName}: Tên nhóm người dùng không được trống!", null);
         if (await db.SysGroups.AnyAsync(g => g.GroupCode == gc))
-            return (false, $"GroupCode '{gc}' đã tồn tại.", null);
+            return (false, $"{TurboBWave3Errors.SysGroupExist}: GroupCode '{gc}' đã tồn tại.", null);
 
         grp.GroupCode = gc;
-        grp.GroupName = string.IsNullOrWhiteSpace(grp.GroupName) ? gc : grp.GroupName.Trim();
+        grp.GroupName = grp.GroupName.Trim();
         grp.FlagActive = string.IsNullOrWhiteSpace(grp.FlagActive) ? "1" : grp.FlagActive.Trim();
         grp.LogLUDTimeUTC = DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss");
         grp.LogLUBy = actor;
@@ -588,9 +598,14 @@ public class TurboBService(AppDbContext db) : ITurboBService
     {
         var gc = (groupCode ?? "").Trim();
         var grp = await db.SysGroups.FirstOrDefaultAsync(g => g.GroupCode == gc);
-        if (grp == null) return (false, $"Không tìm thấy nhóm '{gc}'.", null);
+        if (grp == null) return (false, $"{TurboBWave3Errors.SysGroupNotFound}: Không tìm thấy nhóm '{gc}'.", null);
 
-        if (p.GroupName != null) grp.GroupName = p.GroupName.Trim();
+        if (p.GroupName != null)
+        {
+            if (string.IsNullOrWhiteSpace(p.GroupName))
+                return (false, $"{TurboBWave3Errors.SysGroupUpdateInvalidName}: Tên nhóm người dùng không được trống!", null);
+            grp.GroupName = p.GroupName.Trim();
+        }
         if (p.FlagActive != null) grp.FlagActive = p.FlagActive.Trim();
         if (p.MST != null) grp.MST = p.MST.Trim();
         grp.LogLUDTimeUTC = DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss");
@@ -739,13 +754,15 @@ public class TurboBService(AppDbContext db) : ITurboBService
         var dc = (item.DistrictCode ?? "").Trim();
         var pc = (item.ProvinceCode ?? "").Trim();
         if (string.IsNullOrWhiteSpace(dc) || string.IsNullOrWhiteSpace(pc))
-            return (false, "ProvinceCode và DistrictCode không được trống.", null);
+            return (false, $"{TurboBWave3Errors.MstDistrictInvalidCode}: ProvinceCode và DistrictCode không được trống.", null);
+        if (string.IsNullOrWhiteSpace(item.DistrictName))
+            return (false, $"{TurboBWave3Errors.MstDistrictInvalidName}: DistrictName không được trống.", null);
         if (await db.MstDistricts.AnyAsync(d => d.DistrictCode == dc))
-            return (false, $"DistrictCode '{dc}' đã tồn tại.", null);
+            return (false, $"{TurboBWave3Errors.MstDistrictExist}: DistrictCode '{dc}' đã tồn tại.", null);
 
         item.DistrictCode = dc;
         item.ProvinceCode = pc;
-        item.DistrictName = string.IsNullOrWhiteSpace(item.DistrictName) ? dc : item.DistrictName.Trim();
+        item.DistrictName = item.DistrictName.Trim();
         item.FlagActive = string.IsNullOrWhiteSpace(item.FlagActive) ? "1" : item.FlagActive.Trim();
         item.Scope = string.IsNullOrWhiteSpace(item.Scope) ? "BOTH" : item.Scope.Trim().ToUpperInvariant();
         item.LogLUDTimeUTC = DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss");
@@ -759,10 +776,15 @@ public class TurboBService(AppDbContext db) : ITurboBService
     {
         var dc = (districtCode ?? "").Trim();
         var item = await db.MstDistricts.FirstOrDefaultAsync(d => d.DistrictCode == dc);
-        if (item == null) return (false, $"Không tìm thấy DistrictCode '{dc}'.", null);
+        if (item == null) return (false, $"{TurboBWave3Errors.MstDistrictNotFound}: Không tìm thấy DistrictCode '{dc}'.", null);
 
         if (p.ProvinceCode != null) item.ProvinceCode = p.ProvinceCode.Trim();
-        if (p.DistrictName != null) item.DistrictName = p.DistrictName.Trim();
+        if (p.DistrictName != null)
+        {
+            if (string.IsNullOrWhiteSpace(p.DistrictName))
+                return (false, $"{TurboBWave3Errors.MstDistrictUpdateInvalidName}: DistrictName không được trống.", null);
+            item.DistrictName = p.DistrictName.Trim();
+        }
         if (p.FlagActive != null) item.FlagActive = p.FlagActive.Trim();
         if (p.Scope != null) item.Scope = p.Scope.Trim().ToUpperInvariant();
         item.LogLUDTimeUTC = DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss");
@@ -805,14 +827,16 @@ public class TurboBService(AppDbContext db) : ITurboBService
         var id = (item.GovTaxID ?? "").Trim();
         var pc = (item.ProvinceCode ?? "").Trim();
         if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(pc))
-            return (false, "GovTaxID và ProvinceCode không được trống.", null);
+            return (false, $"{TurboBWave3Errors.MstGovTaxIdInvalidCode}: GovTaxID và ProvinceCode không được trống.", null);
+        if (string.IsNullOrWhiteSpace(item.GovTaxName))
+            return (false, $"{TurboBWave3Errors.MstGovTaxIdInvalidName}: GovTaxName không được trống.", null);
         if (await db.MstGovTaxIds.AnyAsync(g => g.GovTaxID == id))
-            return (false, $"GovTaxID '{id}' đã tồn tại.", null);
+            return (false, $"{TurboBWave3Errors.MstGovTaxIdExist}: GovTaxID '{id}' đã tồn tại.", null);
 
         item.GovTaxID = id;
         item.ProvinceCode = pc;
         item.DistrictCode = item.DistrictCode?.Trim();
-        item.GovTaxName = string.IsNullOrWhiteSpace(item.GovTaxName) ? id : item.GovTaxName.Trim();
+        item.GovTaxName = item.GovTaxName.Trim();
         item.FlagActive = string.IsNullOrWhiteSpace(item.FlagActive) ? "1" : item.FlagActive.Trim();
         item.Scope = string.IsNullOrWhiteSpace(item.Scope) ? "BOTH" : item.Scope.Trim().ToUpperInvariant();
         item.LogLUDTimeUTC = DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss");
@@ -826,8 +850,14 @@ public class TurboBService(AppDbContext db) : ITurboBService
     {
         var id = (govTaxId ?? "").Trim();
         var item = await db.MstGovTaxIds.FirstOrDefaultAsync(g => g.GovTaxID == id);
-        if (item == null) return (false, $"Không tìm thấy GovTaxID '{id}'.", null);
+        if (item == null) return (false, $"{TurboBWave3Errors.MstGovTaxIdNotFound}: Không tìm thấy GovTaxID '{id}'.", null);
 
+        if (p.GovTaxName != null)
+        {
+            if (string.IsNullOrWhiteSpace(p.GovTaxName))
+                return (false, $"{TurboBWave3Errors.MstGovTaxIdUpdateInvalidName}: GovTaxName không được trống.", null);
+            item.GovTaxName = p.GovTaxName.Trim();
+        }
         if (p.NetworkID != null) item.NetworkID = p.NetworkID.Trim();
         if (p.GovTaxIDParent != null) item.GovTaxIDParent = p.GovTaxIDParent.Trim();
         if (p.GovTaxIDBUCode != null) item.GovTaxIDBUCode = p.GovTaxIDBUCode.Trim();
@@ -835,7 +865,6 @@ public class TurboBService(AppDbContext db) : ITurboBService
         if (p.ProvinceCode != null) item.ProvinceCode = p.ProvinceCode.Trim();
         if (p.DistrictCode != null) item.DistrictCode = p.DistrictCode.Trim();
         if (p.GovTaxIDLevel != null) item.GovTaxIDLevel = p.GovTaxIDLevel.Trim();
-        if (p.GovTaxName != null) item.GovTaxName = p.GovTaxName.Trim();
         if (p.Level != null) item.Level = p.Level.Trim();
         if (p.Address != null) item.Address = p.Address.Trim();
         if (p.ContactEmail != null) item.ContactEmail = p.ContactEmail.Trim();
