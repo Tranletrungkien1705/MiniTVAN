@@ -22,6 +22,7 @@ builder.Services.AddScoped<ITenantContext, TenantContext>();
 builder.Services.AddScoped<ITvanService, TvanService>();
 builder.Services.AddScoped<ITurboBService, TurboBService>();
 builder.Services.AddScoped<ITurboBWave2Service, TurboBWave2Service>();
+builder.Services.AddScoped<ITurboBWave3Service, TurboBWave3Service>();
 builder.Services.AddFleetObs();   // Redis cache + Swagger + endpoints explorer
 builder.Services.AddControllersWithViews();
 

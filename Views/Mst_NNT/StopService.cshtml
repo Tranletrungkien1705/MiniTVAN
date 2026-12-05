@@ -48,6 +48,7 @@
                             <label class="form-check-label" for="lydo_khac">Lý do khác</label>
                         </div>
                         <textarea name="serviceStopDetails" id="serviceStopDetails" class="form-control mt-2" rows="3">Đường truyền mạng không đảm bảo</textarea>
+                        <div id="stopDetailError" class="text-danger small mt-1 d-none">Vui lòng nhập chi tiết lý do khác khi chọn Lý do khác.</div>
                     </div>
                     <button type="submit" class="btn btn-primary"><i class="bi bi-arrow-right-circle me-1"></i>Tiếp tục sang ký số (03-ĐK/T-VAN)</button>
                 </form>
@@ -85,6 +86,8 @@
 document.querySelectorAll('.js-reason-radio').forEach(function (radio) {
     radio.addEventListener('change', function () {
         var detailBox = document.getElementById('serviceStopDetails');
+        var errBox = document.getElementById('stopDetailError');
+        if (errBox) errBox.classList.add('d-none');
         if (!detailBox) return;
         if (radio.value === '4') {
             detailBox.value = '';
@@ -94,5 +97,18 @@ document.querySelectorAll('.js-reason-radio').forEach(function (radio) {
         }
     });
 });
+var stopForm = document.getElementById('stopServiceForm');
+if (stopForm) {
+    stopForm.addEventListener('submit', function (e) {
+        var checked = stopForm.querySelector('.js-reason-radio:checked');
+        var detailBox = document.getElementById('serviceStopDetails');
+        var errBox = document.getElementById('stopDetailError');
+        if (checked && checked.value === '4' && (!detailBox || detailBox.value.trim() === '')) {
+            e.preventDefault();
+            if (errBox) errBox.classList.remove('d-none');
+            if (detailBox) detailBox.focus();
+        }
+    });
+}
 </script>
 }

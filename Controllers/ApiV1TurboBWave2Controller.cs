@@ -56,7 +56,7 @@ public class ApiV1TurboBWave2Controller(ITurboBWave2Service w2) : ControllerBase
     public async Task<IActionResult> UpdateStopRequest(int id, [FromBody] NntServiceStopPatch patch)
     {
         var (ok, msg, item) = await w2.UpdateStopRequestAsync(id, patch, "api");
-        if (!ok) return NotFound(new { ok = false, error = msg });
+        if (!ok) return msg.Contains("Không tìm thấy") ? NotFound(new { ok = false, error = msg }) : BadRequest(new { ok = false, error = msg });
         return Ok(new { ok = true, msg, item = ToStopDto(item!) });
     }
 

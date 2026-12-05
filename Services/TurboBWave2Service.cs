@@ -285,6 +285,9 @@ public class TurboBWave2Service(AppDbContext db) : ITurboBWave2Service
         if (!StopReasonLabels.ContainsKey(r))
             return (false, "Lý do ngừng dịch vụ phải từ 1 đến 4.", null);
 
+        if (r == "4" && string.IsNullOrWhiteSpace(details))
+            return (false, "Vui lòng nhập chi tiết lý do khác khi chọn Lý do khác.", null);
+
         var finalDetails = string.IsNullOrWhiteSpace(details) ? StopReasonLabels[r] : details.Trim();
         var m = mst.Trim();
         var nnt = await db.Nnts.FirstOrDefaultAsync(x => x.Mst == m);
@@ -331,6 +334,11 @@ public class TurboBWave2Service(AppDbContext db) : ITurboBWave2Service
 
         var m = mst.Trim();
         var r = string.IsNullOrWhiteSpace(reason) ? "1" : reason.Trim();
+        if (!StopReasonLabels.ContainsKey(r))
+            return (false, "Lý do ngừng dịch vụ phải từ 1 đến 4.", null);
+        if (r == "4" && string.IsNullOrWhiteSpace(details))
+            return (false, "Vui lòng nhập chi tiết lý do khác khi chọn Lý do khác.", null);
+
         var existing = await db.NntServiceStopRequests
             .Where(x => x.MST == m && x.Status == "DRAFT")
             .OrderByDescending(x => x.Id)
@@ -372,8 +380,16 @@ public class TurboBWave2Service(AppDbContext db) : ITurboBWave2Service
         var req = await db.NntServiceStopRequests.FirstOrDefaultAsync(x => x.Id == id);
         if (req == null) return (false, $"Không tìm thấy hồ sơ ngừng dịch vụ Id={id}.", null);
 
-        if (patch.ServiceStopReason != null) req.ServiceStopReason = patch.ServiceStopReason.Trim();
+        if (patch.ServiceStopReason != null)
+        {
+            var pr = patch.ServiceStopReason.Trim();
+            if (!StopReasonLabels.ContainsKey(pr))
+                return (false, "Lý do ngừng dịch vụ phải từ 1 đến 4.", null);
+            req.ServiceStopReason = pr;
+        }
         if (patch.ServiceStopDetails != null) req.ServiceStopDetails = patch.ServiceStopDetails.Trim();
+        if (req.ServiceStopReason == "4" && string.IsNullOrWhiteSpace(req.ServiceStopDetails))
+            return (false, "Vui lòng nhập chi tiết lý do khác khi chọn Lý do khác.", null);
         if (patch.ReqStopDate != null) req.ReqStopDate = patch.ReqStopDate.Trim();
         if (patch.ContentSigned != null) req.ContentSigned = patch.ContentSigned.Trim();
         if (patch.SignatureSerial != null) req.SignatureSerial = patch.SignatureSerial.Trim();
@@ -445,7 +461,7 @@ public class TurboBWave2Service(AppDbContext db) : ITurboBWave2Service
         item.LogLUBy = actor;
 
         if (await db.MstGuiTongHopInfos.AnyAsync(x => x.MessageSentCode == item.MessageSentCode))
-            return (false, $"Mã thông điệp gửi '{item.MessageSentCode}' đã tồn tại.", null);
+            return (false, $"{TurboBWave2Errors.MstGuiTongHopInfoExist}: Mã thông điệp gửi '{item.MessageSentCode}' đã tồn tại.", null);
 
         db.MstGuiTongHopInfos.Add(item);
         await db.SaveChangesAsync();
@@ -455,7 +471,7 @@ public class TurboBWave2Service(AppDbContext db) : ITurboBWave2Service
     public async Task<(bool ok, string msg, MstGuiTongHopInfo? item)> UpdateGuiTongHopInfoAsync(int id, MstGuiTongHopInfoPatch patch, string actor = "admin")
     {
         var item = await db.MstGuiTongHopInfos.FirstOrDefaultAsync(x => x.Id == id);
-        if (item == null) return (false, $"Không tìm thấy log truyền nhận Id={id}.", null);
+        if (item == null) return (false, $"{TurboBWave2Errors.MstGuiTongHopInfoNotFound}: Không tìm thấy log truyền nhận Id={id}.", null);
 
         if (patch.LKDLieu != null) item.LKDLieu = patch.LKDLieu.Trim().ToUpperInvariant();
         if (patch.KDLieu != null) item.KDLieu = patch.KDLieu.Trim();
@@ -577,7 +593,7 @@ public class TurboBWave2Service(AppDbContext db) : ITurboBWave2Service
     public async Task<(bool ok, string msg, int savedCount)> SaveMapUserInNotifyTypeAsync(List<MapUserNotifyInput> items, string actor = "admin")
     {
         if (items == null || items.Count == 0)
-            return (false, "Không có dữ liệu phân quyền thông báo.", 0);
+            return (false, $"{TurboBWave2Errors.MapUserInNotifyTypeInvalid}: Không có dữ liệu phân quyền thông báo.", 0);
 
         var nowStr = DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss");
         var count = 0;
@@ -687,7 +703,7 @@ public class TurboBWave2Service(AppDbContext db) : ITurboBWave2Service
         item.LogLUBy = actor;
 
         if (await db.NotifyNotifyDtls.AnyAsync(x => x.NotifyNo == item.NotifyNo && x.UserCode == item.UserCode))
-            return (false, $"Thông báo '{item.NotifyNo}' cho '{item.UserCode}' đã tồn tại.", null);
+            return (false, $"{TurboBWave2Errors.NotifyDtlExist}: Thông báo '{item.NotifyNo}' cho '{item.UserCode}' đã tồn tại.", null);
 
         db.NotifyNotifyDtls.Add(item);
         await db.SaveChangesAsync();
@@ -723,13 +739,15 @@ public class TurboBWave2Service(AppDbContext db) : ITurboBWave2Service
         }
 
         await db.SaveChangesAsync();
+        if (count == 0)
+            return (false, $"{TurboBWave2Errors.NotifyDtlNotFound}: Không tìm thấy thông báo cần cập nhật.", 0);
         return (true, $"Đã cập nhật trạng thái đọc cho {count} thông báo.", count);
     }
 
     public async Task<(bool ok, string msg, NotifyNotifyDtl? item)> UpdateNotifyDtlAsync(int id, NotifyNotifyDtlPatch patch, string actor = "admin")
     {
         var item = await db.NotifyNotifyDtls.FirstOrDefaultAsync(x => x.Id == id);
-        if (item == null) return (false, $"Không tìm thấy thông báo Id={id}.", null);
+        if (item == null) return (false, $"{TurboBWave2Errors.NotifyDtlNotFound}: Không tìm thấy thông báo Id={id}.", null);
 
         if (patch.FlagRead != null) item.FlagRead = patch.FlagRead == "1" ? "1" : "0";
         if (patch.FlagActive != null) item.FlagActive = patch.FlagActive == "0" ? "0" : "1";
@@ -854,9 +872,12 @@ public class TurboBWave2Service(AppDbContext db) : ITurboBWave2Service
             var quarterInvs = invs.Where(i => i.IssuedDate.Date >= quarterStart && i.IssuedDate.Date <= today).ToList();
             var yearInvs = invs.Where(i => i.IssuedDate.Date >= yearStart && i.IssuedDate.Date <= today).ToList();
 
+            var totalQtyUsed = invs.Count(i => i.Status == InvoiceStatus.Accepted);
+            var totalQtyCancel = invs.Count(i => i.Status == InvoiceStatus.Cancelled);
+            var totalQtyIssued = 1000;
             rows = new List<RptInvoiceForDashboard>
             {
-                new() { MST = targetMst, ReportType = "InvoiceInvoiceDate", TotalQtyInvoice = dayInvs.Count, TotalAmontAfterVAT = SumTotal(dayInvs), TotalQty = 1000, TotalQtyIssued = 1000, TotalQtyUsed = invs.Count(i => i.Status == InvoiceStatus.Accepted), TotalQtyCancel = invs.Count(i => i.Status == InvoiceStatus.Cancelled), QtyRemain = Math.Max(0, 1000 - invs.Count) },
+                new() { MST = targetMst, ReportType = "InvoiceInvoiceDate", TotalQtyInvoice = dayInvs.Count, TotalAmontAfterVAT = SumTotal(dayInvs), TotalQty = 1000, TotalQtyIssued = totalQtyIssued, TotalQtyUsed = totalQtyUsed, TotalQtyCancel = totalQtyCancel, QtyRemain = Math.Max(0, totalQtyIssued - totalQtyUsed - totalQtyCancel) },
                 new() { MST = targetMst, ReportType = "InvoiceInvoiceMonth", TotalQtyInvoice = monthInvs.Count, TotalAmontAfterVAT = SumTotal(monthInvs) },
                 new() { MST = targetMst, ReportType = "InvoiceInvoiceQuarter", TotalQtyInvoice = quarterInvs.Count, TotalAmontAfterVAT = SumTotal(quarterInvs) },
                 new() { MST = targetMst, ReportType = "InvoiceInvoiceYear", TotalQtyInvoice = yearInvs.Count, TotalAmontAfterVAT = SumTotal(yearInvs) },

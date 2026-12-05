@@ -3,6 +3,18 @@ using System.ComponentModel.DataAnnotations;
 namespace MiniTVAN.Models;
 
 /// <summary>
+/// Hằng số lỗi chuẩn từ Biz LIVE (idN.TVAN.Biz/InvoiceHub.cs, Master.cs, Notify.cs) cho Wave 2.
+/// </summary>
+public static class TurboBWave2Errors
+{
+    public const string MstGuiTongHopInfoNotFound = "ErridNTVAN.Mst_GuiTongHopInfo_CheckDB_GTHNotFound";
+    public const string MstGuiTongHopInfoExist = "ErridNTVAN.Mst_GuiTongHopInfo_CheckDB_GTHExist";
+    public const string MapUserInNotifyTypeInvalid = "ErridNTVAN.Map_UserInNotifyType_SaveX_Input_InvoiceTblInvalid";
+    public const string NotifyDtlNotFound = "ErridNTVAN.Notify_NotifyDtl_CheckDB_NotifyNoNotFound";
+    public const string NotifyDtlExist = "ErridNTVAN.Notify_NotifyDtl_CheckDB_NotifyNoExist";
+}
+
+/// <summary>
 /// Port 1:1 idN.TVAN.Common/Models/Mst_Dealer.cs — Danh mục đại lý (dùng cho lọc ListNNT.cshtml).
 /// </summary>
 public class MstDealer : IOrgOwned

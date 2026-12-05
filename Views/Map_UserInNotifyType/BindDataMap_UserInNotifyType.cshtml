@@ -41,6 +41,8 @@
 
 <form method="post" action="/Map_UserInNotifyType/Save" id="mapNotifyForm">
     @Html.AntiForgeryToken()
+    <input type="hidden" name="q" value="@q" />
+    <input type="hidden" name="notifyType" value="@notifyTypeFilter" />
     <div class="card">
         <div class="card-header bg-white d-flex justify-content-between align-items-center">
             <span class="fw-semibold">Ma trận phân quyền (@users.Count người dùng × @notifyTypes.Count loại thông báo)</span>
@@ -82,6 +84,7 @@
                                     bool isOn = map != null && map.FlagNotify == "1";
                                     var pairVal = $"{u.UserCode}|{nt.NotifyType}";
                                     <td class="text-center">
+                                        <input type="hidden" name="visiblePairs" value="@pairVal" />
                                         <label class="d-inline-flex align-items-center gap-1 mb-0">
                                             <input type="checkbox" name="pairs" value="@pairVal" class="form-check-input js-notify-cell" data-notifytype="@nt.NotifyType" @(isOn ? "checked" : null) />
                                             <span class="small js-notify-lbl">@(isOn ? "Có" : "Không")</span>

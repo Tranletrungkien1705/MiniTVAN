@@ -277,8 +277,9 @@ public class MapUserInNotifyTypeController(ITurboBWave2Service w2) : Controller
     }
 
     [HttpPost("/Map_UserInNotifyType/Save")]
+    [HttpPost("/Map_UserInNotifyType/SaveData")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Save(string? model = null, List<string>? pairs = null)
+    public async Task<IActionResult> Save(string? model = null, List<string>? pairs = null, List<string>? visiblePairs = null, string? q = null, string? notifyType = null)
     {
         var inputs = new List<MapUserNotifyInput>();
         if (!string.IsNullOrWhiteSpace(model))
@@ -296,14 +297,26 @@ public class MapUserInNotifyTypeController(ITurboBWave2Service w2) : Controller
                 }
             }
         }
-        else if (pairs != null)
+        else
         {
-            // Hỗ trợ submit form HTML: tất cả ô truyền `userCode|notifyType` nếu checked, hoặc đọc tất cả users x notifyTypes
-            var checkedSet = new HashSet<string>(pairs, StringComparer.Ordinal);
-            var (notifyTypes, users, _) = await w2.GetMapUserInNotifyTypeAsync();
-            foreach (var u in users)
-                foreach (var nt in notifyTypes)
-                    inputs.Add(new MapUserNotifyInput(u.UserCode, nt.NotifyType, checkedSet.Contains($"{u.UserCode}|{nt.NotifyType}") ? "1" : "0"));
+            // Hỗ trợ submit form HTML: chỉ cập nhật đúng phạm vi đang lọc/hiển thị, kể cả khi uncheck toàn bộ (pairs == null)
+            var checkedSet = new HashSet<string>(pairs ?? new List<string>(), StringComparer.Ordinal);
+            if (visiblePairs != null && visiblePairs.Count > 0)
+            {
+                foreach (var vp in visiblePairs.Distinct(StringComparer.Ordinal))
+                {
+                    var parts = vp.Split('|', 2);
+                    if (parts.Length == 2 && !string.IsNullOrWhiteSpace(parts[0]) && !string.IsNullOrWhiteSpace(parts[1]))
+                        inputs.Add(new MapUserNotifyInput(parts[0], parts[1], checkedSet.Contains(vp) ? "1" : "0"));
+                }
+            }
+            else
+            {
+                var (notifyTypes, users, _) = await w2.GetMapUserInNotifyTypeAsync(q, notifyType);
+                foreach (var u in users)
+                    foreach (var nt in notifyTypes)
+                        inputs.Add(new MapUserNotifyInput(u.UserCode, nt.NotifyType, checkedSet.Contains($"{u.UserCode}|{nt.NotifyType}") ? "1" : "0"));
+            }
         }
 
         var (ok, msg, count) = await w2.SaveMapUserInNotifyTypeAsync(inputs, User?.Identity?.Name ?? "admin");
@@ -311,7 +324,7 @@ public class MapUserInNotifyTypeController(ITurboBWave2Service w2) : Controller
             return Json(new { Success = ok, Title = msg, SavedCount = count, Detail = ok ? null : msg });
 
         TempData[ok ? "Success" : "Error"] = msg;
-        return RedirectToAction(nameof(BindDataMap_UserInNotifyType));
+        return RedirectToAction(nameof(BindDataMap_UserInNotifyType), new { q, notifyType });
     }
 }
 
@@ -339,6 +352,7 @@ public class NotifyNotifyWave2Controller(ITurboBWave2Service w2) : Controller
     }
 
     [HttpPost("/Notify_Notify/Notification_Read")]
+    [HttpPost("/Notify_Notify/Notification_Change")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Notification_Read(string? notifyNo = null, string? flagRead = "1", string? userCode = null, string? model = null)
     {

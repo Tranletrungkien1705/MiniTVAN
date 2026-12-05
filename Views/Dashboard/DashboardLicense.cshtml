@@ -1,0 +1,147 @@
+@model MiniTVAN.Models.DashboardLicenseViewModel
+@{
+    ViewData["Title"] = "Dashboard License";
+    var nnts = ViewBag.Nnts as List<MiniTVAN.Models.Nnt> ?? new();
+    var allLicenses = ViewBag.AllLicenses as List<MiniTVAN.Models.InvoiceLicense> ?? new();
+    var lic = Model.License;
+}
+<!-- port 1:1 DashboardLicense.cshtml — Invoice_license -->
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h1 class="h4 fw-bold mb-1">Thống kê License Hóa đơn <small class="text-muted fw-normal fs-6">port 1:1 DashboardLicense.cshtml — Invoice_license</small></h1>
+        <div class="text-muted small">Theo dõi số lượng hóa đơn đã mua, đã phát hành, chưa phát hành, đã sử dụng, đã hủy và còn lại</div>
+    </div>
+    <a class="btn btn-outline-primary btn-sm" href="/Dashboard/DashboardSummary?mst=@Uri.EscapeDataString(Model.MST)"><i class="bi bi-graph-up me-1"></i>Dashboard Summary</a>
+</div>
+
+<div class="card mb-3">
+    <div class="card-body">
+        <form method="get" action="/Dashboard/DashboardLicense" class="row g-2 align-items-end">
+            <div class="col-md-5">
+                <label class="form-label small fw-semibold">Chọn đơn vị (MST)</label>
+                <select name="mst" class="form-select form-select-sm">
+                    @foreach (var n in nnts)
+                    {
+                        <option value="@n.Mst" selected="@(n.Mst == Model.MST)">@n.Mst — @n.Name</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-primary btn-sm w-100"><i class="bi bi-search me-1"></i>Xem thống kê</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-md-4 col-lg-2">
+        <div class="card p-3">
+            <div class="text-muted small">Tổng SL đã mua</div>
+            <div class="stat-num text-primary">@lic.TotalQty.ToString("N0")</div>
+        </div>
+    </div>
+    <div class="col-md-4 col-lg-2">
+        <div class="card p-3">
+            <div class="text-muted small">Đã phát hành</div>
+            <div class="stat-num text-info">@lic.TotalQtyIssued.ToString("N0")</div>
+        </div>
+    </div>
+    <div class="col-md-4 col-lg-2">
+        <div class="card p-3">
+            <div class="text-muted small">Chưa phát hành</div>
+            <div class="stat-num text-secondary">@Model.TotalQtyNotIssued.ToString("N0")</div>
+        </div>
+    </div>
+    <div class="col-md-4 col-lg-2">
+        <div class="card p-3">
+            <div class="text-muted small">SL đã sử dụng</div>
+            <div class="stat-num text-success">@lic.TotalQtyUsed.ToString("N0")</div>
+        </div>
+    </div>
+    <div class="col-md-4 col-lg-2">
+        <div class="card p-3">
+            <div class="text-muted small">SL đã hủy</div>
+            <div class="stat-num text-danger">@lic.TotalQtyCancel.ToString("N0")</div>
+        </div>
+    </div>
+    <div class="col-md-4 col-lg-2">
+        <div class="card p-3">
+            <div class="text-muted small">SL còn lại</div>
+            <div class="stat-num text-warning">@Model.TotalQtyRemain.ToString("N0")</div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-5">
+        <div class="card">
+            <div class="card-header bg-white fw-semibold">Cập nhật hạn mức License (@Model.MST)</div>
+            <div class="card-body">
+                <form method="post" action="/Dashboard/DashboardLicense">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="mst" value="@Model.MST" />
+                    <div class="row g-2">
+                        <div class="col-6">
+                            <label class="form-label small">NetworkID</label>
+                            <input name="networkId" value="@(lic.NetworkID ?? "NET01")" class="form-control form-control-sm" />
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small">Tổng SL đã mua</label>
+                            <input type="number" name="totalQty" value="@lic.TotalQty" min="0" class="form-control form-control-sm" />
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label small">Đã phát hành</label>
+                            <input type="number" name="totalQtyIssued" value="@lic.TotalQtyIssued" min="0" class="form-control form-control-sm" />
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label small">Đã sử dụng</label>
+                            <input type="number" name="totalQtyUsed" value="@lic.TotalQtyUsed" min="0" class="form-control form-control-sm" />
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label small">Đã hủy</label>
+                            <input type="number" name="totalQtyCancel" value="@lic.TotalQtyCancel" min="0" class="form-control form-control-sm" />
+                        </div>
+                        <div class="col-12 mt-2">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="flagActive" value="true" id="licFlagActive" @(lic.FlagActive == "1" ? "checked" : null) />
+                                <input type="hidden" name="flagActive" value="false" />
+                                <label class="form-check-label small" for="licFlagActive">Kích hoạt bản quyền (FlagActive)</label>
+                            </div>
+                        </div>
+                        <div class="col-12 mt-2">
+                            <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-save me-1"></i>Lưu License</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-7">
+        <div class="card">
+            <div class="card-header bg-white fw-semibold">Danh sách License theo MST</div>
+            <div class="table-responsive">
+                <table class="table table-hover table-sm align-middle mb-0">
+                    <thead class="table-light">
+                        <tr><th>MST</th><th>NetworkID</th><th class="text-end">Đã mua</th><th class="text-end">Phát hành</th><th class="text-end">Đã dùng</th><th class="text-end">Đã hủy</th><th class="text-end">Còn lại</th><th>Trạng thái</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var it in allLicenses)
+                        {
+                            var rem = Math.Max(0, it.TotalQtyIssued - it.TotalQtyUsed - it.TotalQtyCancel);
+                            <tr>
+                                <td class="fw-semibold"><a href="/Dashboard/DashboardLicense?mst=@Uri.EscapeDataString(it.MST)">@it.MST</a></td>
+                                <td>@it.NetworkID</td>
+                                <td class="text-end">@it.TotalQty.ToString("N0")</td>
+                                <td class="text-end">@it.TotalQtyIssued.ToString("N0")</td>
+                                <td class="text-end">@it.TotalQtyUsed.ToString("N0")</td>
+                                <td class="text-end">@it.TotalQtyCancel.ToString("N0")</td>
+                                <td class="text-end fw-semibold">@rem.ToString("N0")</td>
+                                <td><span class="badge @(it.FlagActive == "1" ? "bg-success" : "bg-secondary")">@(it.FlagActive == "1" ? "Active" : "Inactive")</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
