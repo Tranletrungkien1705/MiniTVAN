@@ -205,6 +205,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 var priceEl = tr.querySelector(".js-price");
                 var valEl = tr.querySelector(".js-valinv");
                 var dcf1El = tr.querySelector(".js-dcf1");
+                var dcf2El = tr.querySelector(".js-dcf2");
                 lines.push({
                     invoiceDtlType: typeEl ? typeEl.value : "GOODS",
                     specName: specEl ? specEl.value : "",
@@ -214,7 +215,8 @@ document.addEventListener("DOMContentLoaded", function () {
                     qty: qtyEl ? (parseFloat(qtyEl.value) || 0) : 1,
                     unitPrice: priceEl ? (parseFloat(priceEl.value) || 0) : 0,
                     valInvoice: valEl ? (parseFloat(valEl.value) || 0) : 0,
-                    invoiceDcf1: dcf1El ? dcf1El.value : null
+                    invoiceDcf1: dcf1El ? dcf1El.value : null,
+                    invoiceDcf2: dcf2El ? dcf2El.value : null
                 });
             });
         }

@@ -207,7 +207,22 @@ public class TurboBWave5Service(AppDbContext db) : ITurboBWave5Service
                 return (false, $"{TurboBWave5Errors.EmailToInvalid}: Email người nhận '{to}' không hợp lệ.", null);
             log.RecipientEmail = to;
         }
-        if (p.CcEmail != null) log.CcEmail = string.IsNullOrWhiteSpace(p.CcEmail) ? null : p.CcEmail.Trim();
+        if (p.CcEmail != null)
+        {
+            if (string.IsNullOrWhiteSpace(p.CcEmail))
+            {
+                log.CcEmail = null;
+            }
+            else
+            {
+                foreach (var cc in p.CcEmail.Split(',', ';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                {
+                    if (!EmailRegex.IsMatch(cc))
+                        return (false, $"{TurboBWave5Errors.InvoiceInvalidEmailSend}: Email CC '{cc}' không hợp lệ.", null);
+                }
+                log.CcEmail = p.CcEmail.Trim();
+            }
+        }
         if (p.Subject != null)
         {
             if (string.IsNullOrWhiteSpace(p.Subject))
@@ -224,6 +239,12 @@ public class TurboBWave5Service(AppDbContext db) : ITurboBWave5Service
         if (p.DeletedDate != null) log.DeletedDate = p.DeletedDate.Trim();
         if (p.PortalUrl != null) log.PortalUrl = p.PortalUrl.Trim();
         if (p.ActivationLink != null) log.ActivationLink = p.ActivationLink.Trim();
+        if (p.UserCode != null) log.UserCode = string.IsNullOrWhiteSpace(p.UserCode) ? null : p.UserCode.Trim();
+        if (p.OrderCode != null) log.OrderCode = string.IsNullOrWhiteSpace(p.OrderCode) ? null : p.OrderCode.Trim();
+        if (p.OrderTotal.HasValue) log.OrderTotal = p.OrderTotal.Value;
+        if (p.ContactName != null) log.ContactName = string.IsNullOrWhiteSpace(p.ContactName) ? null : p.ContactName.Trim();
+        if (p.ContactPhone != null) log.ContactPhone = string.IsNullOrWhiteSpace(p.ContactPhone) ? null : p.ContactPhone.Trim();
+        if (p.ContactEmail != null) log.ContactEmail = string.IsNullOrWhiteSpace(p.ContactEmail) ? null : p.ContactEmail.Trim();
         if (p.Status != null) log.Status = p.Status.Trim().ToUpperInvariant();
         if (p.FlagActive != null) log.FlagActive = NormFlag(p.FlagActive, log.FlagActive);
 
@@ -271,8 +292,8 @@ public class TurboBWave5Service(AppDbContext db) : ITurboBWave5Service
         }
         if (!string.IsNullOrWhiteSpace(vatType))
         {
-            var vt = vatType.Trim();
-            query = query.Where(x => x.VATType == vt);
+            var vt = vatType.Trim().ToLowerInvariant();
+            query = query.Where(x => x.VATType.ToLower() == vt);
         }
         if (!string.IsNullOrWhiteSpace(flagActive))
         {
@@ -943,7 +964,7 @@ public class TurboBWave5Service(AppDbContext db) : ITurboBWave5Service
                 bool full = n / 1000 > 0;
                 int h = chunk / 100, t = (chunk % 100) / 10, u = chunk % 10;
                 var s = "";
-                if (h > 0 || full) s += units[h] + " trăm";
+                if (h > 0 || full) s += (h > 0 ? units[h] : "không") + " trăm";
                 if (t > 1)
                 {
                     s += (s.Length > 0 ? " " : "") + units[t] + " mươi";

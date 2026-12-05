@@ -45,7 +45,9 @@
                                 else if (cc == "UnitPrice") { <td class="text-end">@item.UnitPrice.ToString("N0")</td> }
                                 else if (cc == "ValInvoice") { <td class="text-end fw-semibold">@item.ValInvoice.ToString("N0")</td> }
                                 else if (cc == "ValTax") { <td class="text-end">@item.ValTax.ToString("N0")</td> }
-                                else { <td>@(cc == "InvoiceDCF1" ? item.InvoiceDcf1 : "")</td> }
+                                else if (string.Equals(cc, "InvoiceDCF1", StringComparison.OrdinalIgnoreCase)) { <td>@item.InvoiceDcf1</td> }
+                                else if (string.Equals(cc, "InvoiceDCF2", StringComparison.OrdinalIgnoreCase)) { <td>@item.InvoiceDcf2</td> }
+                                else { <td></td> }
                             }
                         </tr>
                         idx++;
@@ -109,9 +111,17 @@ else
                 {
                     <td><input type="number" step="0.01" class="form-control form-control-sm text-end js-valtax" value="@item.ValTax" readonly /></td>
                 }
-                else
+                else if (string.Equals(cc, "InvoiceDCF1", StringComparison.OrdinalIgnoreCase))
                 {
                     <td><input type="text" class="form-control form-control-sm js-dcf1" value="@item.InvoiceDcf1" /></td>
+                }
+                else if (string.Equals(cc, "InvoiceDCF2", StringComparison.OrdinalIgnoreCase))
+                {
+                    <td><input type="text" class="form-control form-control-sm js-dcf2" value="@item.InvoiceDcf2" /></td>
+                }
+                else
+                {
+                    <td><input type="text" class="form-control form-control-sm js-dcf-extra" data-col="@cc" value="" /></td>
                 }
             }
         </tr>

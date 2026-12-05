@@ -69,10 +69,31 @@ public class TurboBWave5Tests
                 Assert.Contains("&lt;script&gt;", log.BodyHtml);
             }
 
-            // Partial PUT anti-wipe
-            var (okPut, _, patched) = await w5.UpdateSendMailLogAsync("MAIL-W5-INVOICE_GUIDE", new SendMailPatch { Status = "QUEUED" });
+            // Partial PUT anti-wipe: OrderCode/OrderTotal/UserCode/Contact* + reject bad CcEmail
+            var (badCc, msgCc, _) = await w5.UpdateSendMailLogAsync("MAIL-W5-INVOICE_GUIDE", new SendMailPatch { CcEmail = "not-valid-cc" });
+            Assert.False(badCc);
+            Assert.Contains(TurboBWave5Errors.InvoiceInvalidEmailSend, msgCc);
+
+            var (okPut, _, patched) = await w5.UpdateSendMailLogAsync("MAIL-W5-INVOICE_GUIDE", new SendMailPatch
+            {
+                Status = "QUEUED",
+                CcEmail = "cc@dongdo.vn",
+                UserCode = "user.patch",
+                OrderCode = "ORD-PATCH-01",
+                OrderTotal = 3750000m,
+                ContactName = "Trần Văn B",
+                ContactPhone = "0909123456",
+                ContactEmail = "contact@dongdo.vn"
+            });
             Assert.True(okPut);
             Assert.Equal("QUEUED", patched!.Status);
+            Assert.Equal("cc@dongdo.vn", patched.CcEmail);
+            Assert.Equal("user.patch", patched.UserCode);
+            Assert.Equal("ORD-PATCH-01", patched.OrderCode);
+            Assert.Equal(3750000m, patched.OrderTotal);
+            Assert.Equal("Trần Văn B", patched.ContactName);
+            Assert.Equal("0909123456", patched.ContactPhone);
+            Assert.Equal("contact@dongdo.vn", patched.ContactEmail);
             Assert.Equal("0000123", patched.InvoiceNo); // preserved
 
             // Exact == delete + 404 check
@@ -114,6 +135,13 @@ public class TurboBWave5Tests
             var (list, total) = await w5.ShowAllInvoiceTempGroupAsync(flagActive: "0", q: "GRP_W5_SHOW");
             Assert.Equal(1, total);
             Assert.Single(list);
+
+            // Case-insensitive vatType filter ("1vat" / "NVAT")
+            var (list1Vat, total1Vat) = await w5.ShowAllInvoiceTempGroupAsync(vatType: "1vat", q: "GRP_W5_SHOW");
+            Assert.Equal(1, total1Vat);
+            Assert.Single(list1Vat);
+            var (listNvat, _) = await w5.ShowAllInvoiceTempGroupAsync(vatType: "NVAT");
+            Assert.NotEmpty(listNvat);
 
             var (okDel, _) = await w4.DeleteTempGroupAsync("GRP_W5_SHOW");
             Assert.True(okDel);
@@ -331,6 +359,106 @@ public class TurboBWave5Tests
             }, serverMode: true);
             Assert.False(badExp);
             Assert.Contains("hết hạn", msgExp);
+        }
+    }
+
+    // ===== AUDIT_FIX_QUEUE_MiniTVAN_TurboB_W5_Final (P0 + P1 + P2) =====
+    [Fact]
+    public async Task W5FinalAudit_Math_Words_And_W4SchemaNoGhostColumns()
+    {
+        var (db, _, w5, conn) = await NewSvcsAsync();
+        using (conn)
+        {
+            // 1. NumberToVietnameseWords(1_050_000) -> "Một triệu không trăm năm mươi nghìn đồng"
+            var (okWords, _, resWords) = w5.CalculateNvatInvoice(new NvatInvoiceCalcReq
+            {
+                Lines = new() { new() { InvoiceDtlType = "GOODS", SpecName = "SP", Qty = 1, UnitPrice = 1_050_000m, VATRateCode = "VAT0" } }
+            });
+            Assert.True(okWords);
+            Assert.Equal("Một triệu không trăm năm mươi nghìn đồng", resWords!.AmountInWords);
+
+            // 2. FlagCKTM = "1" (discount already signed by caller)
+            var (okCktm, _, resCktm) = w5.CalculateNvatInvoice(new NvatInvoiceCalcReq
+            {
+                FlagCKTM = "1",
+                Lines = new()
+                {
+                    new() { InvoiceDtlType = "GOODS", SpecName = "HH", Qty = 1, UnitPrice = 1_000_000m, VATRateCode = "VAT10" },
+                    new() { InvoiceDtlType = "DISCOUNT", SpecName = "CKTM", Qty = 1, UnitPrice = -100_000m, ValInvoice = -100_000m, VATRateCode = "VAT10" }
+                }
+            });
+            Assert.True(okCktm);
+            Assert.Equal(900_000m, resCktm!.TotalValInvoice);
+            Assert.Equal(90_000m, resCktm.TotalValVAT);
+            Assert.Equal(100_000m, resCktm.TotalValDiscount);
+            Assert.Equal(990_000m, resCktm.TotalValPmt);
+
+            // 3. InvoiceType = "02GTTT" + FlagGiamTru20 = true (VAT = 0, TotalGiamTru20 = 20% of 1% revenue)
+            var (ok02, _, res02) = w5.CalculateNvatInvoice(new NvatInvoiceCalcReq
+            {
+                InvoiceType = "02GTTT",
+                FlagGiamTru20 = true,
+                Lines = new()
+                {
+                    new() { InvoiceDtlType = "GOODS", SpecName = "DV ban hang", Qty = 1, UnitPrice = 1_000_000m, VATRateCode = "VAT10" }
+                }
+            });
+            Assert.True(ok02);
+            Assert.Equal(0m, res02!.TotalValVAT);
+            Assert.Equal(2_000m, res02.TotalGiamTru20);
+            Assert.Equal(998_000m, res02.TotalValPmt);
+
+            // 4. InvoiceDtlType = "FEES" (included in both TotalValFees and TotalValInvoice, 0 VAT)
+            var (okFees, _, resFees) = w5.CalculateNvatInvoice(new NvatInvoiceCalcReq
+            {
+                Lines = new()
+                {
+                    new() { InvoiceDtlType = "GOODS", SpecName = "HH", Qty = 1, UnitPrice = 1_000_000m, VATRateCode = "VAT10" },
+                    new() { InvoiceDtlType = "FEES", SpecName = "Phi bao ve moi truong", Qty = 1, UnitPrice = 50_000m, VATRateCode = "VATNULL" }
+                }
+            });
+            Assert.True(okFees);
+            Assert.Equal(50_000m, resFees!.TotalValFees);
+            Assert.Equal(1_050_000m, resFees.TotalValInvoice);
+            Assert.Equal(100_000m, resFees.TotalValVAT);
+            Assert.Equal(1_200_000m, resFees.TotalValPmt);
+
+            // 5. Schema verification: 7 W4 tables must NOT have StartDate/EndDate and must query cleanly after MigrateSqliteAsync
+            await Seeder.SeedAsync(db); // re-run on existing DB (idempotent check)
+            _ = await db.AccountPasswordResets.AsNoTracking().ToListAsync();
+            _ = await db.SupportContactTickets.AsNoTracking().ToListAsync();
+            _ = await db.InvoiceTempGroups.AsNoTracking().ToListAsync();
+            _ = await db.InvoiceTempGroupFields.AsNoTracking().ToListAsync();
+            _ = await db.InvoiceCustomFields.AsNoTracking().ToListAsync();
+            _ = await db.HistRegisterServices.AsNoTracking().ToListAsync();
+            _ = await db.MstGuiTongHops.AsNoTracking().ToListAsync();
+
+            var w4TablesWithoutDates = new[]
+            {
+                "AccountPasswordResets", "SupportContactTickets", "InvoiceTempGroups",
+                "InvoiceTempGroupFields", "InvoiceCustomFields", "HistRegisterServices", "MstGuiTongHops"
+            };
+            foreach (var tbl in w4TablesWithoutDates)
+            {
+                await using var cmd = conn.CreateCommand();
+                cmd.CommandText = $"PRAGMA table_info(\"{tbl}\")";
+                var cols = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                await using var rdr = await cmd.ExecuteReaderAsync();
+                while (await rdr.ReadAsync()) cols.Add(rdr.GetString(1));
+                Assert.DoesNotContain("StartDate", cols);
+                Assert.DoesNotContain("EndDate", cols);
+            }
+
+            // InvoiceLicenseCreHists MUST keep StartDate & EndDate
+            await using (var cmd = conn.CreateCommand())
+            {
+                cmd.CommandText = "PRAGMA table_info(\"InvoiceLicenseCreHists\")";
+                var cols = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                await using var rdr = await cmd.ExecuteReaderAsync();
+                while (await rdr.ReadAsync()) cols.Add(rdr.GetString(1));
+                Assert.Contains("StartDate", cols);
+                Assert.Contains("EndDate", cols);
+            }
         }
     }
 }

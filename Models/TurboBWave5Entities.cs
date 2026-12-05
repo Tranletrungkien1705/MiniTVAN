@@ -218,6 +218,12 @@ public class SendMailPatch
     public string? DeletedDate { get; set; }
     public string? PortalUrl { get; set; }
     public string? ActivationLink { get; set; }
+    public string? UserCode { get; set; }
+    public string? OrderCode { get; set; }
+    public decimal? OrderTotal { get; set; }
+    public string? ContactName { get; set; }
+    public string? ContactPhone { get; set; }
+    public string? ContactEmail { get; set; }
     public string? Status { get; set; }
     public string? FlagActive { get; set; }
 }
