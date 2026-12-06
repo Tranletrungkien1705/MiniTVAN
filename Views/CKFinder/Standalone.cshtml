@@ -1,0 +1,21 @@
+@using MiniTVAN.Models
+@model List<MediaAsset>
+@{ ViewData["Title"] = "Trình quản lý tài nguyên độc lập CKFinder Standalone"; }
+<!-- port 1:1 standalone.aspx — MediaAssets -->
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <div>
+    <h1 class="h4 fw-bold mb-1">Trình quản lý tài nguyên độc lập CKFinder Standalone <small class="text-muted fw-normal fs-6">port 1:1 standalone.aspx — MediaAssets</small></h1>
+    <div class="text-muted small">Kho tệp tin thương hiệu, logo và mẫu nền hóa đơn Q-Invoice TVAN</div>
+  </div>
+  <a href="/#/file-manager" class="btn btn-primary btn-sm">Mở trong QInvoice Enterprise</a>
+</div>
+<div class="card p-3">
+  <table class="table table-sm table-hover mb-0">
+    <thead class="table-light"><tr><th>Mã tệp</th><th>Tên tệp</th><th>Thư mục</th><th>Loại MIME</th><th>URL</th></tr></thead>
+    <tbody>
+      @foreach (var it in Model ?? new List<MediaAsset>()) {
+        <tr><td><code>@it.FileCode</code></td><td class="fw-semibold">@it.FileName</td><td><span class="badge bg-info text-dark">@it.Folder</span></td><td>@it.ContentType</td><td><code>@it.PublicUrl</code></td></tr>
+      }
+    </tbody>
+  </table>
+</div>

@@ -1,31 +1,46 @@
+/**
+ * ServiceRegisterPage.jsx — Quản lý Gói bản quyền, Đăng ký Mạng lưới, Khuyến mãi & Thanh toán VNPay License.
+ * Bao gồm: Gói cước & Đơn hàng, Áp dụng Khuyến mãi (LoadPromotion / Popup chọn SP KM),
+ * và Cổng xác nhận kết quả thanh toán VNPay License Add.
+ */
 import React, { useEffect, useState } from 'react'
-import { api, fmtDate, fmtMoney, fmtNum } from '../api'
+import { api, fmtDate, fmtDateTime, fmtMoney, fmtNum } from '../api'
 import { Flash, Modal, PickerField, StatusBadge, getPropCI } from '../components/UiKit'
 
+/**
+ * Trang quản lý Đăng ký dịch vụ, Gói cước, Khuyến mãi & Thanh toán VNPay.
+ */
 export default function ServiceRegisterPage() {
   const [tab, setTab] = useState('packages')
   const [packages, setPackages] = useState([])
   const [orders, setOrders] = useState([])
   const [networks, setNetworks] = useState([])
   const [hists, setHists] = useState([])
+  const [promoProducts, setPromoProducts] = useState([])
+  const [vnpTxs, setVnpTxs] = useState([])
   const [msg, setMsg] = useState(null)
   const [showOrderModal, setShowOrderModal] = useState(false)
   const [showNetModal, setShowNetModal] = useState(false)
+  const [showPromoPopup, setShowPromoPopup] = useState(false)
 
-  const flash = (ok, text) => { setMsg({ ok, text }); if (ok) setTimeout(() => setMsg(null), 4000) }
+  const flash = (ok, text) => { setMsg({ ok, text }); if (ok) setTimeout(() => setMsg(null), 4500) }
 
   const loadAll = async () => {
     try {
-      const [p, o, n, h] = await Promise.all([
+      const [p, o, n, h, pp, vnp] = await Promise.all([
         api.packages(),
         api.packageOrders(),
         api.networks(),
         api.histRegisters({ page: 1, pageSize: 30 }),
+        api.promotionProducts().catch(() => ({ items: [] })),
+        api.vnpayTransactions().catch(() => ({ items: [] })),
       ])
       setPackages(p.items)
       setOrders(o.items)
       setNetworks(n.items)
       setHists(h.items)
+      setPromoProducts(pp.items)
+      setVnpTxs(vnp.items)
     } catch (e) { flash(false, e.message) }
   }
 
@@ -39,14 +54,35 @@ export default function ServiceRegisterPage() {
     } catch (e) { flash(false, e.message) }
   }
 
+  const settleOrderViaVnPay = async (order) => {
+    try {
+      const amount100 = String(Math.round(Number(order.totalPrice || 0) * 100))
+      const payload = {
+        vnpTxnRef: order.orderCode,
+        vnpResponseCode: '00',
+        vnpAmount: amount100,
+        vnpBankCode: 'NCB',
+        vnpTransactionNo: 'VNP' + Date.now().toString().slice(-8),
+        vnpOrderInfo: `Thanh toan goi ${order.packageCode}`
+      }
+      const sig = await api.vnpaySign(payload)
+      const res = await api.vnpayReturnLicenseAdd({ ...payload, vnpSecureHash: sig.vnp_SecureHash })
+      flash(true, `${res.msg} — Quỹ HĐ MST ${order.taxCode}: ${fmtNum(res.license?.qtyRemain)} số còn lại`)
+      loadAll()
+    } catch (e) {
+      flash(false, e.message)
+    }
+  }
+
   return (
     <div className="card">
       <div className="card-header">
         <div>
-          <h2 className="card-title">Đăng ký dịch vụ, Mạng lưới &amp; Gói cước Hóa đơn</h2>
-          <div className="muted">Quản lý đơn hàng gói cước (Inos_LicOrder), đăng ký mạng lưới T-VAN và lịch sử ký số dịch vụ</div>
+          <h2 className="card-title">Gói bản quyền, Khuyến mãi &amp; Thanh toán VNPay</h2>
+          <div className="muted">Quản lý đơn hàng gói cước, tính ưu đãi khuyến mãi, đối soát VNPay License và lịch sử đăng ký mạng lưới</div>
         </div>
         <div className="row">
+          <button className="btn ghost sm" onClick={() => setShowPromoPopup(true)}>Chọn SP Khuyến mãi</button>
           <button className="btn ghost sm" onClick={() => setShowNetModal(true)}>+ Đăng ký NNT / Mạng lưới</button>
           <button className="btn sm" onClick={() => setShowOrderModal(true)}>+ Mua gói cước hóa đơn</button>
         </div>
@@ -56,8 +92,9 @@ export default function ServiceRegisterPage() {
 
       <div className="tabs">
         <button className={`tab-btn ${tab === 'packages' ? 'active' : ''}`} onClick={() => setTab('packages')}>Gói cước &amp; Đơn hàng ({orders.length})</button>
-        <button className={`tab-btn ${tab === 'networks' ? 'active' : ''}`} onClick={() => setTab('networks')}>Hồ sơ Đăng ký Mạng lưới ({networks.length})</button>
-        <button className={`tab-btn ${tab === 'hist' ? 'active' : ''}`} onClick={() => setTab('hist')}>Lịch sử ĐK dịch vụ &amp; Ký số ({hists.length})</button>
+        <button className={`tab-btn ${tab === 'vnpay' ? 'active' : ''}`} onClick={() => setTab('vnpay')}>Khuyến mãi &amp; Đối soát VNPay ({vnpTxs.length})</button>
+        <button className={`tab-btn ${tab === 'networks' ? 'active' : ''}`} onClick={() => setTab('networks')}>Hồ sơ Mạng lưới ({networks.length})</button>
+        <button className={`tab-btn ${tab === 'hist' ? 'active' : ''}`} onClick={() => setTab('hist')}>Lịch sử Ký số ĐK ({hists.length})</button>
       </div>
 
       {tab === 'packages' && (
@@ -65,7 +102,7 @@ export default function ServiceRegisterPage() {
           <div className="kpi-grid">
             {packages.map(p => (
               <div key={p.id} className="kpi" onClick={() => setShowOrderModal(true)}>
-                <div className="v" style={{ fontSize: 17, color: 'var(--primary)' }}>{p.packageName}</div>
+                <div className="v" style={{ fontSize: 16.5, color: 'var(--brand)' }}>{p.packageName}</div>
                 <div className="l mono">{p.packageCode} · {fmtNum(p.invoiceQuantity)} HĐ / {p.durationMonths} tháng</div>
                 <div className="s"><b>{fmtMoney(p.unitPrice)}</b> (VAT {p.vatRate}%)</div>
               </div>
@@ -101,7 +138,8 @@ export default function ServiceRegisterPage() {
                       <div className="row">
                         {o.paymentStatus === 0 && (
                           <>
-                            <button className="btn success xs" onClick={() => actOrder(() => api.payPackageOrder(o.id), 'Thanh toán đơn hàng')}>Thanh toán</button>
+                            <button className="btn success xs" onClick={() => settleOrderViaVnPay(o)}>VNPay License</button>
+                            <button className="btn ghost xs" onClick={() => actOrder(() => api.payPackageOrder(o.id), 'Thanh toán đơn hàng')}>Thu tiền</button>
                             <button className="btn danger xs" onClick={() => actOrder(() => api.cancelPackageOrder(o.id), 'Hủy đơn hàng')}>Hủy</button>
                           </>
                         )}
@@ -113,6 +151,70 @@ export default function ServiceRegisterPage() {
             </table>
           </div>
         </>
+      )}
+
+      {tab === 'vnpay' && (
+        <div>
+          <div className="section-h">Sản phẩm &amp; Gói Khuyến mãi đang áp dụng ({promoProducts.length})</div>
+          <div className="table-wrap" style={{ marginBottom: 16 }}>
+            <table>
+              <thead>
+                <tr>
+                  <th>Mã KM</th>
+                  <th>Mã SP / Voucher</th>
+                  <th>Tên sản phẩm / Ưu đãi</th>
+                  <th>ĐVT</th>
+                  <th className="right">Đơn giá</th>
+                  <th className="right">Mức giảm</th>
+                </tr>
+              </thead>
+              <tbody>
+                {promoProducts.length === 0 && <tr><td colSpan={6} className="center muted">Chưa có sản phẩm khuyến mãi.</td></tr>}
+                {promoProducts.map((sp, i) => (
+                  <tr key={i}>
+                    <td className="mono"><b>{sp.prmCode}</b></td>
+                    <td className="mono">{sp.refCode}</td>
+                    <td>{sp.productName}</td>
+                    <td>{sp.unitCode}</td>
+                    <td className="right">{fmtMoney(sp.valPrice)}</td>
+                    <td className="right" style={{ color: 'var(--ok)' }}><b>{fmtMoney(sp.discountValue)}</b></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="section-h">Lịch sử Giao dịch trả về VNPay License ({vnpTxs.length})</div>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Mã giao dịch (vnp_TxnRef)</th>
+                  <th>Ngân hàng</th>
+                  <th>Mã GD VNPay</th>
+                  <th>Mã phản hồi</th>
+                  <th>Chữ ký</th>
+                  <th>Kết quả</th>
+                  <th>Thời gian</th>
+                </tr>
+              </thead>
+              <tbody>
+                {vnpTxs.length === 0 && <tr><td colSpan={7} className="center muted">Chưa có giao dịch VNPay nào được ghi nhận.</td></tr>}
+                {vnpTxs.map(t => (
+                  <tr key={t.id}>
+                    <td className="mono"><b>{t.vnpTxnRef}</b></td>
+                    <td>{t.vnpBankCode || '—'}</td>
+                    <td className="mono">{t.vnpTransactionNo || '—'}</td>
+                    <td className="mono">{t.vnpResponseCode}</td>
+                    <td><StatusBadge value={t.isSignatureValid ? '1' : '0'} textOverride={t.isSignatureValid ? 'Hợp lệ' : 'Không hợp lệ'} cssOverride={t.isSignatureValid ? 'success' : 'danger'} /></td>
+                    <td>{t.resultMessage}</td>
+                    <td>{fmtDateTime(t.createdAt)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
       )}
 
       {tab === 'networks' && (
@@ -194,17 +296,77 @@ export default function ServiceRegisterPage() {
           onSaved={(text) => { setShowNetModal(false); flash(true, text); loadAll() }}
         />
       )}
+
+      {showPromoPopup && (
+        <PromotionProductPopup
+          items={promoProducts}
+          onClose={() => setShowPromoPopup(false)}
+          onSelect={(sp) => { setShowPromoPopup(false); flash(true, `Đã chọn SP khuyến mãi ${sp.refCode} (${sp.productName})`) }}
+        />
+      )}
     </div>
+  )
+}
+
+/**
+ * Popup chọn sản phẩm khuyến mãi (ShowPopupSelectPromotionProduct).
+ */
+function PromotionProductPopup({ items, onClose, onSelect }) {
+  const [kw, setKw] = useState('')
+  const filtered = items.filter(x =>
+    `${x.prmCode} ${x.refCode} ${x.productName}`.toLowerCase().includes(kw.trim().toLowerCase())
+  )
+  return (
+    <Modal title="Chọn Sản phẩm / Gói Khuyến mãi" size="wide" onClose={onClose}>
+      <div style={{ marginBottom: 10 }}>
+        <input value={kw} onChange={e => setKw(e.target.value)} placeholder="Tìm theo mã KM, mã sản phẩm, tên sản phẩm..." />
+      </div>
+      <div className="table-wrap">
+        <table>
+          <thead><tr><th>Mã KM</th><th>Mã SP</th><th>Tên sản phẩm / Gói</th><th className="right">Đơn giá</th><th className="right">Giảm giá</th><th></th></tr></thead>
+          <tbody>
+            {filtered.map((sp, i) => (
+              <tr key={i}>
+                <td className="mono">{sp.prmCode}</td>
+                <td className="mono"><b>{sp.refCode}</b></td>
+                <td>{sp.productName}</td>
+                <td className="right">{fmtMoney(sp.valPrice)}</td>
+                <td className="right" style={{ color: 'var(--ok)' }}>{fmtMoney(sp.discountValue)}</td>
+                <td><button type="button" className="btn xs" onClick={() => onSelect(sp)}>Áp dụng</button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Modal>
   )
 }
 
 function OrderModal({ packages, onClose, onSaved }) {
   const [f, setF] = useState({
     taxCode: '0101243150', packageId: packages[0]?.id || '', quantity: 1,
-    paymentMethod: 'BANK', payImmediately: true, invoiceBuyerName: ''
+    paymentMethod: 'VNPAY', payImmediately: false, invoiceBuyerName: '', discountCode: ''
   })
+  const [promos, setPromos] = useState([])
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState('')
+
+  const selectedPkg = packages.find(p => String(p.id) === String(f.packageId)) || packages[0]
+  const rawTotal = (Number(selectedPkg?.unitPrice || 0) * (Number(f.quantity) || 1))
+
+  const checkPromotions = async () => {
+    try {
+      const r = await api.loadPromotions({
+        mst: f.taxCode,
+        packageCode: selectedPkg?.packageCode,
+        qty: Number(f.quantity) || 1,
+        orderAmount: rawTotal,
+      })
+      setPromos(r.items || [])
+    } catch {}
+  }
+
+  useEffect(() => { if (selectedPkg) checkPromotions() }, [f.packageId, f.quantity])
 
   const save = async (e) => {
     e.preventDefault(); setErr(''); setSaving(true)
@@ -216,7 +378,7 @@ function OrderModal({ packages, onClose, onSaved }) {
   }
 
   return (
-    <Modal title="Đặt mua Gói cước Hóa đơn điện tử" onClose={onClose} footer={<>
+    <Modal title="Đặt mua Gói cước Hóa đơn điện tử" size="wide" onClose={onClose} footer={<>
       <button type="button" className="btn gray" onClick={onClose}>Hủy</button>
       <button type="submit" form="pkg-order-form" className="btn" disabled={saving}>{saving ? 'Đang lưu...' : 'Tạo đơn hàng'}</button>
     </>}>
@@ -239,13 +401,25 @@ function OrderModal({ packages, onClose, onSaved }) {
           </div>
           <div><label>Số lượng gói</label><input type="number" min="1" value={f.quantity} onChange={e => setF({ ...f, quantity: e.target.value })} /></div>
           <div>
-            <label>Thanh toán ngay</label>
+            <label>Hình thức xử lý</label>
             <select value={f.payImmediately ? '1' : '0'} onChange={e => setF({ ...f, payImmediately: e.target.value === '1' })}>
+              <option value="0">Tạo đơn (Thanh toán qua VNPay License)</option>
               <option value="1">Thanh toán &amp; Kích hoạt ngay</option>
-              <option value="0">Tạo đơn chờ thanh toán</option>
             </select>
           </div>
         </div>
+
+        {promos.length > 0 && (
+          <div style={{ marginTop: 10, padding: 10, borderRadius: 8, background: 'var(--brand-soft)', border: '1px solid var(--brand-border)' }}>
+            <div style={{ fontWeight: 700, fontSize: 12.5, marginBottom: 6 }}>Khuyến mãi áp dụng tự động (LoadPromotion):</div>
+            {promos.map((pr, idx) => (
+              <div key={idx} className="row" style={{ justifyContent: 'space-between', fontSize: 12.5, marginBottom: 4 }}>
+                <span><b>{pr.prmCode}</b> — {pr.prmName}</span>
+                <span>Giảm: <b style={{ color: 'var(--ok)' }}>{fmtMoney(pr.estimatedDiscount)}</b> · Còn: <b>{fmtMoney(pr.finalAmount)}</b></span>
+              </div>
+            ))}
+          </div>
+        )}
       </form>
     </Modal>
   )
@@ -253,7 +427,7 @@ function OrderModal({ packages, onClose, onSaved }) {
 
 function NetworkModal({ packages, onClose, onSaved }) {
   const [f, setF] = useState({
-    mst: '', name: '', address: '', email: '', dlCode: '', packageIds: packages[0]?.packageCode || 'PKG-300', qtyLicense: 1
+    mst: '', name: '', address: '', email: '', dlCode: '', packageIds: packages[0]?.packageCode || 'TVAN_300', qtyLicense: 1
   })
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState('')

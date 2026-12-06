@@ -1,0 +1,23 @@
+@using MiniTVAN.Models
+@{
+    ViewData["Title"] = "Kết quả thanh toán VNPay Bổ sung License";
+    var txs = ViewBag.Transactions as List<PaymentOrderVnp> ?? new List<PaymentOrderVnp>();
+}
+<!-- port 1:1 VnPayReturnLiceseAdd.cshtml — PaymentOrderVnp + InvoiceLicense -->
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <div>
+    <h1 class="h4 fw-bold mb-1">Kết quả thanh toán VNPay License <small class="text-muted fw-normal fs-6">port 1:1 VnPayReturnLiceseAdd.cshtml — PaymentOrderVnp + InvoiceLicense</small></h1>
+    <div class="text-muted small">Xác thực chữ ký VNPay và tự động cộng quỹ số lượng hóa đơn cho đơn vị</div>
+  </div>
+  <a href="/#/register-service" class="btn btn-primary btn-sm">Quản lý Gói cước &amp; VNPay</a>
+</div>
+<div class="card p-3">
+  <table class="table table-sm mb-0">
+    <thead class="table-light"><tr><th>Mã GD (vnp_TxnRef)</th><th>Ngân hàng</th><th>Mã phản hồi</th><th>Kết quả</th><th>Thời gian</th></tr></thead>
+    <tbody>
+      @foreach (var t in txs) {
+        <tr><td><code>@t.VnpTxnRef</code></td><td>@t.VnpBankCode</td><td>@t.VnpResponseCode</td><td>@t.ResultMessage</td><td>@t.CreatedAt.ToString("dd/MM/yyyy HH:mm")</td></tr>
+      }
+    </tbody>
+  </table>
+</div>

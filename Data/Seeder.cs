@@ -905,6 +905,7 @@ public static partial class Seeder
         await SeedTurboBWave3Async(db);
         await SeedTurboBWave4Async(db);
         await SeedTurboBWave5Async(db);
+        await SeedWave9Async(db);
     }
 
     // Bẫy #28: EnsureCreated() là NO-OP khi file SQLite cũ đã tồn tại → tự thêm bảng/cột idempotent

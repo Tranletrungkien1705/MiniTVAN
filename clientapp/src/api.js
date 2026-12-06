@@ -202,6 +202,37 @@ export const api = {
   reportDashboardSummary: (f) => apiFetch('/dashboard/summary' + qs(f)),
   reportLogTruyenNhan: (f) => apiFetch('/mst-guitonghop/log-truyen-nhan' + qs(f)).then(extractList),
 
+  // Dashboard Analytics & Wave 9 Enterprise Modules
+  dashboardAnalytics: () => apiFetch('/dashboard/analytics'),
+
+  // CKFinder Media Assets (connector, popup, popups, standalone)
+  mediaAssets: (f) => apiFetch('/media-assets' + qs(f)),
+  mediaCreate: (b) => apiFetch('/media-assets', { method: 'POST', body: b }),
+  mediaUpdate: (fileCode, b) => apiFetch(`/media-assets/${encodeURIComponent(fileCode)}`, { method: 'PUT', body: b }),
+  mediaDelete: (fileCode) => apiFetch(`/media-assets/${encodeURIComponent(fileCode)}`, { method: 'DELETE' }),
+
+  // Email Templates (Issue, Delete, Revoke)
+  emailTemplates: (f) => apiFetch('/email-templates' + qs(f)).then(extractList),
+  emailTemplateUpdate: (code, b) => apiFetch(`/email-templates/${encodeURIComponent(code)}`, { method: 'PUT', body: b }),
+  emailTemplateCreate: (b) => apiFetch('/email-templates', { method: 'POST', body: b }),
+  emailTemplateRender: (b) => apiFetch('/email-templates/render', { method: 'POST', body: b }),
+  sendMailLogs: (f) => apiFetch('/register/sendmail' + qs(f)).then(extractList),
+
+  // License Promotions & VNPay License Return
+  loadPromotions: (b) => apiFetch('/license/load-promotion', { method: 'POST', body: b }),
+  promotionProducts: (f) => apiFetch('/license/promotion-products' + qs(f)).then(extractList),
+  vnpaySign: (b) => apiFetch('/register/vnpay-sign', { method: 'POST', body: b }),
+  vnpayReturnLicenseAdd: (b) => apiFetch('/license/vnpay-return', { method: 'POST', body: b }),
+  vnpayTransactions: (txnRef) => apiFetch('/register/vnpay-transactions' + qs({ txnRef })).then(extractList),
+
+  // Invoice Cell Templates (TD_*, MauDong_*_Tbody_Template) & TempGroup Builder (ViewCreate/ViewUpdate)
+  cellTemplates: (f) => apiFetch('/invoice-cell-templates' + qs(f)).then(extractList),
+  cellTemplateUpdate: (key, b) => apiFetch(`/invoice-cell-templates/${encodeURIComponent(key)}`, { method: 'PUT', body: b }),
+  tbodyBlueprint: (vatMode) => apiFetch(`/invoices/tbody-template/${encodeURIComponent(vatMode)}`),
+  tempGroupMetadata: (code) => apiFetch('/invoice-temp-groups/metadata' + qs({ code })),
+  tempGroupBuilderCreate: (b) => apiFetch('/invoice-temp-groups/builder', { method: 'POST', body: b }),
+  tempGroupBuilderUpdate: (code, b) => apiFetch(`/invoice-temp-groups/builder/${encodeURIComponent(code)}`, { method: 'PUT', body: b }),
+
   // Generic CRUD
   list: (path, params) => apiFetch(path + qs(params)).then(extractList),
   create: (path, body) => apiFetch(path, { method: 'POST', body }),

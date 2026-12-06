@@ -1,0 +1,16 @@
+@using MiniTVAN.Models
+@model InvoiceCellTemplate
+@{ ViewData["Title"] = "Mẫu ô lưới TD_ColumnDelete"; }
+<!-- port 1:1 Templates/TD_ColumnDelete.cshtml — InvoiceCellTemplates -->
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <div>
+    <h1 class="h4 fw-bold mb-1">Ô lưới chi tiết: @Model.DisplayName <small class="text-muted fw-normal fs-6">port 1:1 Templates/TD_ColumnDelete.cshtml — InvoiceCellTemplates</small></h1>
+    <div class="text-muted small">Binding: <code>@Model.FieldBinding</code> · Control: <code>@Model.ControlType</code> · CSS: <code>@Model.CssClass</code></div>
+  </div>
+  <a href="/#/invoice-cell-templates" class="btn btn-primary btn-sm">Cấu hình trong Trình thiết kế Ô lưới</a>
+</div>
+<div class="card p-3">
+  <div class="mb-2 fw-semibold">Mã HTML mẫu:</div>
+  <pre class="bg-light p-2 rounded border">@Model.SampleHtml</pre>
+  <div class="text-muted small">@Model.Description</div>
+</div>

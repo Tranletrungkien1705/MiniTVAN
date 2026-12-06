@@ -1,5 +1,11 @@
+/**
+ * InvoicesPage.jsx — Quản lý Hóa đơn Điện tử Đa dòng (1VAT / NVAT).
+ * Tích hợp quy trình WorkflowStepper (Nháp -> Cấp số -> Ký số -> Gửi CQT -> Cấp mã),
+ * xem trước bản thể hiện A4 chuẩn TT78/2021 và thao tác phát hành CQT.
+ */
 import React, { useEffect, useState } from 'react'
 import { api, downloadCsvRows, fmtDate, fmtDateTime, fmtMoney, ISTATUS } from '../api'
+import { Icon, WorkflowStepper } from '../components/EnterprisePrimitives'
 import { Flash, Modal, Pager, PickerField, PopupPickerModal, StatusBadge, getPropCI } from '../components/UiKit'
 
 const VAT_OPTIONS = [
@@ -44,7 +50,7 @@ export default function InvoicesPage() {
   const [filter, setFilter] = useState({ q: '', mst: '', customerMst: '', sign: '', status: '', page: 1, pageSize: 12 })
   const [loading, setLoading] = useState(false)
   const [msg, setMsg] = useState(null)
-  const [showCreate, setShowCreate] = useState(false)
+  const [createMode, setCreateMode] = useState(null)
   const [openId, setOpenId] = useState(null)
 
   const flash = (ok, text) => { setMsg({ ok, text }); if (ok) setTimeout(() => setMsg(null), 5000) }
@@ -74,7 +80,8 @@ export default function InvoicesPage() {
             <button className="btn ghost sm" disabled={rows.length === 0} onClick={() => downloadCsvRows('hoa_don_dien_tu.csv', rows)}>
               Xuất CSV
             </button>
-            <button className="btn sm" onClick={() => setShowCreate(true)}>+ Lập Hóa đơn ĐT</button>
+            <button className="btn ghost sm" onClick={() => setCreateMode('1VAT')}>+ Lập HĐ 1VAT</button>
+            <button className="btn sm" onClick={() => setCreateMode('NVAT')}>+ Lập HĐ NVAT</button>
           </div>
         </div>
 
@@ -158,11 +165,12 @@ export default function InvoicesPage() {
         <Pager page={filter.page} pageSize={filter.pageSize} total={total} onPage={p => setFilter({ ...filter, page: p })} />
       </div>
 
-      {showCreate && (
+      {createMode && (
         <InvoiceCreateModal
-          onClose={() => setShowCreate(false)}
+          initialVatMode={createMode}
+          onClose={() => setCreateMode(null)}
           onSaved={(text, createdId) => {
-            setShowCreate(false)
+            setCreateMode(null)
             flash(true, text)
             load({ ...filter, page: 1 })
             if (createdId) setOpenId(createdId)
@@ -181,13 +189,13 @@ export default function InvoicesPage() {
   )
 }
 
-function InvoiceCreateModal({ onClose, onSaved }) {
+function InvoiceCreateModal({ initialVatMode = 'NVAT', onClose, onSaved }) {
   const [form, setForm] = useState({
     sellerMst: '0101243150',
     sellerName: '',
-    tInvoiceCode: 'MAU_NVAT_001',
+    tInvoiceCode: initialVatMode === '1VAT' ? 'MAU_01GTKT_001' : 'MAU_NVAT_001',
     invoiceType: '01GTKT',
-    vatMode: 'NVAT',
+    vatMode: initialVatMode,
     formNo: '1',
     symbol: '1C26TAA',
     buyerCode: '',
@@ -533,6 +541,7 @@ function InvoiceDetailModal({ id, onClose, onChanged }) {
   const [data, setData] = useState(null)
   const [msg, setMsg] = useState(null)
   const [busy, setBusy] = useState(false)
+  const [viewMode, setViewMode] = useState('detail')
 
   const load = async () => {
     try {
@@ -566,6 +575,12 @@ function InvoiceDetailModal({ id, onClose, onChanged }) {
   const details = data.details || i.details || []
   const msgs = data.messages || []
 
+  const stepIdx = i.status === 2 ? 5
+    : i.status === 1 ? 3
+    : (i.serialNumberCa || i.signedDate) ? 2
+    : i.no ? 1
+    : 0
+
   return (
     <Modal
       title={`Hóa đơn ${i.symbol} · Số ${i.no || 'Chưa cấp'} (${i.invoiceCode || '#' + i.id})`}
@@ -573,6 +588,14 @@ function InvoiceDetailModal({ id, onClose, onChanged }) {
       onClose={onClose}
       footer={
         <>
+          <button type="button" className="btn ghost sm" onClick={() => setViewMode(m => m === 'print' ? 'detail' : 'print')}>
+            <Icon name="printer" size={14} /> {viewMode === 'print' ? 'Xem thông tin nghiệp vụ' : 'Xem bản thể hiện in A4'}
+          </button>
+          {viewMode === 'print' && (
+            <button type="button" className="btn sm" onClick={() => window.print()}>
+              <Icon name="printer" size={14} /> In Hóa đơn
+            </button>
+          )}
           <a className="btn ghost sm" href={`/api/v1/invoices/${i.id}/xml`} target="_blank" rel="noreferrer">Tải XML</a>
           <a className="btn ghost sm" href={`/api/v1/invoices/${i.id}/pdf`} target="_blank" rel="noreferrer">Tải PDF</a>
           {(i.status === 0 || i.status === 3) && (
@@ -592,96 +615,170 @@ function InvoiceDetailModal({ id, onClose, onChanged }) {
         </>
       }
     >
-      <Flash msg={msg} onClose={() => setMsg(null)} />
-
-      <div className="row" style={{ marginBottom: 12, flexWrap: 'wrap' }}>
-        <StatusBadge value={i.status} textOverride={i.statusText} cssOverride={i.statusCss} />
-        {i.tctCode && <span className="pill mono">Mã CQT: {i.tctCode}</span>}
-        {i.serialNumberCa && <span className="pill mono">CA: {i.serialNumberCa}</span>}
-        {i.signedDate && <span className="pill">Ký lúc: {fmtDateTime(i.signedDate)}</span>}
+      <div className="no-print">
+        <Flash msg={msg} onClose={() => setMsg(null)} />
+        <WorkflowStepper steps={['Nháp', 'Cấp số', 'Ký số', 'Gửi CQT', 'Cấp mã']} currentIdx={stepIdx} />
       </div>
 
-      <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start', flexWrap: 'wrap' }}>
-        <div className="dl" style={{ flex: 1, minWidth: 320 }}>
-          <div className="dl-item"><span className="k">Người bán (NNT)</span><span className="v">{i.nnt} · MST {i.nntMst}</span></div>
-          <div className="dl-item"><span className="k">Người mua</span><span className="v">{i.buyerName} {i.buyerMst ? `· MST ${i.buyerMst}` : ''}</span></div>
-          <div className="dl-item"><span className="k">Địa chỉ người mua</span><span className="v">{i.buyerAddress || '—'}</span></div>
-          <div className="dl-item"><span className="k">Email / Hình thức TT</span><span className="v">{i.emailSend || '—'} · {i.paymentMethodCode || 'TMCK'}</span></div>
-          <div className="dl-item"><span className="k">Tiền hàng chưa VAT</span><span className="v">{fmtMoney(tax.totalWithoutTax ?? i.amount)}</span></div>
-          <div className="dl-item"><span className="k">Tổng thuế GTGT</span><span className="v">{fmtMoney(tax.totalTax ?? i.vat)}</span></div>
-          <div className="dl-item"><span className="k">Tổng thanh toán</span><span className="v" style={{ color: 'var(--primary)' }}>{fmtMoney(tax.totalPayment ?? i.total)}</span></div>
-          <div className="dl-item"><span className="k">Ngày lập</span><span className="v">{fmtDate(i.issuedDate)}</span></div>
-        </div>
-        {data.qrDataUri && (
-          <div style={{ textAlign: 'center', border: '1px solid var(--border)', borderRadius: 8, padding: 8, background: '#fff' }}>
-            <img src={data.qrDataUri} alt="QR tra cứu CQT" style={{ width: 96, height: 96, display: 'block' }} />
-            <div className="muted" style={{ fontSize: 10.5, marginTop: 4 }}>QR Tra cứu CQT</div>
+      {viewMode === 'print' ? (
+        <div className="print-sheet">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '2px solid #1e3a8a', paddingBottom: 12, marginBottom: 14 }}>
+            <div>
+              <div style={{ fontWeight: 800, fontSize: 15, color: '#1e3a8a', textTransform: 'uppercase' }}>{i.nnt}</div>
+              <div>Mã số thuế: <b className="mono">{i.nntMst}</b></div>
+              <div>Mẫu số: <b>{i.formNo || '1'}</b> · Ký hiệu: <b className="mono">{i.symbol}</b> · Số: <b className="mono" style={{ color: '#dc2626', fontSize: 15 }}>{i.no || 'CHƯA CẤP SỐ'}</b></div>
+            </div>
+            <div style={{ textAlign: 'center' }}>
+              <div style={{ fontWeight: 800, fontSize: 17, color: '#1e3a8a' }}>HÓA ĐƠN GIÁ TRỊ GIA TĂNG</div>
+              <div className="muted">(Bản thể hiện hóa đơn điện tử chuẩn TT78/2021)</div>
+              <div>Ngày {fmtDate(i.issuedDate)}</div>
+              {i.tctCode && <div className="mono" style={{ fontSize: 11.5, marginTop: 4 }}>Mã CQT: <b>{i.tctCode}</b></div>}
+            </div>
+            {data.qrDataUri && <img src={data.qrDataUri} alt="QR CQT" style={{ width: 84, height: 84 }} />}
           </div>
-        )}
-      </div>
 
-      {data.amountInWords && (
-        <div style={{ padding: '6px 10px', background: '#eff6ff', borderRadius: 6, marginBottom: 12, fontSize: 12.5 }}>
-          Số tiền viết bằng chữ: <b>{data.amountInWords}</b>
+          <div style={{ marginBottom: 12 }}>
+            <div>Đơn vị mua hàng: <b>{i.buyerName}</b></div>
+            <div>Mã số thuế: <b className="mono">{i.buyerMst || '—'}</b> · Hình thức TT: <b>{i.paymentMethodCode || 'TMCK'}</b></div>
+            <div>Địa chỉ: {i.buyerAddress || '—'}</div>
+          </div>
+
+          <table style={{ border: '1px solid #cbd5e1', marginBottom: 12 }}>
+            <thead>
+              <tr>
+                <th className="center">STT</th>
+                <th>Tên hàng hóa, dịch vụ</th>
+                <th className="center">ĐVT</th>
+                <th className="right">Số lượng</th>
+                <th className="right">Đơn giá</th>
+                <th className="right">Thành tiền</th>
+                <th className="center">Thuế suất</th>
+                <th className="right">Tiền thuế</th>
+              </tr>
+            </thead>
+            <tbody>
+              {details.map((d, idx) => (
+                <tr key={idx}>
+                  <td className="center">{d.stt || idx + 1}</td>
+                  <td>{d.specName}</td>
+                  <td className="center">{d.unitName || '—'}</td>
+                  <td className="right mono">{d.qty}</td>
+                  <td className="right mono">{fmtMoney(d.unitPrice)}</td>
+                  <td className="right mono">{fmtMoney(d.valInvoice)}</td>
+                  <td className="center">{d.vatDesc || d.vatRateCode}</td>
+                  <td className="right mono">{fmtMoney(d.valTax)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 16, flexWrap: 'wrap' }}>
+            <div>
+              <div>Tổng tiền hàng chưa thuế: <b>{fmtMoney(tax.totalWithoutTax ?? i.amount)}</b></div>
+              <div>Tổng tiền thuế GTGT: <b>{fmtMoney(tax.totalTax ?? i.vat)}</b></div>
+              <div style={{ fontSize: 15 }}>Tổng cộng thanh toán: <b style={{ color: '#1d4ed8' }}>{fmtMoney(tax.totalPayment ?? i.total)}</b></div>
+              {data.amountInWords && <div>Số tiền viết bằng chữ: <i><b>{data.amountInWords}</b></i></div>}
+            </div>
+            <div className="print-stamp">
+              <div><b>Signature Valid</b></div>
+              <div>Ký bởi: {i.nnt}</div>
+              <div>CA: {i.serialNumberCa || 'VNPT-CA Enterprise'}</div>
+              <div>Ngày ký: {i.signedDate ? fmtDateTime(i.signedDate) : fmtDate(i.issuedDate)}</div>
+            </div>
+          </div>
         </div>
+      ) : (
+        <>
+          <div className="row" style={{ marginBottom: 12, flexWrap: 'wrap' }}>
+            <StatusBadge value={i.status} textOverride={i.statusText} cssOverride={i.statusCss} />
+            {i.tctCode && <span className="pill mono">Mã CQT: {i.tctCode}</span>}
+            {i.serialNumberCa && <span className="pill mono">CA: {i.serialNumberCa}</span>}
+            {i.signedDate && <span className="pill">Ký lúc: {fmtDateTime(i.signedDate)}</span>}
+          </div>
+
+          <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+            <div className="dl" style={{ flex: 1, minWidth: 320 }}>
+              <div className="dl-item"><span className="k">Người bán (NNT)</span><span className="v">{i.nnt} · MST {i.nntMst}</span></div>
+              <div className="dl-item"><span className="k">Người mua</span><span className="v">{i.buyerName} {i.buyerMst ? `· MST ${i.buyerMst}` : ''}</span></div>
+              <div className="dl-item"><span className="k">Địa chỉ người mua</span><span className="v">{i.buyerAddress || '—'}</span></div>
+              <div className="dl-item"><span className="k">Email / Hình thức TT</span><span className="v">{i.emailSend || '—'} · {i.paymentMethodCode || 'TMCK'}</span></div>
+              <div className="dl-item"><span className="k">Tiền hàng chưa VAT</span><span className="v">{fmtMoney(tax.totalWithoutTax ?? i.amount)}</span></div>
+              <div className="dl-item"><span className="k">Tổng thuế GTGT</span><span className="v">{fmtMoney(tax.totalTax ?? i.vat)}</span></div>
+              <div className="dl-item"><span className="k">Tổng thanh toán</span><span className="v" style={{ color: 'var(--brand)' }}>{fmtMoney(tax.totalPayment ?? i.total)}</span></div>
+              <div className="dl-item"><span className="k">Ngày lập</span><span className="v">{fmtDate(i.issuedDate)}</span></div>
+            </div>
+            {data.qrDataUri && (
+              <div style={{ textAlign: 'center', border: '1px solid var(--border)', borderRadius: 8, padding: 8, background: '#fff' }}>
+                <img src={data.qrDataUri} alt="QR tra cứu CQT" style={{ width: 96, height: 96, display: 'block' }} />
+                <div className="muted" style={{ fontSize: 10.5, marginTop: 4 }}>QR Tra cứu CQT</div>
+              </div>
+            )}
+          </div>
+
+          {data.amountInWords && (
+            <div style={{ padding: '8px 12px', background: 'var(--brand-soft)', borderRadius: 8, marginBottom: 12, fontSize: 12.5 }}>
+              Số tiền viết bằng chữ: <b>{data.amountInWords}</b>
+            </div>
+          )}
+
+          <div className="section-h">Chi tiết Hàng hóa / Dịch vụ ({details.length} dòng)</div>
+          <div className="table-wrap" style={{ marginBottom: 12 }}>
+            <table>
+              <thead>
+                <tr>
+                  <th>STT</th>
+                  <th>Loại</th>
+                  <th>Tên hàng hóa / dịch vụ</th>
+                  <th>ĐVT</th>
+                  <th className="right">SL</th>
+                  <th className="right">Đơn giá</th>
+                  <th className="right">Thành tiền</th>
+                  <th>Thuế suất</th>
+                  <th className="right">Tiền thuế</th>
+                  <th className="right">Tổng cộng</th>
+                </tr>
+              </thead>
+              <tbody>
+                {details.length === 0 && <tr><td colSpan={10} className="center muted">Hóa đơn 1 dòng tổng hợp (không có bảng chi tiết).</td></tr>}
+                {details.map((d, idx) => (
+                  <tr key={idx}>
+                    <td className="center">{d.stt || idx + 1}</td>
+                    <td><span className="pill">{d.invoiceDtlType}</span></td>
+                    <td><b>{d.specName}</b> {d.specCode ? <span className="muted mono">({d.specCode})</span> : ''}</td>
+                    <td>{d.unitName || '—'}</td>
+                    <td className="right">{d.qty}</td>
+                    <td className="right">{fmtMoney(d.unitPrice)}</td>
+                    <td className="right">{fmtMoney(d.valInvoice)}</td>
+                    <td>{d.vatDesc || d.vatRateCode}</td>
+                    <td className="right">{fmtMoney(d.valTax)}</td>
+                    <td className="right"><b>{fmtMoney(d.valAfterTax)}</b></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="section-h">Nhật ký thông điệp truyền nhận CQT ({msgs.length})</div>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Thời gian</th><th>Chiều</th><th>Mã TĐ</th><th>Nội dung phản hồi</th></tr>
+              </thead>
+              <tbody>
+                {msgs.length === 0 && <tr><td colSpan={4} className="center muted">Chưa phát sinh thông điệp CQT.</td></tr>}
+                {msgs.map((m, idx) => (
+                  <tr key={idx}>
+                    <td>{fmtDateTime(m.createdAt)}</td>
+                    <td><span className={`badge ${m.dir === 'TCT phản hồi' ? 'success' : 'info'}`}>{m.dir}</span></td>
+                    <td className="mono">{m.code || '—'}</td>
+                    <td>{m.text}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
-
-      <div className="section-h">Chi tiết Hàng hóa / Dịch vụ ({details.length} dòng)</div>
-      <div className="table-wrap" style={{ marginBottom: 12 }}>
-        <table>
-          <thead>
-            <tr>
-              <th>STT</th>
-              <th>Loại</th>
-              <th>Tên hàng hóa / dịch vụ</th>
-              <th>ĐVT</th>
-              <th className="right">SL</th>
-              <th className="right">Đơn giá</th>
-              <th className="right">Thành tiền</th>
-              <th>Thuế suất</th>
-              <th className="right">Tiền thuế</th>
-              <th className="right">Tổng cộng</th>
-            </tr>
-          </thead>
-          <tbody>
-            {details.length === 0 && <tr><td colSpan={10} className="center muted">Hóa đơn 1 dòng tổng hợp (không có bảng chi tiết).</td></tr>}
-            {details.map((d, idx) => (
-              <tr key={idx}>
-                <td className="center">{d.stt || idx + 1}</td>
-                <td><span className="pill">{d.invoiceDtlType}</span></td>
-                <td><b>{d.specName}</b> {d.specCode ? <span className="muted mono">({d.specCode})</span> : ''}</td>
-                <td>{d.unitName || '—'}</td>
-                <td className="right">{d.qty}</td>
-                <td className="right">{fmtMoney(d.unitPrice)}</td>
-                <td className="right">{fmtMoney(d.valInvoice)}</td>
-                <td>{d.vatDesc || d.vatRateCode}</td>
-                <td className="right">{fmtMoney(d.valTax)}</td>
-                <td className="right"><b>{fmtMoney(d.valAfterTax)}</b></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      <div className="section-h">Nhật ký thông điệp truyền nhận CQT ({msgs.length})</div>
-      <div className="table-wrap">
-        <table>
-          <thead>
-            <tr><th>Thời gian</th><th>Chiều</th><th>Mã TĐ</th><th>Nội dung phản hồi</th></tr>
-          </thead>
-          <tbody>
-            {msgs.length === 0 && <tr><td colSpan={4} className="center muted">Chưa phát sinh thông điệp CQT.</td></tr>}
-            {msgs.map((m, idx) => (
-              <tr key={idx}>
-                <td>{fmtDateTime(m.createdAt)}</td>
-                <td><span className={`badge ${m.dir === 'TCT phản hồi' ? 'success' : 'info'}`}>{m.dir}</span></td>
-                <td className="mono">{m.code || '—'}</td>
-                <td>{m.text}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
     </Modal>
   )
 }

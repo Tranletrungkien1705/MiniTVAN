@@ -1,7 +1,15 @@
+/**
+ * LoginPage.jsx — Màn hình đăng nhập QInvoice TVAN Enterprise.
+ */
 import React, { useState } from 'react'
 import { api } from '../api'
+import { Icon } from '../components/EnterprisePrimitives'
 import { Flash } from '../components/UiKit'
 
+/**
+ * Trang đăng nhập cổng hóa đơn điện tử QInvoice TVAN Enterprise.
+ * @param {{ onLoginSuccess: (user: object) => void }} props
+ */
 export default function LoginPage({ onLoginSuccess }) {
   const [userCodeLogin, setUserCodeLogin] = useState('admin@dongdo.vn')
   const [passwordLogin, setPasswordLogin] = useState('123456')
@@ -31,19 +39,20 @@ export default function LoginPage({ onLoginSuccess }) {
   return (
     <div className="login-wrap">
       <div className="login-card">
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
-          <div>
-            <h1 style={{ margin: 0, fontSize: 22, color: '#0f172a' }}>🧾 MiniTVAN</h1>
-            <div className="muted" style={{ fontSize: 12.5 }}>Hệ thống Hóa đơn điện tử &amp; Truyền nhận T-VAN</div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 18 }}>
+          <div className="brand-mark">Q</div>
+          <div style={{ flex: 1 }}>
+            <h1 style={{ margin: 0, fontSize: 19, fontWeight: 800, color: '#0f172a' }}>QInvoice TVAN Enterprise</h1>
+            <div className="muted" style={{ fontSize: 12.5 }}>Cổng Hóa đơn Điện tử &amp; Truyền nhận Thuế</div>
           </div>
-          <span className="pill">React SPA</span>
+          <span className="pill"><Icon name="shield" size={12} /> TT78/2021</span>
         </div>
 
         <Flash msg={msg} onClose={() => setMsg(null)} />
 
         <form onSubmit={handleSubmit}>
           <div style={{ marginBottom: 12 }}>
-            <label>Tài khoản đăng nhập (UserCode)</label>
+            <label>Tài khoản đăng nhập</label>
             <input
               name="userCodeLogin"
               value={userCodeLogin}
@@ -77,8 +86,8 @@ export default function LoginPage({ onLoginSuccess }) {
         </form>
 
         <div style={{ marginTop: 16, paddingTop: 12, borderTop: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
-          <a href="/Legacy" style={{ color: 'var(--primary)', textDecoration: 'none' }}>Giao diện Razor cũ</a>
-          <a href="/Lookup" style={{ color: 'var(--muted)', textDecoration: 'none' }}>Tra cứu CQT công khai</a>
+          <a href="/Lookup" style={{ color: 'var(--brand)', textDecoration: 'none', fontWeight: 600 }}>Tra cứu Hóa đơn CQT</a>
+          <a href="/Legacy" style={{ color: 'var(--muted)', textDecoration: 'none' }}>Phiên bản Cổ điển</a>
         </div>
       </div>
     </div>

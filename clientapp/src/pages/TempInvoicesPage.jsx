@@ -1,21 +1,34 @@
+/**
+ * TempInvoicesPage.jsx — Quản lý Mẫu hóa đơn, Dải số & Thiết kế Nhóm mẫu hóa đơn (ViewCreate / ViewUpdate).
+ */
 import React, { useEffect, useState } from 'react'
 import { api, downloadCsvRows, fmtDate } from '../api'
 import { Flash, Modal, PickerField, StatusBadge, getPropCI } from '../components/UiKit'
 
+/**
+ * Trang quản lý Mẫu hóa đơn, Dải số phát hành & Nhóm mẫu hóa đơn.
+ */
 export default function TempInvoicesPage() {
+  const [tab, setTab] = useState('temps')
   const [rows, setRows] = useState([])
+  const [groups, setGroups] = useState([])
   const [q, setQ] = useState('')
   const [loading, setLoading] = useState(false)
   const [msg, setMsg] = useState(null)
   const [showCreate, setShowCreate] = useState(false)
+  const [groupModal, setGroupModal] = useState(null) // null | { mode: 'create' | 'update', item? }
 
   const flash = (ok, text) => { setMsg({ ok, text }); if (ok) setTimeout(() => setMsg(null), 4000) }
 
   const load = async (kw = q) => {
     setLoading(true)
     try {
-      const r = await api.tempInvoices(kw)
+      const [r, g] = await Promise.all([
+        api.tempInvoices(kw),
+        api.list('/invoice-temp-groups', { q: kw }).catch(() => ({ items: [] })),
+      ])
       setRows(r.items)
+      setGroups(g.items)
     } catch (e) { flash(false, e.message) }
     finally { setLoading(false) }
   }
@@ -34,72 +47,116 @@ export default function TempInvoicesPage() {
     <div className="card">
       <div className="card-header">
         <div>
-          <h2 className="card-title">Quản lý Mẫu hóa đơn &amp; Dải số (Invoice_TempInvoice)</h2>
-          <div className="muted">Quản lý ký hiệu, mẫu số, dải số phát hành và trạng thái sử dụng mẫu hóa đơn</div>
+          <h2 className="card-title">Quản lý Mẫu hóa đơn, Dải số &amp; Nhóm mẫu (Invoice_TempInvoice)</h2>
+          <div className="muted">Quản lý ký hiệu, dải số phát hành và thiết kế Nhóm mẫu hóa đơn kèm trường tùy chỉnh</div>
         </div>
         <div className="row">
           <button className="btn ghost sm" disabled={rows.length === 0} onClick={() => downloadCsvRows('mau_hoa_don.csv', rows)}>Xuất CSV</button>
-          <button className="btn sm" onClick={() => setShowCreate(true)}>+ Tạo mẫu hóa đơn</button>
+          <button className="btn ghost sm" onClick={() => setGroupModal({ mode: 'create' })}>+ Tạo Nhóm mẫu</button>
+          <button className="btn sm" onClick={() => setShowCreate(true)}>+ Tạo Mẫu hóa đơn</button>
         </div>
       </div>
 
       <Flash msg={msg} onClose={() => setMsg(null)} />
 
+      <div className="tabs">
+        <button type="button" className={`tab-btn ${tab === 'temps' ? 'active' : ''}`} onClick={() => setTab('temps')}>Mẫu hóa đơn &amp; Dải số ({rows.length})</button>
+        <button type="button" className={`tab-btn ${tab === 'groups' ? 'active' : ''}`} onClick={() => setTab('groups')}>Thiết kế Nhóm mẫu ({groups.length})</button>
+      </div>
+
       <div className="filter-bar">
         <div className="f-item" style={{ flex: 1 }}>
-          <label>Tìm kiếm (Mã mẫu / Tên mẫu / Ký hiệu / MST)</label>
-          <input value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => e.key === 'Enter' && load(q)} placeholder="Tìm mẫu hóa đơn..." />
+          <label>Tìm kiếm (Mã / Tên mẫu / Ký hiệu / MST)</label>
+          <input value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => e.key === 'Enter' && load(q)} placeholder="Tìm mẫu hoặc nhóm mẫu..." />
         </div>
         <button className="btn sm" onClick={() => load(q)}>Tìm kiếm</button>
         <button className="btn gray sm" onClick={() => { setQ(''); load('') }}>Làm mới</button>
       </div>
 
-      <div className="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Mã mẫu</th>
-              <th>Tên mẫu hóa đơn</th>
-              <th>MST</th>
-              <th>Loại / Mẫu / Ký hiệu</th>
-              <th className="right">Dải số</th>
-              <th className="right">Đã dùng / Còn</th>
-              <th>Trạng thái</th>
-              <th>Hiệu lực</th>
-              <th>Thao tác</th>
-            </tr>
-          </thead>
-          <tbody>
-            {loading && <tr><td colSpan={9} className="center muted" style={{ padding: 20 }}>Đang tải...</td></tr>}
-            {!loading && rows.length === 0 && <tr><td colSpan={9} className="center muted" style={{ padding: 20 }}>Chưa có mẫu hóa đơn.</td></tr>}
-            {!loading && rows.map(t => (
-              <tr key={t.id}>
-                <td className="mono"><b>{t.tInvoiceCode}</b></td>
-                <td>{t.tInvoiceName}</td>
-                <td className="mono">{t.mst || t.nntMst || '—'}</td>
-                <td className="mono">{t.invoiceType} · {t.formNo} / <b>{t.symbol}</b></td>
-                <td className="right mono">{t.startInvoiceNo} → {t.endInvoiceNo}</td>
-                <td className="right mono">{t.qtyUsed} / <b>{t.qtyRemain}</b></td>
-                <td><StatusBadge value={t.status} /></td>
-                <td>{fmtDate(t.effDateStart)}</td>
-                <td>
-                  <div className="row">
-                    {t.status === 'DRAFT' && (
-                      <button className="btn success xs" onClick={() => act(() => api.tempInvoiceIssued(t.id), 'Phát hành mẫu')}>Phát hành</button>
-                    )}
-                    {t.status === 'ISSUED' && (
-                      <button className="btn warning xs" onClick={() => act(() => api.tempInvoiceInactive(t.id, '0'), 'Ngưng dùng')}>Ngưng</button>
-                    )}
-                    {t.status !== 'CANCELLED' && (
-                      <button className="btn danger xs" onClick={() => act(() => api.tempInvoiceCancel(t.id, 'Hủy từ SPA'), 'Hủy mẫu')}>Hủy</button>
-                    )}
-                  </div>
-                </td>
+      {tab === 'temps' && (
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Mã mẫu</th>
+                <th>Tên mẫu hóa đơn</th>
+                <th>MST</th>
+                <th>Loại / Mẫu / Ký hiệu</th>
+                <th className="right">Dải số</th>
+                <th className="right">Đã dùng / Còn</th>
+                <th>Trạng thái</th>
+                <th>Hiệu lực</th>
+                <th>Thao tác</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {loading && <tr><td colSpan={9} className="center muted" style={{ padding: 20 }}>Đang tải...</td></tr>}
+              {!loading && rows.length === 0 && <tr><td colSpan={9} className="center muted" style={{ padding: 20 }}>Chưa có mẫu hóa đơn.</td></tr>}
+              {!loading && rows.map(t => (
+                <tr key={t.id}>
+                  <td className="mono"><b>{t.tInvoiceCode}</b></td>
+                  <td>{t.tInvoiceName}</td>
+                  <td className="mono">{t.mst || t.nntMst || '—'}</td>
+                  <td className="mono">{t.invoiceType} · {t.formNo} / <b>{t.symbol}</b></td>
+                  <td className="right mono">{t.startInvoiceNo} → {t.endInvoiceNo}</td>
+                  <td className="right mono">{t.qtyUsed} / <b>{t.qtyRemain}</b></td>
+                  <td><StatusBadge value={t.status} /></td>
+                  <td>{fmtDate(t.effDateStart)}</td>
+                  <td>
+                    <div className="row">
+                      {t.status === 'DRAFT' && (
+                        <button className="btn success xs" onClick={() => act(() => api.tempInvoiceIssued(t.id), 'Phát hành mẫu')}>Phát hành</button>
+                      )}
+                      {t.status === 'ISSUED' && (
+                        <button className="btn warning xs" onClick={() => act(() => api.tempInvoiceInactive(t.id, '0'), 'Ngưng dùng')}>Ngưng</button>
+                      )}
+                      {t.status !== 'CANCELLED' && (
+                        <button className="btn danger xs" onClick={() => act(() => api.tempInvoiceCancel(t.id, 'Hủy từ cổng TVAN'), 'Hủy mẫu')}>Hủy</button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {tab === 'groups' && (
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Mã nhóm mẫu</th>
+                <th>Tên nhóm mẫu hóa đơn</th>
+                <th>MST</th>
+                <th>Loại VAT</th>
+                <th>Thông tư</th>
+                <th>Kiểu hàng hóa</th>
+                <th>Trạng thái</th>
+                <th>Thao tác</th>
+              </tr>
+            </thead>
+            <tbody>
+              {groups.length === 0 && <tr><td colSpan={8} className="center muted">Chưa có nhóm mẫu nào.</td></tr>}
+              {groups.map(g => (
+                <tr key={g.id || g.invoiceTGroupCode}>
+                  <td className="mono"><b>{g.invoiceTGroupCode}</b></td>
+                  <td>{g.invoiceTGroupName}</td>
+                  <td className="mono">{g.mst || '—'}</td>
+                  <td><span className="pill">{g.vatType}</span></td>
+                  <td>{g.ttType}</td>
+                  <td className="mono">{g.specPrdType}</td>
+                  <td><StatusBadge value={g.flagActive} /></td>
+                  <td>
+                    <button className="btn ghost xs" onClick={() => setGroupModal({ mode: 'update', item: g })}>Thiết kế / Sửa</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       {showCreate && (
         <TempInvoiceCreateModal
@@ -107,7 +164,146 @@ export default function TempInvoicesPage() {
           onSaved={(text) => { setShowCreate(false); flash(true, text); load() }}
         />
       )}
+
+      {groupModal && (
+        <TempGroupBuilderModal
+          mode={groupModal.mode}
+          initial={groupModal.item}
+          onClose={() => setGroupModal(null)}
+          onSaved={(text) => { setGroupModal(null); flash(true, text); load() }}
+        />
+      )}
     </div>
+  )
+}
+
+/**
+ * Modal thiết kế Nhóm mẫu hóa đơn kèm chọn trường tùy chỉnh (ViewCreate / ViewUpdate).
+ */
+function TempGroupBuilderModal({ mode, initial, onClose, onSaved }) {
+  const isUpdate = mode === 'update'
+  const [f, setF] = useState({
+    invoiceTGroupCode: initial?.invoiceTGroupCode || '',
+    invoiceTGroupName: initial?.invoiceTGroupName || '',
+    mst: initial?.mst || '0101243150',
+    vatType: initial?.vatType || '1VAT',
+    specPrdType: initial?.specPrdType || 'SPEC',
+    filePathThumbnail: initial?.filePathThumbnail || '/uploads/logos/logo-dongdo-auto.png',
+    invoiceTGroupBody: initial?.invoiceTGroupBody || '<div class="tpl-header">HÓA ĐƠN GIÁ TRỊ GIA TĂNG</div>',
+    flagActive: initial?.flagActive !== '0',
+  })
+  const [meta, setMeta] = useState({ sellerFields: {}, buyerFields: {}, invoiceCustomFields: [], invoiceDtlCustomFields: [] })
+  const [selectedFields, setSelectedFields] = useState(new Set())
+  const [saving, setSaving] = useState(false)
+  const [err, setErr] = useState('')
+
+  useEffect(() => {
+    api.tempGroupMetadata(isUpdate ? initial?.invoiceTGroupCode : '').then(r => {
+      const m = r.metadata || {}
+      setMeta(m)
+      setSelectedFields(new Set(m.selectedFieldNames || []))
+    }).catch(() => {})
+  }, [isUpdate, initial?.invoiceTGroupCode])
+
+  const toggleField = (name) => {
+    setSelectedFields(prev => {
+      const n = new Set(prev)
+      if (n.has(name)) n.delete(name); else n.add(name)
+      return n
+    })
+  }
+
+  const submit = async (e) => {
+    e.preventDefault(); setErr(''); setSaving(true)
+    try {
+      const fields = Array.from(selectedFields).map(name => ({
+        dbFieldName: name,
+        tcfType: name.startsWith('InvoiceDCF') ? 'Detail' : 'Master',
+      }))
+      const payload = { ...f, flagActive: f.flagActive ? '1' : '0', fields }
+      const r = isUpdate
+        ? await api.tempGroupBuilderUpdate(f.invoiceTGroupCode, payload)
+        : await api.tempGroupBuilderCreate(payload)
+      onSaved(r.msg)
+    } catch (ex) {
+      setErr(ex.message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Modal
+      title={isUpdate ? `Cập nhật Nhóm mẫu: ${f.invoiceTGroupCode}` : 'Tạo mới Nhóm mẫu Hóa đơn (ViewCreate)'}
+      size="xl"
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" className="btn gray" onClick={onClose}>Hủy</button>
+          <button type="submit" form="tgroup-builder-form" className="btn" disabled={saving}>{saving ? 'Đang lưu...' : 'Lưu Nhóm mẫu'}</button>
+        </>
+      }
+    >
+      <form id="tgroup-builder-form" onSubmit={submit}>
+        {err && <Flash msg={{ ok: false, text: err }} onClose={() => setErr('')} />}
+        <div className="form-grid">
+          <div>
+            <label>Mã nhóm mẫu *</label>
+            <input value={f.invoiceTGroupCode} readOnly={isUpdate} onChange={e => setF({ ...f, invoiceTGroupCode: e.target.value })} placeholder="MAU_DN_2026" required />
+          </div>
+          <div>
+            <label>Tên nhóm mẫu *</label>
+            <input value={f.invoiceTGroupName} onChange={e => setF({ ...f, invoiceTGroupName: e.target.value })} placeholder="Mẫu hóa đơn GTGT tùy chỉnh" required />
+          </div>
+          <PickerField label="MST đơn vị" type="nnt" value={f.mst} onChange={v => setF({ ...f, mst: v })} />
+          <div>
+            <label>Loại VAT</label>
+            <select value={f.vatType} onChange={e => setF({ ...f, vatType: e.target.value })}>
+              <option value="1VAT">1VAT</option>
+              <option value="nVAT">nVAT</option>
+            </select>
+          </div>
+          <div>
+            <label>Kiểu hàng hóa</label>
+            <select value={f.specPrdType} onChange={e => setF({ ...f, specPrdType: e.target.value })}>
+              <option value="SPEC">SPEC</option>
+              <option value="PRODUCT_ID">PRODUCT_ID</option>
+            </select>
+          </div>
+          <div>
+            <label>Link ảnh Logo</label>
+            <input value={f.filePathThumbnail} onChange={e => setF({ ...f, filePathThumbnail: e.target.value })} />
+          </div>
+        </div>
+
+        <div className="section-h">Chọn các trường hiển thị trên mẫu hóa đơn ({selectedFields.size} trường)</div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 12 }}>
+          <div style={{ padding: 10, border: '1px solid var(--border)', borderRadius: 8 }}>
+            <div style={{ fontWeight: 700, fontSize: 12.5, marginBottom: 6, color: 'var(--brand)' }}>Thông tin Bên bán</div>
+            {Object.entries(meta.sellerFields || {}).map(([k, v]) => (
+              <label key={k} style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4, fontWeight: 500 }}>
+                <input type="checkbox" checked={selectedFields.has(k)} onChange={() => toggleField(k)} />
+                <span>{v} <span className="muted mono">({k})</span></span>
+              </label>
+            ))}
+          </div>
+          <div style={{ padding: 10, border: '1px solid var(--border)', borderRadius: 8 }}>
+            <div style={{ fontWeight: 700, fontSize: 12.5, marginBottom: 6, color: 'var(--brand)' }}>Thông tin Bên mua</div>
+            {Object.entries(meta.buyerFields || {}).map(([k, v]) => (
+              <label key={k} style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4, fontWeight: 500 }}>
+                <input type="checkbox" checked={selectedFields.has(k)} onChange={() => toggleField(k)} />
+                <span>{v} <span className="muted mono">({k})</span></span>
+              </label>
+            ))}
+          </div>
+        </div>
+
+        <div>
+          <label>Mã thiết kế HTML mẫu (InvoiceTGroupBody)</label>
+          <textarea rows={3} className="mono" value={f.invoiceTGroupBody} onChange={e => setF({ ...f, invoiceTGroupBody: e.target.value })} />
+        </div>
+      </form>
+    </Modal>
   )
 }
 

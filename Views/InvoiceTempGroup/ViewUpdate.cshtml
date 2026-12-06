@@ -1,0 +1,20 @@
+@using MiniTVAN.Models
+@model InvoiceTempGroup
+@{
+    ViewData["Title"] = "Cập nhật loại mẫu hóa đơn (ViewUpdate)";
+    var meta = ViewBag.Metadata as TempGroupBuilderMetadataDto ?? new TempGroupBuilderMetadataDto();
+}
+<!-- port 1:1 InvoiceTempGroup/ViewUpdate.cshtml — Invoice_TempGroup + Invoice_TempGroupField -->
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <div>
+    <h1 class="h4 fw-bold mb-1">Cập nhật loại mẫu hóa đơn: @Model.InvoiceTGroupCode <small class="text-muted fw-normal fs-6">port 1:1 InvoiceTempGroup/ViewUpdate.cshtml — Invoice_TempGroup</small></h1>
+    <div class="text-muted small">@Model.InvoiceTGroupName · VAT: @Model.VatType · Kiểu: @Model.SpecPrdType</div>
+  </div>
+  <a href="/#/temp-invoices" class="btn btn-primary btn-sm">Mở trình Thiết kế Nhóm mẫu</a>
+</div>
+<div class="card p-3">
+  <div class="fw-semibold mb-2">Các trường đã gán (@meta.SelectedFieldNames.Count):</div>
+  <div class="d-flex flex-wrap gap-2">
+    @foreach (var f in meta.SelectedFieldNames) { <span class="badge bg-primary">@f</span> }
+  </div>
+</div>

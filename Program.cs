@@ -25,6 +25,11 @@ builder.Services.AddScoped<ITurboBWave2Service, TurboBWave2Service>();
 builder.Services.AddScoped<ITurboBWave3Service, TurboBWave3Service>();
 builder.Services.AddScoped<ITurboBWave4Service, TurboBWave4Service>();
 builder.Services.AddScoped<ITurboBWave5Service, TurboBWave5Service>();
+builder.Services.AddScoped<IMediaAssetService, MediaAssetService>();
+builder.Services.AddScoped<IEmailTemplateDesignService, EmailTemplateDesignService>();
+builder.Services.AddScoped<ILicensePromotionService, LicensePromotionService>();
+builder.Services.AddScoped<IInvoiceCellTemplateService, InvoiceCellTemplateService>();
+builder.Services.AddScoped<IInvoiceTempGroupBuilderService, InvoiceTempGroupBuilderService>();
 builder.Services.AddFleetObs();   // Redis cache + Swagger + endpoints explorer
 builder.Services.AddControllersWithViews();
 
