@@ -223,7 +223,7 @@ function Shell({ user, onLogout }) {
             href="https://minisso.onrender.com/portal"
             target="_blank"
             rel="noopener noreferrer"
-            title="Cổng ứng dụng idocNet Portal"
+            title="Cổng ứng dụng VinaCore Cloud"
           >
             <Icon name="external" size={14} />
             <span>Portal</span>
