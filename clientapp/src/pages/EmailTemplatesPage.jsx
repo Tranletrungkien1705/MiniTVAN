@@ -101,7 +101,7 @@ export default function EmailTemplatesPage() {
         </div>
 
         {tab === 'designs' && (
-          <div style={{ display: 'grid', gridTemplateColumns: '320px 1fr', gap: 16, alignItems: 'start' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '320px minmax(0, 1fr)', gap: 16, alignItems: 'start' }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               {designs.map(d => (
                 <div

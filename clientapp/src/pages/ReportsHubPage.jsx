@@ -50,7 +50,7 @@ export default function ReportsHubPage() {
     : []
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: '300px 1fr', gap: 16, alignItems: 'start' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: '300px minmax(0, 1fr)', gap: 16, alignItems: 'start' }}>
       <div className="card" style={{ padding: 12 }}>
         <h3 className="card-title" style={{ marginBottom: 10 }}>Danh mục Báo cáo TVAN ({REPORTS.length})</h3>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>

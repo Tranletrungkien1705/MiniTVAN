@@ -40,9 +40,9 @@ export default function LoginPage({ onLoginSuccess }) {
     <div className="login-wrap">
       <div className="login-card">
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 18 }}>
-          <div className="brand-mark">Q</div>
+          <div className="brand-mark">M</div>
           <div style={{ flex: 1 }}>
-            <h1 style={{ margin: 0, fontSize: 19, fontWeight: 800, color: '#0f172a' }}>QInvoice TVAN Enterprise</h1>
+            <h1 style={{ margin: 0, fontSize: 19, fontWeight: 800, color: '#0f172a' }}>MiniTVAN Enterprise</h1>
             <div className="muted" style={{ fontSize: 12.5 }}>Cổng Hóa đơn Điện tử &amp; Truyền nhận Thuế</div>
           </div>
           <span className="pill"><Icon name="shield" size={12} /> TT78/2021</span>

@@ -64,14 +64,16 @@ export default function DashboardPage() {
 
   return (
     <div>
-      <div className="card-header" style={{ background: '#fff', padding: '16px 20px', borderRadius: 14, border: '1px solid var(--border)', marginBottom: 18 }}>
-        <div>
-          <h2 className="card-title">Tổng quan Điều hành Truyền nhận &amp; Hóa đơn Điện tử</h2>
-          <div className="muted">Giám sát phát hành hóa đơn theo chuẩn Nghị định 123/2020/NĐ-CP &amp; Thông tư 78/2021/TT-BTC</div>
-        </div>
-        <div className="row">
-          <button className="btn ghost sm" onClick={load}>Làm mới số liệu</button>
-          <button className="btn sm" onClick={() => nav('/invoices')}>+ Lập Hóa đơn ĐT</button>
+      <div className="card" style={{ padding: '16px 20px' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <div>
+            <h1 className="card-title" style={{ fontSize: 18 }}>Tổng quan Điều hành Truyền nhận &amp; Hóa đơn Điện tử</h1>
+            <div className="muted">Giám sát phát hành hóa đơn theo chuẩn Nghị định 123/2020/NĐ-CP &amp; Thông tư 78/2021/TT-BTC</div>
+          </div>
+          <div className="row">
+            <button type="button" className="btn ghost sm" onClick={load}>Làm mới số liệu</button>
+            <button type="button" className="btn sm" onClick={() => nav('/invoices')}>+ Lập Hóa đơn ĐT</button>
+          </div>
         </div>
       </div>
 
@@ -169,7 +171,7 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1.25fr 1fr', gap: 16, alignItems: 'start' }}>
+          <div className="dash-grid-2">
             <div className="card">
               <div className="card-header">
                 <h3 className="card-title">Hóa đơn điện tử mới nhất</h3>

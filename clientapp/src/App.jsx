@@ -1,10 +1,11 @@
 /**
- * App.jsx — Khung điều hướng thương mại QInvoice TVAN Enterprise.
- * Tích hợp Sidebar phân nhóm với biểu tượng SVG, Topbar cố định kèm Breadcrumb,
- * và Hộp tìm nhanh toàn cục Ctrl+K (CommandPalette).
+ * App.jsx — Khung điều hướng 2 tầng eCore+ Enterprise cho MiniTVAN.
+ * - Top Navbar (56px, #1d4ed8): Thương hiệu MiniTVAN, 6 tab phân hệ chính, Ctrl+K & Portal.
+ * - Sub-Sidebar trắng có thể thu gọn: CHỈ hiển thị 4–9 màn hình thuộc phân hệ đang chọn.
+ * - Giữ nguyên 100% route & chức năng nghiệp vụ hiện có.
  */
 import React, { useEffect, useMemo, useState } from 'react'
-import { NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { Link, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { CATALOG_REGISTRY } from './data/catalogRegistry'
 import { CommandPalette, Icon } from './components/EnterprisePrimitives'
 import LoginPage from './pages/LoginPage'
@@ -20,49 +21,119 @@ import FileManagerPage from './pages/FileManagerPage'
 import EmailTemplatesPage from './pages/EmailTemplatesPage'
 import InvoiceTemplatesBuilderPage from './pages/InvoiceTemplatesBuilderPage'
 
-const CORE_GROUPS = [
+const catalogById = Object.fromEntries(CATALOG_REGISTRY.map(m => [m.id, m]))
+
+function catItem(id, icon, overrideLabel) {
+  const m = catalogById[id]
+  if (!m) return null
+  return {
+    to: `/catalog/${m.id}`,
+    label: overrideLabel || m.title,
+    sub: m.code,
+    icon,
+  }
+}
+
+const MODULE_DEFS = [
   {
-    key: 'core',
-    title: '1. Nghiệp vụ Hóa đơn & T-VAN',
+    key: 'overview',
+    title: 'Tổng quan',
     icon: 'dashboard',
     items: [
       { to: '/', label: 'Tổng quan Điều hành', icon: 'dashboard', end: true },
+      { to: '/lookup', label: 'Tra cứu Hóa đơn Mã CQT', icon: 'qr' },
+      { to: '/register-service', label: 'Gói bản quyền, KM & VNPay', icon: 'finance' },
+      catItem('promotions', 'layers'),
+    ].filter(Boolean),
+  },
+  {
+    key: 'invoices',
+    title: 'Hồ sơ thuế & Tờ khai',
+    icon: 'order',
+    items: [
       { to: '/invoices', label: 'Hóa đơn Điện tử (1VAT / NVAT)', icon: 'order' },
-      { to: '/nnts', label: 'Người nộp thuế & Chữ ký số', icon: 'building' },
       { to: '/temp-invoices', label: 'Mẫu hóa đơn & Nhóm mẫu', icon: 'layers' },
       { to: '/invoice-cell-templates', label: 'Thiết kế Lưới & Cột Hóa đơn', icon: 'grid' },
-      { to: '/register-service', label: 'Gói bản quyền, KM & VNPay', icon: 'finance' },
-      { to: '/lookup', label: 'Tra cứu Hóa đơn Mã CQT', icon: 'qr' },
+      catItem('customers', 'users'),
+      catItem('product-ids', 'warehouse'),
+      catItem('invoice-temp-groups', 'layers'),
+      catItem('templates-mau-nvat', 'grid'),
+      catItem('invoice-types', 'order'),
+    ].filter(Boolean),
+  },
+  {
+    key: 'tvan',
+    title: 'Truyền nhận TVAN',
+    icon: 'shield',
+    items: [
+      catItem('input-invoices', 'order'),
+      catItem('dms-invoices', 'warehouse'),
+      catItem('invoice-gth', 'layers'),
+      catItem('td400', 'shield'),
+      catItem('log-truyen-nhan', 'chart'),
+    ].filter(Boolean),
+  },
+  {
+    key: 'cks',
+    title: 'Chứng thư số & Chữ ký',
+    icon: 'key',
+    items: [
+      { to: '/nnts', label: 'Người nộp thuế & Chữ ký số', icon: 'key' },
+      catItem('mst-nnttypes', 'building'),
+      catItem('mst-customer-nnttypes', 'users'),
+      catItem('mst-dealers', 'building'),
+    ].filter(Boolean),
+  },
+  {
+    key: 'reports',
+    title: 'Báo cáo',
+    icon: 'chart',
+    items: [
+      { to: '/reports', label: 'Trung tâm Báo cáo & Xuất CSV', icon: 'chart', count: 4 },
       { to: '/email-templates', label: 'Mẫu Email & Nhật ký gửi', icon: 'mail' },
       { to: '/file-manager', label: 'Kho Tài nguyên & Logo', icon: 'folder' },
-      { to: '/reports', label: 'Trung tâm Báo cáo & Xuất CSV', icon: 'chart', count: 4 },
-    ]
-  }
+      catItem('notify-dtls', 'mail'),
+    ].filter(Boolean),
+  },
+  {
+    key: 'admin',
+    title: 'Quản trị',
+    icon: 'settings',
+    items: [
+      catItem('sys-users', 'users'),
+      catItem('sys-groups', 'shield'),
+      catItem('sys-modules', 'settings'),
+      catItem('mst-provinces', 'building'),
+      catItem('mst-districts', 'building'),
+      catItem('mst-govtaxids', 'building'),
+      catItem('mst-departments', 'users'),
+      catItem('mst-countries', 'building'),
+      catItem('home-contacts', 'mail'),
+    ].filter(Boolean),
+  },
 ]
 
-const GROUP_ICONS = {
-  '2. Khách hàng, Hàng hóa & Mẫu': 'warehouse',
-  '3. Đầu vào, DMS & Truyền nhận CQT': 'shield',
-  '4. Danh mục Địa bàn & Đối tác': 'building',
-  '5. Hệ thống, Phân quyền & Hỗ trợ': 'settings',
+function matchItem(item, pathname) {
+  if (item.end) return pathname === item.to
+  return pathname === item.to || (item.to !== '/' && pathname.startsWith(item.to))
 }
 
 /**
- * Khung giao diện chính bao gồm Sidebar, Topbar, Breadcrumb và Command Palette Ctrl+K.
+ * Khung giao diện 2 tầng eCore+ Enterprise: Topbar phân hệ + Sub-Sidebar thu gọn + Command Palette Ctrl+K.
  * @param {{ user: object, onLogout: () => void }} props
  */
 function Shell({ user, onLogout }) {
   const [navQuery, setNavQuery] = useState('')
   const [cmdOpen, setCmdOpen] = useState(false)
-  const [openGroups, setOpenGroups] = useState({
-    core: true,
-    '2. Khách hàng, Hàng hóa & Mẫu': true,
-    '3. Đầu vào, DMS & Truyền nhận CQT': true,
-    '4. Danh mục Địa bàn & Đối tác': false,
-    '5. Hệ thống, Phân quyền & Hỗ trợ': false,
+  const [collapsed, setCollapsed] = useState(() => {
+    try { return localStorage.getItem('minitvan_sidebar_collapsed') === '1' } catch { return false }
   })
   const loc = useLocation()
   const navigate = useNavigate()
+
+  useEffect(() => {
+    try { localStorage.setItem('minitvan_sidebar_collapsed', collapsed ? '1' : '0') } catch {}
+  }, [collapsed])
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -77,123 +148,170 @@ function Shell({ user, onLogout }) {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [])
 
-  const dynamicGroups = useMemo(() => {
-    const map = new Map()
-    for (const m of CATALOG_REGISTRY) {
-      if (!map.has(m.group)) map.set(m.group, [])
-      map.get(m.group).push(m)
+  const { activeModule, activeItem } = useMemo(() => {
+    for (const mod of MODULE_DEFS) {
+      const hit = mod.items.find(it => matchItem(it, loc.pathname))
+      if (hit) return { activeModule: mod, activeItem: hit }
     }
-    return Array.from(map.entries()).map(([title, items]) => ({
-      key: title,
-      title,
-      icon: GROUP_ICONS[title] || 'layers',
-      items: items.map(m => ({ to: `/catalog/${m.id}`, label: m.title, sub: m.code, icon: GROUP_ICONS[title] || 'layers' }))
-    }))
-  }, [])
-
-  const allGroups = useMemo(() => [...CORE_GROUPS, ...dynamicGroups], [dynamicGroups])
+    return { activeModule: MODULE_DEFS[0], activeItem: MODULE_DEFS[0].items[0] }
+  }, [loc.pathname])
 
   const paletteItems = useMemo(() => {
     const list = []
-    for (const g of allGroups) {
-      for (const it of g.items) {
-        list.push({ label: it.label, group: g.title, path: it.to })
+    for (const mod of MODULE_DEFS) {
+      for (const it of mod.items) {
+        list.push({ label: it.label, group: mod.title, path: it.to })
       }
     }
     return list
-  }, [allGroups])
-
-  const activeNav = useMemo(() => {
-    for (const g of allGroups) {
-      const hit = g.items.find(it => (it.end ? loc.pathname === it.to : loc.pathname.startsWith(it.to) && it.to !== '/'))
-      if (hit) return { group: g.title, label: hit.label }
-    }
-    return { group: '1. Nghiệp vụ Hóa đơn & T-VAN', label: 'Tổng quan Điều hành' }
-  }, [allGroups, loc.pathname])
+  }, [])
 
   const q = navQuery.trim().toLowerCase()
-  const filterItems = (items) => {
-    if (!q) return items
-    return items.filter(it =>
+  const visibleSubItems = useMemo(() => {
+    if (!q) return activeModule.items
+    return activeModule.items.filter(it =>
       it.label.toLowerCase().includes(q) ||
       (it.sub || '').toLowerCase().includes(q) ||
       it.to.toLowerCase().includes(q)
     )
+  }, [activeModule, q])
+
+  const handleSelectTopTab = (mod) => {
+    setNavQuery('')
+    if (!mod.items.some(it => matchItem(it, loc.pathname))) {
+      navigate(mod.items[0].to)
+    }
   }
 
-  const toggleGroup = (k) => setOpenGroups(p => ({ ...p, [k]: !p[k] }))
-
   return (
-    <div className="app-shell">
-      <aside className="sidebar">
-        <div className="sidebar-brand">
-          <div className="brand-mark">Q</div>
-          <div className="brand-info">
-            <div className="brand-title">QInvoice TVAN Enterprise</div>
-            <div className="brand-sub">Cổng Hóa đơn Điện tử &amp; Thuế</div>
+    <div className="ecore-shell">
+      <header className="ecore-topbar">
+        <Link to="/" className="ecore-brand" title="Trang chủ MiniTVAN">
+          <div className="ecore-brand-mark">M</div>
+          <div>
+            <div className="ecore-brand-name">MiniTVAN</div>
+            <div className="ecore-brand-sub">eCore+ Hóa đơn ĐT</div>
           </div>
-        </div>
-        <div className="sidebar-search">
-          <input
-            placeholder="Lọc danh mục chức năng..."
-            value={navQuery}
-            onChange={e => setNavQuery(e.target.value)}
-          />
-        </div>
-        <nav className="sidebar-nav">
-          {allGroups.map(g => {
-            const visible = filterItems(g.items)
-            if (visible.length === 0) return null
-            const isOpen = q ? true : Boolean(openGroups[g.key])
+        </Link>
+
+        <nav className="ecore-top-tabs" aria-label="Phân hệ chính">
+          {MODULE_DEFS.map(mod => {
+            const isActive = mod.key === activeModule.key
             return (
-              <div key={g.key} className="nav-group">
-                <button type="button" className="nav-group-btn" onClick={() => toggleGroup(g.key)}>
-                  <span>{g.title}</span>
-                  <span>{isOpen ? '▾' : '▸'} {visible.length}</span>
-                </button>
-                {isOpen && visible.map(it => (
-                  <NavLink key={it.to} to={it.to} end={it.end} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
-                    <Icon name={it.icon || g.icon || 'order'} size={15} />
-                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.label}</span>
-                    {it.count !== undefined && <span className="nav-badge">{it.count}</span>}
-                  </NavLink>
-                ))}
-              </div>
+              <button
+                key={mod.key}
+                type="button"
+                data-module={mod.key}
+                className={`ecore-top-tab ${isActive ? 'active' : ''}`}
+                onClick={() => handleSelectTopTab(mod)}
+              >
+                <Icon name={mod.icon} size={15} />
+                <span>{mod.title}</span>
+              </button>
             )
           })}
         </nav>
-        <div className="sidebar-footer">
-          <a href="/Legacy">Giao diện Cổ điển</a>
-          <button type="button" className="link-btn" onClick={onLogout}>Đăng xuất</button>
-        </div>
-      </aside>
 
-      <div className="main-area">
-        <header className="topbar">
-          <div className="topbar-left">
-            <div className="breadcrumb">
-              <span>{activeNav.group}</span>
-              <span>/</span>
-              <strong>{activeNav.label}</strong>
+        <div className="ecore-top-right">
+          <button type="button" className="ecore-top-btn" onClick={() => setCmdOpen(true)} title="Tìm nhanh chức năng (Ctrl+K)">
+            <Icon name="search" size={14} />
+            <span>Tìm nhanh</span>
+            <span className="ecore-kbd">Ctrl+K</span>
+          </button>
+          <a
+            className="ecore-top-btn"
+            href="https://minisso.onrender.com/portal"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Cổng ứng dụng idocNet Portal"
+          >
+            <Icon name="external" size={14} />
+            <span>Portal</span>
+          </a>
+        </div>
+      </header>
+
+      <div className="ecore-body">
+        <aside className={`ecore-sidebar ${collapsed ? 'collapsed' : ''}`} aria-label="Menu phân hệ">
+          <div className="ecore-sidebar-head">
+            <span className="ecore-sidebar-title" title={activeModule.title}>{activeModule.title}</span>
+            <button
+              type="button"
+              className="ecore-collapse-btn"
+              onClick={() => setCollapsed(c => !c)}
+              title={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
+              aria-label={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
+            >
+              <Icon name={collapsed ? 'chevronRight' : 'chevronLeft'} size={15} />
+            </button>
+          </div>
+
+          <div className="ecore-sidebar-search">
+            <input
+              placeholder="Lọc trong phân hệ..."
+              value={navQuery}
+              onChange={e => setNavQuery(e.target.value)}
+            />
+          </div>
+
+          <nav className="ecore-subnav">
+            {visibleSubItems.length === 0 && (
+              <div className="muted center" style={{ padding: '14px 8px', fontSize: 12 }}>
+                Không tìm thấy mục phù hợp.
+              </div>
+            )}
+            {visibleSubItems.map(it => (
+              <NavLink
+                key={it.to}
+                to={it.to}
+                end={it.end}
+                title={it.label}
+                className={({ isActive }) => `ecore-sublink ${isActive ? 'active' : ''}`}
+              >
+                <Icon name={it.icon || activeModule.icon || 'order'} size={15} />
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.label}</span>
+                {it.count !== undefined && <span className="nav-badge">{it.count}</span>}
+              </NavLink>
+            ))}
+          </nav>
+
+          <div className="ecore-sidebar-foot">
+            <div className="ecore-sidebar-foot-row">
+              <span style={{ fontWeight: 600, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {user?.userName || user?.userCode}
+              </span>
+              <span className="mono" style={{ fontSize: 11 }}>{user?.mst || '0101243150'}</span>
+            </div>
+            <div className="ecore-sidebar-foot-row">
+              <a href="/Legacy">Giao diện Cổ điển</a>
+              <button type="button" className="link-btn" onClick={onLogout}>Đăng xuất</button>
             </div>
           </div>
-          <div className="topbar-right">
-            <button type="button" className="cmd-trigger" onClick={() => setCmdOpen(true)}>
-              <Icon name="search" size={14} />
-              <span>Tìm nhanh chức năng...</span>
-              <span className="kbd">Ctrl+K</span>
-            </button>
-            <span className="pill" title="Đơn vị đang làm việc">
-              <Icon name="users" size={13} />
-              <b>{user?.userName || user?.userCode}</b> · {user?.mst || '0101243150'}
-            </span>
-            <NavLink to="/invoices" className="btn ghost sm">+ Lập Hóa đơn</NavLink>
-            <NavLink to="/reports" className="btn sm">Báo cáo</NavLink>
+        </aside>
+
+        <div className="ecore-main">
+          <div className="ecore-subbar">
+            <div className="breadcrumb">
+              <span>MiniTVAN</span>
+              <span>/</span>
+              <span>{activeModule.title}</span>
+              <span>/</span>
+              <strong>{activeItem.label}</strong>
+            </div>
+            <div className="row">
+              <span className="pill" title="Đơn vị đang làm việc">
+                <Icon name="building" size={13} />
+                <b>{user?.userName || user?.userCode}</b> · MST {user?.mst || '0101243150'}
+              </span>
+              <NavLink to="/lookup" className="btn ghost sm">Tra cứu CQT</NavLink>
+              <NavLink to="/invoices" className="btn sm">+ Lập Hóa đơn</NavLink>
+            </div>
           </div>
-        </header>
-        <main className="content-body">
-          <Outlet />
-        </main>
+
+          <main className="content-body">
+            <Outlet />
+          </main>
+        </div>
       </div>
 
       <CommandPalette
@@ -207,7 +325,7 @@ function Shell({ user, onLogout }) {
 }
 
 /**
- * Thành phần gốc điều phối định tuyến toàn bộ hệ thống QInvoice TVAN Enterprise.
+ * Thành phần gốc điều phối định tuyến toàn bộ hệ thống MiniTVAN eCore+ Enterprise.
  */
 export default function App() {
   const [user, setUser] = useState(() => {
