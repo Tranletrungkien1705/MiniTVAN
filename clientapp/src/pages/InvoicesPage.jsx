@@ -1,10 +1,11 @@
 /**
  * InvoicesPage.jsx — Quản lý Hóa đơn Điện tử Đa dòng (1VAT / NVAT).
- * Tích hợp quy trình WorkflowStepper (Nháp -> Cấp số -> Ký số -> Gửi CQT -> Cấp mã),
- * xem trước bản thể hiện A4 chuẩn TT78/2021 và thao tác phát hành CQT.
+ * Quy trình end-to-end: Lập HĐ -> Sửa nháp -> Cấp số -> Chọn CKS Mst_OrgCKS & Ký số ->
+ * Truyền TCT (202) -> Xem trước bản thể hiện A4 -> Tải XML/PDF -> Tra cứu TT78 -> Điều chỉnh / Thay thế / 04/SS-HĐĐT / Gửi lại Email.
  */
 import React, { useEffect, useState } from 'react'
-import { api, downloadCsvRows, fmtDate, fmtDateTime, fmtMoney, ISTATUS } from '../api'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { api, downloadCsvRows, fmtDate, fmtDateTime, fmtMoney, ISTATUS, todayIso } from '../api'
 import { Icon, WorkflowStepper } from '../components/EnterprisePrimitives'
 import { Flash, Modal, Pager, PickerField, PopupPickerModal, StatusBadge, getPropCI } from '../components/UiKit'
 
@@ -45,13 +46,17 @@ function calcLine(l, vatMode) {
 }
 
 export default function InvoicesPage() {
+  const [searchParams, setSearchParams] = useSearchParams()
   const [rows, setRows] = useState([])
   const [total, setTotal] = useState(0)
   const [filter, setFilter] = useState({ q: '', mst: '', customerMst: '', sign: '', status: '', page: 1, pageSize: 12 })
   const [loading, setLoading] = useState(false)
   const [msg, setMsg] = useState(null)
   const [createMode, setCreateMode] = useState(null)
-  const [openId, setOpenId] = useState(null)
+  const [openId, setOpenId] = useState(() => {
+    const qid = Number(searchParams.get('id'))
+    return qid > 0 ? qid : null
+  })
 
   const flash = (ok, text) => { setMsg({ ok, text }); if (ok) setTimeout(() => setMsg(null), 5000) }
 
@@ -68,13 +73,26 @@ export default function InvoicesPage() {
 
   useEffect(() => { load(filter) }, [filter.page])
 
+  useEffect(() => {
+    const qid = Number(searchParams.get('id'))
+    if (qid > 0) setOpenId(qid)
+  }, [searchParams])
+
+  const closeDetail = () => {
+    setOpenId(null)
+    if (searchParams.has('id')) {
+      searchParams.delete('id')
+      setSearchParams(searchParams, { replace: true })
+    }
+  }
+
   return (
     <div>
       <div className="card">
         <div className="card-header">
           <div>
-            <h2 className="card-title">Quản lý Hóa đơn điện tử (Invoice_Invoice)</h2>
-            <div className="muted">Lập hóa đơn đa dòng tự tính thuế suất · Popup chọn NNT / Mẫu HĐ / Khách hàng / Hàng hóa · Ký số &amp; Phát hành CQT</div>
+            <h2 className="card-title">Quản lý Hóa đơn Điện tử</h2>
+            <div className="muted">Lập hóa đơn đa dòng tự tính thuế suất · Chọn CKS thực từ hồ sơ NNT · Ký số, phát hành CQT &amp; xử lý sai sót TT78</div>
           </div>
           <div className="row">
             <button className="btn ghost sm" disabled={rows.length === 0} onClick={() => downloadCsvRows('hoa_don_dien_tu.csv', rows)}>
@@ -143,19 +161,19 @@ export default function InvoicesPage() {
                 <tr key={i.id} className="clickable" onClick={() => setOpenId(i.id)}>
                   <td className="mono">{i.formNo || '1'} / <b>{i.symbol}</b></td>
                   <td className="mono"><b>{i.no || '—'}</b></td>
-                  <td>{fmtDate(i.issuedDate)}</td>
+                  <td className="tnum">{fmtDate(i.issuedDate)}</td>
                   <td className="mono">{i.nntMst || '—'}</td>
                   <td>
                     <div><b>{i.buyerName}</b></div>
                     {i.buyerMst && <div className="muted mono" style={{ fontSize: 11.5 }}>MST: {i.buyerMst}</div>}
                   </td>
-                  <td className="right">{fmtMoney(i.amount)}</td>
-                  <td className="right">{fmtMoney(i.vat)}</td>
-                  <td className="right"><b>{fmtMoney(i.total)}</b></td>
+                  <td className="right tnum">{fmtMoney(i.amount)}</td>
+                  <td className="right tnum">{fmtMoney(i.vat)}</td>
+                  <td className="right tnum"><b>{fmtMoney(i.total)}</b></td>
                   <td className="mono">{i.tctCode || '—'}</td>
                   <td><StatusBadge value={i.status} textOverride={i.statusText} cssOverride={i.statusCss} /></td>
                   <td>
-                    <button className="btn ghost xs" onClick={e => { e.stopPropagation(); setOpenId(i.id) }}>Chi tiết / Phát hành</button>
+                    <button type="button" className="btn ghost xs" onClick={e => { e.stopPropagation(); setOpenId(i.id) }}>Chi tiết / Xử lý</button>
                   </td>
                 </tr>
               ))}
@@ -181,7 +199,8 @@ export default function InvoicesPage() {
       {openId && (
         <InvoiceDetailModal
           id={openId}
-          onClose={() => setOpenId(null)}
+          onClose={closeDetail}
+          onOpenInvoice={(nextId) => setOpenId(nextId)}
           onChanged={(text) => { if (text) flash(true, text); load(filter) }}
         />
       )}
@@ -211,16 +230,38 @@ function InvoiceCreateModal({ initialVatMode = 'NVAT', onClose, onSaved }) {
     declareNo: '',
     declareDate: '',
   })
+  const [nnts, setNnts] = useState([])
+  const [cksList, setCksList] = useState([])
+  const [selectedCa, setSelectedCa] = useState('')
   const [lines, setLines] = useState([emptyLine()])
   const [pickerRowIdx, setPickerRowIdx] = useState(null)
   const [apiCalc, setApiCalc] = useState(null)
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState('')
 
+  const loadCksForNnt = async (nntObj) => {
+    if (!nntObj?.id) { setCksList([]); setSelectedCa(''); return }
+    try {
+      const res = await api.nntCksList(nntObj.id)
+      const list = res.items || []
+      setCksList(list)
+      const preferred = list.find(c => c.flagActive === '1') || list[0]
+      setSelectedCa(preferred?.caNumber || nntObj.caNumber || '')
+    } catch {
+      setCksList([])
+      setSelectedCa(nntObj.caNumber || '')
+    }
+  }
+
   useEffect(() => {
     api.nnts().then(r => {
-      const reg = (r.items || []).find(n => n.regStatus === 2) || (r.items || [])[0]
-      if (reg) setForm(f => ({ ...f, sellerMst: reg.mst, sellerName: reg.name }))
+      const list = r.items || []
+      setNnts(list)
+      const reg = list.find(n => n.regStatus === 2) || list[0]
+      if (reg) {
+        setForm(f => ({ ...f, sellerMst: reg.mst, sellerName: reg.name }))
+        loadCksForNnt(reg)
+      }
     }).catch(() => {})
     api.tempInvoices().then(r => {
       const tpl = (r.items || []).find(t => t.status === 'ISSUED') || (r.items || [])[0]
@@ -309,7 +350,10 @@ function InvoiceCreateModal({ initialVatMode = 'NVAT', onClose, onSaved }) {
       }
       if (issueNow && createdId) {
         await api.invoiceProvideNo(createdId).catch(() => {})
-        const signed = await api.invoiceSign(createdId, { serialNumberCa: '5401000123456789ABCDEF' })
+        const signed = await api.invoiceSign(createdId, {
+          signedDate: todayIso(),
+          serialNumberCa: selectedCa.trim() || undefined,
+        })
         onSaved(`${saved.msg} — ${signed.msg}`, createdId)
       } else {
         onSaved(saved.msg || 'Đã lập hóa đơn thành công!', createdId)
@@ -320,7 +364,7 @@ function InvoiceCreateModal({ initialVatMode = 'NVAT', onClose, onSaved }) {
 
   return (
     <Modal
-      title="Lập Hóa đơn điện tử Đa dòng (NVAT / 1VAT)"
+      title="Lập Hóa đơn Điện tử Đa dòng (NVAT / 1VAT)"
       size="xl"
       onClose={onClose}
       footer={
@@ -329,38 +373,60 @@ function InvoiceCreateModal({ initialVatMode = 'NVAT', onClose, onSaved }) {
             Tiền hàng: <b>{fmtMoney(totals.amount)}</b> · VAT: <b>{fmtMoney(totals.vat)}</b> · Tổng thanh toán: <b style={{ color: 'var(--primary)' }}>{fmtMoney(grandTotal)}</b>
           </span>
           <button type="button" className="btn gray" onClick={onClose}>Hủy</button>
-          <button type="button" className="btn ghost" onClick={runPreviewCalc} disabled={saving}>Tính kiểm tra API</button>
+          <button type="button" className="btn ghost" onClick={runPreviewCalc} disabled={saving}>Kiểm tra tính thuế</button>
           <button type="button" className="btn warning" onClick={() => saveInvoice(false)} disabled={saving}>
             {saving ? 'Đang lưu...' : 'Lưu Nháp'}
           </button>
           <button type="button" className="btn success" onClick={() => saveInvoice(true)} disabled={saving}>
-            {saving ? 'Đang xử lý...' : 'Lưu & Phát hành gửi CQT'}
+            {saving ? 'Đang xử lý...' : 'Lưu, Ký CKS & Gửi CQT'}
           </button>
         </>
       }
     >
       {err && <Flash msg={{ ok: false, text: err }} onClose={() => setErr('')} />}
 
-      <div className="section-h">1. Đơn vị phát hành (Người bán) &amp; Mẫu hóa đơn</div>
+      <div className="section-h">1. Đơn vị phát hành, Mẫu hóa đơn &amp; Chứng thư số (CKS)</div>
       <div className="form-grid">
         <PickerField
           label="Người nộp thuế (MST bán)"
           type="nnt"
           required
           value={form.sellerMst}
-          onChange={v => setForm(f => ({ ...f, sellerMst: v }))}
-          onPickRow={row => setForm(f => ({
-            ...f,
-            sellerMst: getPropCI(row, 'mst') || f.sellerMst,
-            sellerName: getPropCI(row, 'name') || f.sellerName,
-          }))}
+          onChange={v => {
+            setForm(f => ({ ...f, sellerMst: v }))
+            const match = nnts.find(n => n.mst === v)
+            if (match) loadCksForNnt(match)
+          }}
+          onPickRow={row => {
+            const mst = getPropCI(row, 'mst') || form.sellerMst
+            setForm(f => ({
+              ...f,
+              sellerMst: mst,
+              sellerName: getPropCI(row, 'name') || f.sellerName,
+            }))
+            loadCksForNnt({ id: getPropCI(row, 'id'), caNumber: getPropCI(row, 'caNumber') })
+          }}
         />
         <div>
           <label>Tên đơn vị bán</label>
           <input value={form.sellerName} readOnly />
         </div>
+        <div>
+          <label>Chứng thư số ký (CKS của NNT)</label>
+          {cksList.length > 0 ? (
+            <select value={selectedCa} onChange={e => setSelectedCa(e.target.value)}>
+              {cksList.map(c => (
+                <option key={c.id} value={c.caNumber}>
+                  {c.caOrg || 'CA'} · {c.caNumber} {c.flagActive === '1' ? '(Đang hiệu lực)' : '(Ngưng)'}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <input value={selectedCa} onChange={e => setSelectedCa(e.target.value)} placeholder="Tự động lấy từ hồ sơ NNT hoặc nhập Serial CA" />
+          )}
+        </div>
         <PickerField
-          label="Mẫu hóa đơn (TInvoiceCode)"
+          label="Mẫu hóa đơn"
           type="tempInvoice"
           required
           value={form.tInvoiceCode}
@@ -381,12 +447,11 @@ function InvoiceCreateModal({ initialVatMode = 'NVAT', onClose, onSaved }) {
           </select>
         </div>
         <div>
-          <label>Mẫu số</label>
-          <input value={form.formNo} onChange={e => setForm(f => ({ ...f, formNo: e.target.value }))} />
-        </div>
-        <div>
-          <label>Ký hiệu</label>
-          <input value={form.symbol} onChange={e => setForm(f => ({ ...f, symbol: e.target.value }))} />
+          <label>Mẫu số / Ký hiệu</label>
+          <div style={{ display: 'flex', gap: 6 }}>
+            <input style={{ width: 64 }} value={form.formNo} onChange={e => setForm(f => ({ ...f, formNo: e.target.value }))} />
+            <input value={form.symbol} onChange={e => setForm(f => ({ ...f, symbol: e.target.value }))} />
+          </div>
         </div>
       </div>
 
@@ -537,21 +602,37 @@ function InvoiceCreateModal({ initialVatMode = 'NVAT', onClose, onSaved }) {
   )
 }
 
-function InvoiceDetailModal({ id, onClose, onChanged }) {
+function InvoiceDetailModal({ id, onClose, onOpenInvoice, onChanged }) {
+  const nav = useNavigate()
   const [data, setData] = useState(null)
+  const [cksList, setCksList] = useState([])
+  const [selectedCa, setSelectedCa] = useState('')
+  const [signedDate, setSignedDate] = useState(todayIso())
   const [msg, setMsg] = useState(null)
   const [busy, setBusy] = useState(false)
-  const [viewMode, setViewMode] = useState('detail')
+  const [viewMode, setViewMode] = useState('detail') // 'detail' | 'print'
+  const [subModal, setSubModal] = useState(null) // null | 'edit' | 'adj' | 'replace' | '04ss' | 'email'
 
   const load = async () => {
     try {
       const r = await api.invoiceView(id)
       setData(r)
+      if (r?.invoice?.nntId) {
+        try {
+          const cksRes = await api.nntCksList(r.invoice.nntId)
+          const list = cksRes.items || []
+          setCksList(list)
+          const active = list.find(c => c.flagActive === '1') || list[0]
+          setSelectedCa(prev => prev || r.invoice.serialNumberCa || active?.caNumber || r.seller?.caNumber || '')
+        } catch {
+          setCksList([])
+        }
+      }
     } catch (e) {
       setMsg({ ok: false, text: e.message })
     }
   }
-  useEffect(() => { load() }, [id])
+  useEffect(() => { setSubModal(null); setViewMode('detail'); load() }, [id])
 
   const act = async (fn, label) => {
     setBusy(true); setMsg(null)
@@ -581,6 +662,8 @@ function InvoiceDetailModal({ id, onClose, onChanged }) {
     : i.no ? 1
     : 0
 
+  const activeCert = cksList.find(c => c.caNumber === (i.serialNumberCa || selectedCa)) || cksList[0]
+
   return (
     <Modal
       title={`Hóa đơn ${i.symbol} · Số ${i.no || 'Chưa cấp'} (${i.invoiceCode || '#' + i.id})`}
@@ -589,35 +672,52 @@ function InvoiceDetailModal({ id, onClose, onChanged }) {
       footer={
         <>
           <button type="button" className="btn ghost sm" onClick={() => setViewMode(m => m === 'print' ? 'detail' : 'print')}>
-            <Icon name="printer" size={14} /> {viewMode === 'print' ? 'Xem thông tin nghiệp vụ' : 'Xem bản thể hiện in A4'}
+            <Icon name="printer" size={14} /> {viewMode === 'print' ? 'Thông tin nghiệp vụ' : 'Xem bản thể hiện A4'}
           </button>
           {viewMode === 'print' && (
             <button type="button" className="btn sm" onClick={() => window.print()}>
-              <Icon name="printer" size={14} /> In Hóa đơn
+              <Icon name="printer" size={14} /> In A4
             </button>
           )}
           <a className="btn ghost sm" href={`/api/v1/invoices/${i.id}/xml`} target="_blank" rel="noreferrer">Tải XML</a>
           <a className="btn ghost sm" href={`/api/v1/invoices/${i.id}/pdf`} target="_blank" rel="noreferrer">Tải PDF</a>
+          {i.tctCode && (
+            <button type="button" className="btn ghost sm" onClick={() => { onClose(); nav(`/lookup?code=${encodeURIComponent(i.tctCode)}`) }}>
+              <Icon name="qr" size={14} /> Tra cứu CQT
+            </button>
+          )}
+          {i.status === 0 && !i.isLocked && (
+            <button type="button" className="btn ghost sm" onClick={() => setSubModal('edit')}>Sửa nháp</button>
+          )}
           {(i.status === 0 || i.status === 3) && (
             <>
-              <button className="btn gray sm" disabled={busy} onClick={() => act(() => api.invoiceProvideNo(i.id), 'Cấp số HĐ')}>Cấp số HĐ</button>
-              <button className="btn warning sm" disabled={busy} onClick={() => act(() => api.invoiceSign(i.id, { serialNumberCa: '5401000123456789ABCDEF' }), 'Ký & Phát hành CQT')}>Ký &amp; Phát hành</button>
-              <button className="btn success sm" disabled={busy} onClick={() => act(() => api.invoiceTransmit(i.id), 'Gửi CQT')}>Gửi trực tiếp CQT</button>
+              <button type="button" className="btn gray sm" disabled={busy} onClick={() => act(() => api.invoiceProvideNo(i.id), 'Cấp số HĐ')}>Cấp số HĐ</button>
+              <button type="button" className="btn warning sm" disabled={busy} onClick={() => act(() => api.invoiceSign(i.id, { signedDate, serialNumberCa: selectedCa.trim() || undefined }), 'Ký CKS & Phát hành CQT')}>
+                Ký CKS &amp; Phát hành
+              </button>
+              <button type="button" className="btn success sm" disabled={busy} onClick={() => act(() => api.invoiceTransmit(i.id), 'Truyền TCT')}>Gửi TCT</button>
             </>
           )}
           {i.status === 2 && (
             <>
-              <button className="btn ghost sm" disabled={busy} onClick={() => act(() => api.invoiceCopy(i.id), 'Nhân bản HĐ')}>Nhân bản HĐ</button>
-              <button className="btn danger sm" disabled={busy} onClick={() => act(() => api.invoiceCancel(i.id), 'Hủy HĐ')}>Hủy HĐ</button>
+              <button type="button" className="btn ghost sm" disabled={busy} onClick={() => setSubModal('adj')}>Lập HĐ Điều chỉnh</button>
+              <button type="button" className="btn ghost sm" disabled={busy} onClick={() => setSubModal('replace')}>Lập HĐ Thay thế</button>
+              <button type="button" className="btn ghost sm" disabled={busy} onClick={() => setSubModal('04ss')}>TB 04/SS-HĐĐT</button>
+              <button type="button" className="btn ghost sm" disabled={busy} onClick={() => setSubModal('email')}>Gửi lại Email</button>
+              <button type="button" className="btn ghost sm" disabled={busy} onClick={() => act(() => api.invoiceCopy(i.id), 'Nhân bản HĐ')}>Nhân bản</button>
+              <button type="button" className="btn danger sm" disabled={busy} onClick={() => act(() => api.invoiceCancel(i.id), 'Hủy HĐ')}>Hủy HĐ</button>
             </>
           )}
-          <button className="btn gray sm" onClick={onClose}>Đóng</button>
+          {i.status === 3 && (
+            <button type="button" className="btn ghost sm" disabled={busy} onClick={() => setSubModal('04ss')}>TB 04/SS-HĐĐT</button>
+          )}
+          <button type="button" className="btn gray sm" onClick={onClose}>Đóng</button>
         </>
       }
     >
       <div className="no-print">
         <Flash msg={msg} onClose={() => setMsg(null)} />
-        <WorkflowStepper steps={['Nháp', 'Cấp số', 'Ký số', 'Gửi CQT', 'Cấp mã']} currentIdx={stepIdx} />
+        <WorkflowStepper steps={['Nháp', 'Cấp số', 'Ký CKS', 'Gửi TCT', 'Cấp mã 202']} currentIdx={stepIdx} />
       </div>
 
       {viewMode === 'print' ? (
@@ -682,7 +782,8 @@ function InvoiceDetailModal({ id, onClose, onChanged }) {
             <div className="print-stamp">
               <div><b>Signature Valid</b></div>
               <div>Ký bởi: {i.nnt}</div>
-              <div>CA: {i.serialNumberCa || 'VNPT-CA Enterprise'}</div>
+              <div>Tổ chức CA: {activeCert?.caOrg || data.seller?.caOrg || 'Chứng thư số Doanh nghiệp'}</div>
+              <div>Serial CA: <span className="mono">{i.serialNumberCa || activeCert?.caNumber || 'Chưa gắn CKS'}</span></div>
               <div>Ngày ký: {i.signedDate ? fmtDateTime(i.signedDate) : fmtDate(i.issuedDate)}</div>
             </div>
           </div>
@@ -691,10 +792,36 @@ function InvoiceDetailModal({ id, onClose, onChanged }) {
         <>
           <div className="row" style={{ marginBottom: 12, flexWrap: 'wrap' }}>
             <StatusBadge value={i.status} textOverride={i.statusText} cssOverride={i.statusCss} />
+            {i.sourceInvoiceCode && i.sourceInvoiceCode !== 'INVOICEROOT' && (
+              <span className="pill">{i.sourceInvoiceCode === 'INVOICEADJ' ? `HĐ Điều chỉnh (${i.invoiceAdjType})` : 'HĐ Thay thế'} · Gốc: {i.refNo || i.invoiceNoRoot}</span>
+            )}
             {i.tctCode && <span className="pill mono">Mã CQT: {i.tctCode}</span>}
             {i.serialNumberCa && <span className="pill mono">CA: {i.serialNumberCa}</span>}
             {i.signedDate && <span className="pill">Ký lúc: {fmtDateTime(i.signedDate)}</span>}
           </div>
+
+          {(i.status === 0 || i.status === 3) && (
+            <div className="filter-bar" style={{ marginBottom: 14 }}>
+              <div className="f-item" style={{ flex: 2, minWidth: 260 }}>
+                <label>Chọn Chứng thư số ký điện tử (CKS của {i.nntMst})</label>
+                {cksList.length > 0 ? (
+                  <select value={selectedCa} onChange={e => setSelectedCa(e.target.value)}>
+                    {cksList.map(c => (
+                      <option key={c.id} value={c.caNumber}>
+                        {c.caOrg || 'CA'} · {c.caNumber} ({c.caEffDTimeUtcStart?.slice(0, 10) || '—'} → {c.caEffDTimeUtcEnd?.slice(0, 10) || '—'})
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input value={selectedCa} onChange={e => setSelectedCa(e.target.value)} placeholder="Serial chứng thư số (lấy từ hồ sơ NNT nếu bỏ trống)" />
+                )}
+              </div>
+              <div className="f-item" style={{ maxWidth: 170 }}>
+                <label>Ngày ký điện tử</label>
+                <input type="date" value={signedDate} onChange={e => setSignedDate(e.target.value)} />
+              </div>
+            </div>
+          )}
 
           <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start', flexWrap: 'wrap' }}>
             <div className="dl" style={{ flex: 1, minWidth: 320 }}>
@@ -702,10 +829,10 @@ function InvoiceDetailModal({ id, onClose, onChanged }) {
               <div className="dl-item"><span className="k">Người mua</span><span className="v">{i.buyerName} {i.buyerMst ? `· MST ${i.buyerMst}` : ''}</span></div>
               <div className="dl-item"><span className="k">Địa chỉ người mua</span><span className="v">{i.buyerAddress || '—'}</span></div>
               <div className="dl-item"><span className="k">Email / Hình thức TT</span><span className="v">{i.emailSend || '—'} · {i.paymentMethodCode || 'TMCK'}</span></div>
-              <div className="dl-item"><span className="k">Tiền hàng chưa VAT</span><span className="v">{fmtMoney(tax.totalWithoutTax ?? i.amount)}</span></div>
-              <div className="dl-item"><span className="k">Tổng thuế GTGT</span><span className="v">{fmtMoney(tax.totalTax ?? i.vat)}</span></div>
-              <div className="dl-item"><span className="k">Tổng thanh toán</span><span className="v" style={{ color: 'var(--brand)' }}>{fmtMoney(tax.totalPayment ?? i.total)}</span></div>
-              <div className="dl-item"><span className="k">Ngày lập</span><span className="v">{fmtDate(i.issuedDate)}</span></div>
+              <div className="dl-item"><span className="k">Tiền hàng chưa VAT</span><span className="v tnum">{fmtMoney(tax.totalWithoutTax ?? i.amount)}</span></div>
+              <div className="dl-item"><span className="k">Tổng thuế GTGT</span><span className="v tnum">{fmtMoney(tax.totalTax ?? i.vat)}</span></div>
+              <div className="dl-item"><span className="k">Tổng thanh toán</span><span className="v tnum" style={{ color: 'var(--brand)' }}>{fmtMoney(tax.totalPayment ?? i.total)}</span></div>
+              <div className="dl-item"><span className="k">Ngày lập</span><span className="v tnum">{fmtDate(i.issuedDate)}</span></div>
             </div>
             {data.qrDataUri && (
               <div style={{ textAlign: 'center', border: '1px solid var(--border)', borderRadius: 8, padding: 8, background: '#fff' }}>
@@ -742,16 +869,16 @@ function InvoiceDetailModal({ id, onClose, onChanged }) {
                 {details.length === 0 && <tr><td colSpan={10} className="center muted">Hóa đơn 1 dòng tổng hợp (không có bảng chi tiết).</td></tr>}
                 {details.map((d, idx) => (
                   <tr key={idx}>
-                    <td className="center">{d.stt || idx + 1}</td>
+                    <td className="center tnum">{d.stt || idx + 1}</td>
                     <td><span className="pill">{d.invoiceDtlType}</span></td>
                     <td><b>{d.specName}</b> {d.specCode ? <span className="muted mono">({d.specCode})</span> : ''}</td>
                     <td>{d.unitName || '—'}</td>
-                    <td className="right">{d.qty}</td>
-                    <td className="right">{fmtMoney(d.unitPrice)}</td>
-                    <td className="right">{fmtMoney(d.valInvoice)}</td>
+                    <td className="right tnum">{d.qty}</td>
+                    <td className="right tnum">{fmtMoney(d.unitPrice)}</td>
+                    <td className="right tnum">{fmtMoney(d.valInvoice)}</td>
                     <td>{d.vatDesc || d.vatRateCode}</td>
-                    <td className="right">{fmtMoney(d.valTax)}</td>
-                    <td className="right"><b>{fmtMoney(d.valAfterTax)}</b></td>
+                    <td className="right tnum">{fmtMoney(d.valTax)}</td>
+                    <td className="right tnum"><b>{fmtMoney(d.valAfterTax)}</b></td>
                   </tr>
                 ))}
               </tbody>
@@ -768,7 +895,7 @@ function InvoiceDetailModal({ id, onClose, onChanged }) {
                 {msgs.length === 0 && <tr><td colSpan={4} className="center muted">Chưa phát sinh thông điệp CQT.</td></tr>}
                 {msgs.map((m, idx) => (
                   <tr key={idx}>
-                    <td>{fmtDateTime(m.createdAt)}</td>
+                    <td className="tnum">{fmtDateTime(m.createdAt)}</td>
                     <td><span className={`badge ${m.dir === 'TCT phản hồi' ? 'success' : 'info'}`}>{m.dir}</span></td>
                     <td className="mono">{m.code || '—'}</td>
                     <td>{m.text}</td>
@@ -779,6 +906,359 @@ function InvoiceDetailModal({ id, onClose, onChanged }) {
           </div>
         </>
       )}
+
+      {subModal === 'edit' && (
+        <InvoiceEditDraftModal
+          invoice={i}
+          onClose={() => setSubModal(null)}
+          onSaved={async (text) => { setSubModal(null); setMsg({ ok: true, text }); await load(); onChanged(text) }}
+        />
+      )}
+
+      {(subModal === 'adj' || subModal === 'replace') && (
+        <InvoiceSsModal
+          mode={subModal === 'adj' ? 'INVOICEADJ' : 'INVOICEREPLACE'}
+          sourceInvoice={i}
+          sourceDetails={details}
+          onClose={() => setSubModal(null)}
+          onSaved={(text, newId) => {
+            setSubModal(null)
+            onChanged(text)
+            if (newId) onOpenInvoice(newId)
+          }}
+        />
+      )}
+
+      {subModal === '04ss' && (
+        <ErrorNotice04Modal
+          invoice={i}
+          onClose={() => setSubModal(null)}
+          onSaved={(text) => { setSubModal(null); setMsg({ ok: true, text }); onChanged(text) }}
+        />
+      )}
+
+      {subModal === 'email' && (
+        <ResendEmailModal
+          invoice={i}
+          onClose={() => setSubModal(null)}
+          onSent={(text) => { setSubModal(null); setMsg({ ok: true, text }); onChanged(text) }}
+        />
+      )}
+    </Modal>
+  )
+}
+
+function InvoiceEditDraftModal({ invoice, onClose, onSaved }) {
+  const [f, setF] = useState({
+    buyerName: invoice.buyerName || '',
+    buyerMst: invoice.buyerMst || '',
+    buyerAddress: invoice.buyerAddress || '',
+    emailSend: invoice.emailSend || invoice.customerNntEmail || '',
+    paymentMethodCode: invoice.paymentMethodCode || 'TMCK',
+    remark: invoice.remark || '',
+  })
+  const [saving, setSaving] = useState(false)
+  const [err, setErr] = useState('')
+
+  const submit = async (e) => {
+    e.preventDefault()
+    if (!f.buyerName.trim()) return setErr('Tên người mua không được để trống.')
+    setSaving(true); setErr('')
+    try {
+      const r = await api.invoiceUpdatePartial(invoice.id, f)
+      onSaved(r.msg || 'Đã cập nhật thông tin hóa đơn nháp.')
+    } catch (ex) { setErr(ex.message) }
+    finally { setSaving(false) }
+  }
+
+  return (
+    <Modal
+      title={`Sửa thông tin Hóa đơn nháp ${invoice.symbol}-${invoice.no || 'Chưa cấp'}`}
+      top
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" className="btn gray sm" onClick={onClose}>Hủy</button>
+          <button type="submit" form="edit-draft-form" className="btn sm" disabled={saving}>{saving ? 'Đang lưu...' : 'Lưu cập nhật'}</button>
+        </>
+      }
+    >
+      <form id="edit-draft-form" onSubmit={submit}>
+        {err && <Flash msg={{ ok: false, text: err }} onClose={() => setErr('')} />}
+        <div className="form-grid">
+          <div><label>Tên người mua *</label><input value={f.buyerName} onChange={e => setF({ ...f, buyerName: e.target.value })} required /></div>
+          <div><label>MST người mua</label><input value={f.buyerMst} onChange={e => setF({ ...f, buyerMst: e.target.value })} /></div>
+          <div><label>Địa chỉ</label><input value={f.buyerAddress} onChange={e => setF({ ...f, buyerAddress: e.target.value })} /></div>
+          <div><label>Email nhận HĐ</label><input value={f.emailSend} onChange={e => setF({ ...f, emailSend: e.target.value })} /></div>
+          <div>
+            <label>Hình thức TT</label>
+            <select value={f.paymentMethodCode} onChange={e => setF({ ...f, paymentMethodCode: e.target.value })}>
+              <option value="TMCK">TM/CK</option>
+              <option value="TM">Tiền mặt</option>
+              <option value="CK">Chuyển khoản</option>
+            </select>
+          </div>
+          <div><label>Ghi chú</label><input value={f.remark} onChange={e => setF({ ...f, remark: e.target.value })} /></div>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+
+function InvoiceSsModal({ mode, sourceInvoice, sourceDetails = [], onClose, onSaved }) {
+  const isAdj = mode === 'INVOICEADJ'
+  const [f, setF] = useState({
+    invoiceAdjType: isAdj ? 'ADJINCREASE' : 'NORMAL',
+    deleteReason: isAdj ? `Điều chỉnh cho hóa đơn ${sourceInvoice.symbol}-${sourceInvoice.no}` : `Thay thế cho hóa đơn ${sourceInvoice.symbol}-${sourceInvoice.no}`,
+    buyerName: sourceInvoice.buyerName || '',
+    buyerMst: sourceInvoice.buyerMst || '',
+    buyerAddress: sourceInvoice.buyerAddress || '',
+    emailSend: sourceInvoice.emailSend || sourceInvoice.customerNntEmail || '',
+  })
+  const [lines, setLines] = useState(() =>
+    sourceDetails.length > 0
+      ? sourceDetails.map(d => ({
+          invoiceDtlType: d.invoiceDtlType || 'GOODS',
+          specName: d.specName || '',
+          unitName: d.unitName || 'Chiếc',
+          qty: d.qty ?? 1,
+          unitPrice: d.unitPrice ?? 0,
+          vatRateCode: d.vatRateCode || 'VAT10',
+          vatRate: d.vatRate ?? 10,
+        }))
+      : [{ invoiceDtlType: 'GOODS', specName: 'Điều chỉnh hàng hóa / dịch vụ', unitName: 'Gói', qty: 1, unitPrice: sourceInvoice.amount || 1000000, vatRateCode: 'VAT10', vatRate: sourceInvoice.vatRate ?? 10 }]
+  )
+  const [saving, setSaving] = useState(false)
+  const [err, setErr] = useState('')
+
+  const setLine = (idx, patch) => setLines(prev => prev.map((l, i) => i === idx ? { ...l, ...patch } : l))
+
+  const submit = async (e) => {
+    e.preventDefault()
+    if (!f.deleteReason.trim()) return setErr('Vui lòng nhập lý do điều chỉnh / thay thế.')
+    setSaving(true); setErr('')
+    try {
+      const payload = {
+        nntId: sourceInvoice.nntId,
+        invoiceType: sourceInvoice.invoiceType || '01GTKT',
+        tInvoiceCode: sourceInvoice.tInvoiceCode || 'MAU_NVAT_001',
+        formNo: sourceInvoice.formNo || '1',
+        symbol: sourceInvoice.symbol || '1C26TAA',
+        sourceInvoiceCode: mode,
+        invoiceAdjType: isAdj ? f.invoiceAdjType : 'NORMAL',
+        refNo: sourceInvoice.invoiceCode || sourceInvoice.tctCode,
+        invoiceNoRoot: sourceInvoice.no,
+        deleteReason: f.deleteReason.trim(),
+        buyerName: f.buyerName.trim(),
+        buyerMst: f.buyerMst.trim() || null,
+        buyerAddress: f.buyerAddress.trim() || null,
+        emailSend: f.emailSend.trim() || null,
+        paymentMethodCode: sourceInvoice.paymentMethodCode || 'TMCK',
+        currencyCode: sourceInvoice.currencyCode || 'VND',
+        currencyRate: sourceInvoice.currencyRate || 1,
+        details: lines.map(l => {
+          const valInv = Math.round((Number(l.qty) || 0) * (Number(l.unitPrice) || 0))
+          const vatOpt = VAT_OPTIONS.find(v => v.code === l.vatRateCode) || VAT_OPTIONS[0]
+          const valTax = Math.round(valInv * vatOpt.rate / 100)
+          return {
+            invoiceDtlType: l.invoiceDtlType,
+            specName: l.specName,
+            unitName: l.unitName,
+            qty: Number(l.qty) || 0,
+            unitPrice: Number(l.unitPrice) || 0,
+            valInvoice: valInv,
+            vatRateCode: l.vatRateCode,
+            vatRate: vatOpt.rate,
+            valTax,
+            valAfterTax: valInv + valTax,
+          }
+        }),
+      }
+      const r = await api.invoiceCreateSs(payload)
+      onSaved(r.msg || 'Đã tạo hóa đơn xử lý sai sót thành công!', r.id)
+    } catch (ex) { setErr(ex.message) }
+    finally { setSaving(false) }
+  }
+
+  return (
+    <Modal
+      title={`${isAdj ? 'Lập Hóa đơn Điều chỉnh' : 'Lập Hóa đơn Thay thế'} cho ${sourceInvoice.symbol}-${sourceInvoice.no}`}
+      size="wide"
+      top
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" className="btn gray sm" onClick={onClose}>Hủy</button>
+          <button type="submit" form="inv-ss-form" className="btn sm" disabled={saving}>
+            {saving ? 'Đang tạo...' : (isAdj ? 'Tạo HĐ Điều chỉnh' : 'Tạo HĐ Thay thế')}
+          </button>
+        </>
+      }
+    >
+      <form id="inv-ss-form" onSubmit={submit}>
+        {err && <Flash msg={{ ok: false, text: err }} onClose={() => setErr('')} />}
+        <div className="form-grid">
+          {isAdj && (
+            <div>
+              <label>Tính chất điều chỉnh</label>
+              <select value={f.invoiceAdjType} onChange={e => setF({ ...f, invoiceAdjType: e.target.value })}>
+                <option value="ADJINCREASE">Điều chỉnh tăng</option>
+                <option value="ADJDESCREASE">Điều chỉnh giảm</option>
+                <option value="ADJ_INFO">Điều chỉnh thông tin</option>
+              </select>
+            </div>
+          )}
+          <div><label>Hóa đơn gốc (RefNo)</label><input value={sourceInvoice.invoiceCode || sourceInvoice.tctCode || ''} readOnly /></div>
+          <div style={{ gridColumn: '1 / -1' }}><label>Lý do / Biên bản thỏa thuận *</label><input value={f.deleteReason} onChange={e => setF({ ...f, deleteReason: e.target.value })} required /></div>
+          <div><label>Tên người mua</label><input value={f.buyerName} onChange={e => setF({ ...f, buyerName: e.target.value })} required /></div>
+          <div><label>MST người mua</label><input value={f.buyerMst} onChange={e => setF({ ...f, buyerMst: e.target.value })} /></div>
+        </div>
+        <div className="table-wrap">
+          <table className="lines-tbl">
+            <thead><tr><th>Tên hàng hóa / dịch vụ</th><th style={{ width: 80 }}>SL</th><th style={{ width: 130 }}>Đơn giá</th><th style={{ width: 90 }}>Thuế suất</th></tr></thead>
+            <tbody>
+              {lines.map((l, idx) => (
+                <tr key={idx}>
+                  <td><input value={l.specName} onChange={e => setLine(idx, { specName: e.target.value })} required /></td>
+                  <td><input type="number" step="any" value={l.qty} onChange={e => setLine(idx, { qty: e.target.value })} /></td>
+                  <td><input type="number" step="any" value={l.unitPrice} onChange={e => setLine(idx, { unitPrice: e.target.value })} /></td>
+                  <td>
+                    <select value={l.vatRateCode} onChange={e => setLine(idx, { vatRateCode: e.target.value })}>
+                      {VAT_OPTIONS.map(v => <option key={v.code} value={v.code}>{v.label}</option>)}
+                    </select>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+
+function ErrorNotice04Modal({ invoice, onClose, onSaved }) {
+  const [f, setF] = useState({
+    lhdclQuan: '4',
+    soThongBao: `04SS-${Date.now().toString().slice(-6)}`,
+    ngayThongBao: todayIso(),
+    remark: `Giải trình sai sót hóa đơn ${invoice.symbol}-${invoice.no}`,
+  })
+  const [saving, setSaving] = useState(false)
+  const [err, setErr] = useState('')
+
+  const submit = async (e) => {
+    e.preventDefault()
+    setSaving(true); setErr('')
+    try {
+      const r = await api.create('/mst-guitonghop/invoice-gth', {
+        mst: invoice.nntMst || '0101243150',
+        lkdLieu: 'N',
+        kdLieu: todayIso(),
+        bslThu: '0',
+        invoiceCode: invoice.invoiceCode || invoice.tctCode || `INV-${invoice.id}`,
+        sign: invoice.symbol,
+        formNo: invoice.formNo || '1',
+        invoiceNo: invoice.no,
+        invoiceDateUTC: (invoice.issuedDate || '').slice(0, 10),
+        customerNNTBuyerName: invoice.buyerName,
+        customerMST: invoice.buyerMst,
+        totalValInvoice: invoice.amount || 0,
+        totalValVAT: invoice.vat || 0,
+        totalValPmt: invoice.total || 0,
+        tThai: '1',
+        lhdclQuan: f.lhdclQuan,
+        soThongBao: f.soThongBao,
+        ngayThongBao: f.ngayThongBao,
+        remark: f.remark,
+      })
+      onSaved(r?.msg || `Đã lập Thông báo sai sót 04/SS-HĐĐT (${f.soThongBao}) thành công!`)
+    } catch (ex) { setErr(ex.message) }
+    finally { setSaving(false) }
+  }
+
+  return (
+    <Modal
+      title={`Lập Thông báo Sai sót Mẫu 04/SS-HĐĐT — ${invoice.symbol}-${invoice.no}`}
+      top
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" className="btn gray sm" onClick={onClose}>Hủy</button>
+          <button type="submit" form="err04-form" className="btn sm" disabled={saving}>{saving ? 'Đang gửi...' : 'Lập & Gửi TB 04/SS'}</button>
+        </>
+      }
+    >
+      <form id="err04-form" onSubmit={submit}>
+        {err && <Flash msg={{ ok: false, text: err }} onClose={() => setErr('')} />}
+        <div className="form-grid">
+          <div><label>Số thông báo *</label><input value={f.soThongBao} onChange={e => setF({ ...f, soThongBao: e.target.value })} required /></div>
+          <div><label>Ngày thông báo *</label><input type="date" value={f.ngayThongBao} onChange={e => setF({ ...f, ngayThongBao: e.target.value })} required /></div>
+          <div>
+            <label>Tính chất xử lý sai sót</label>
+            <select value={f.lhdclQuan} onChange={e => setF({ ...f, lhdclQuan: e.target.value })}>
+              <option value="1">1 — Hủy hóa đơn điện tử</option>
+              <option value="2">2 — Điều chỉnh hóa đơn</option>
+              <option value="3">3 — Thay thế hóa đơn</option>
+              <option value="4">4 — Giải trình với Cơ quan Thuế</option>
+            </select>
+          </div>
+          <div><label>Lý do / Diễn giải *</label><input value={f.remark} onChange={e => setF({ ...f, remark: e.target.value })} required /></div>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+
+function ResendEmailModal({ invoice, onClose, onSent }) {
+  const [f, setF] = useState({
+    recipientEmail: invoice.emailSend || invoice.customerNntEmail || '',
+    companyName: invoice.buyerName || '',
+  })
+  const [sending, setSending] = useState(false)
+  const [err, setErr] = useState('')
+
+  const submit = async (e) => {
+    e.preventDefault()
+    if (!f.recipientEmail.trim()) return setErr('Vui lòng nhập email người nhận.')
+    setSending(true); setErr('')
+    try {
+      const r = await api.emailTemplateRender({
+        templateCode: 'TPL_ISSUE_INVOICE',
+        recipientEmail: f.recipientEmail.trim(),
+        companyName: f.companyName.trim(),
+        mst: invoice.nntMst || '0101243150',
+        formNo: invoice.formNo || '1',
+        symbol: invoice.symbol || '1C26TAA',
+        invoiceNo: invoice.no || '',
+        lookupCode: invoice.tctCode || invoice.invoiceCode || '',
+        dispatchLog: true,
+      })
+      onSent(r.msg || `Đã gửi lại email hóa đơn tới ${f.recipientEmail}!`)
+    } catch (ex) { setErr(ex.message) }
+    finally { setSending(false) }
+  }
+
+  return (
+    <Modal
+      title={`Gửi lại Email Hóa đơn ${invoice.symbol}-${invoice.no}`}
+      top
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" className="btn gray sm" onClick={onClose}>Hủy</button>
+          <button type="submit" form="resend-mail-form" className="btn success sm" disabled={sending}>{sending ? 'Đang gửi...' : 'Gửi Email ngay'}</button>
+        </>
+      }
+    >
+      <form id="resend-mail-form" onSubmit={submit}>
+        {err && <Flash msg={{ ok: false, text: err }} onClose={() => setErr('')} />}
+        <div className="form-grid">
+          <div><label>Email người nhận *</label><input type="email" value={f.recipientEmail} onChange={e => setF({ ...f, recipientEmail: e.target.value })} required placeholder="ketoan@khachhang.vn" /></div>
+          <div><label>Tên đơn vị nhận</label><input value={f.companyName} onChange={e => setF({ ...f, companyName: e.target.value })} /></div>
+          <div><label>Mã tra cứu CQT</label><input value={invoice.tctCode || invoice.invoiceCode || ''} readOnly /></div>
+        </div>
+      </form>
     </Modal>
   )
 }

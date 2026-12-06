@@ -36,7 +36,7 @@ export default function NntsPage() {
       <div className="card">
         <div className="card-header">
           <div>
-            <h2 className="card-title">Người nộp thuế (Mst_NNT) &amp; Chữ ký số</h2>
+            <h2 className="card-title">Hồ sơ Người nộp thuế &amp; Chữ ký số</h2>
             <div className="muted">Quản lý hồ sơ doanh nghiệp, địa bàn CQT, chứng thư số (CKS), đăng ký TCT và ngừng dịch vụ</div>
           </div>
           <div className="row">
@@ -143,7 +143,7 @@ function NntCreateModal({ onClose, onSaved }) {
 
   return (
     <Modal
-      title="Thêm mới Người nộp thuế (Mst_NNT)"
+      title="Thêm mới Người nộp thuế"
       size="wide"
       onClose={onClose}
       footer={
@@ -185,6 +185,7 @@ function NntDetailModal({ nnt, onClose, onChanged }) {
   const [stopReq, setStopReq] = useState({ serviceStopReason: '1', serviceStopDetails: '' })
   const [msg, setMsg] = useState(null)
   const [saving, setSaving] = useState(false)
+  const [pickedSub, setPickedSub] = useState(null)
 
   const loadSub = async () => {
     try {
@@ -241,7 +242,7 @@ function NntDetailModal({ nnt, onClose, onChanged }) {
       <Flash msg={msg} onClose={() => setMsg(null)} />
 
       <div className="tabs">
-        <button className={`tab-btn ${tab === 'profile' ? 'active' : ''}`} onClick={() => setTab('profile')}>Thông tin Mst_NNT</button>
+        <button className={`tab-btn ${tab === 'profile' ? 'active' : ''}`} onClick={() => setTab('profile')}>Thông tin Doanh nghiệp</button>
         <button className={`tab-btn ${tab === 'cks' ? 'active' : ''}`} onClick={() => setTab('cks')}>Chữ ký số ({cksList.length})</button>
         <button className={`tab-btn ${tab === 'stop' ? 'active' : ''}`} onClick={() => setTab('stop')}>Ngừng dịch vụ ({stops.length})</button>
       </div>
@@ -289,13 +290,13 @@ function NntDetailModal({ nnt, onClose, onChanged }) {
               <tbody>
                 {cksList.length === 0 && <tr><td colSpan={6} className="center muted">Chưa có chứng thư số nào.</td></tr>}
                 {cksList.map(c => (
-                  <tr key={c.id}>
+                  <tr key={c.id} className="clickable" onClick={() => setPickedSub({ kind: 'Chữ ký số', item: c })}>
                     <td className="mono">{c.caNumber}</td>
                     <td>{c.caOrg}</td>
                     <td>{c.subject || '—'}</td>
-                    <td>{c.caEffDTimeUtcStart || '—'} → {c.caEffDTimeUtcEnd || '—'}</td>
+                    <td className="tnum">{c.caEffDTimeUtcStart || '—'} → {c.caEffDTimeUtcEnd || '—'}</td>
                     <td><StatusBadge value={c.flagActive} /></td>
-                    <td><button className="btn danger xs" onClick={() => delCks(c.id)}>Xóa</button></td>
+                    <td onClick={e => e.stopPropagation()}><button className="btn danger xs" onClick={() => delCks(c.id)}>Xóa</button></td>
                   </tr>
                 ))}
               </tbody>
@@ -327,11 +328,11 @@ function NntDetailModal({ nnt, onClose, onChanged }) {
               <tbody>
                 {stops.length === 0 && <tr><td colSpan={5} className="center muted">Chưa có yêu cầu ngừng dịch vụ.</td></tr>}
                 {stops.map(s => (
-                  <tr key={s.id}>
+                  <tr key={s.id} className="clickable" onClick={() => setPickedSub({ kind: 'Yêu cầu ngừng dịch vụ', item: s })}>
                     <td className="mono">{s.mst}</td>
                     <td>{s.serviceStopReason}</td>
                     <td>{s.serviceStopDetails}</td>
-                    <td>{fmtDate(s.reqStopDate)}</td>
+                    <td className="tnum">{fmtDate(s.reqStopDate)}</td>
                     <td><StatusBadge value={s.status} /></td>
                   </tr>
                 ))}
@@ -339,6 +340,19 @@ function NntDetailModal({ nnt, onClose, onChanged }) {
             </table>
           </div>
         </div>
+      )}
+
+      {pickedSub && (
+        <Modal title={`Chi tiết ${pickedSub.kind}`} top onClose={() => setPickedSub(null)}>
+          <div className="dl">
+            {Object.entries(pickedSub.item || {}).filter(([, v]) => v === null || typeof v !== 'object').map(([k, v]) => (
+              <div key={k} className="dl-item">
+                <span className="k">{k}</span>
+                <span className="v">{v === null || v === undefined || v === '' ? '—' : String(v)}</span>
+              </div>
+            ))}
+          </div>
+        </Modal>
       )}
     </Modal>
   )

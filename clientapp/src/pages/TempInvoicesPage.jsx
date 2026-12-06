@@ -16,6 +16,7 @@ export default function TempInvoicesPage() {
   const [loading, setLoading] = useState(false)
   const [msg, setMsg] = useState(null)
   const [showCreate, setShowCreate] = useState(false)
+  const [pickedTemp, setPickedTemp] = useState(null)
   const [groupModal, setGroupModal] = useState(null) // null | { mode: 'create' | 'update', item? }
 
   const flash = (ok, text) => { setMsg({ ok, text }); if (ok) setTimeout(() => setMsg(null), 4000) }
@@ -47,7 +48,7 @@ export default function TempInvoicesPage() {
     <div className="card">
       <div className="card-header">
         <div>
-          <h2 className="card-title">Quản lý Mẫu hóa đơn, Dải số &amp; Nhóm mẫu (Invoice_TempInvoice)</h2>
+          <h2 className="card-title">Quản lý Mẫu hóa đơn, Dải số &amp; Nhóm mẫu</h2>
           <div className="muted">Quản lý ký hiệu, dải số phát hành và thiết kế Nhóm mẫu hóa đơn kèm trường tùy chỉnh</div>
         </div>
         <div className="row">
@@ -93,7 +94,7 @@ export default function TempInvoicesPage() {
               {loading && <tr><td colSpan={9} className="center muted" style={{ padding: 20 }}>Đang tải...</td></tr>}
               {!loading && rows.length === 0 && <tr><td colSpan={9} className="center muted" style={{ padding: 20 }}>Chưa có mẫu hóa đơn.</td></tr>}
               {!loading && rows.map(t => (
-                <tr key={t.id}>
+                <tr key={t.id} className="clickable" onClick={() => setPickedTemp(t)}>
                   <td className="mono"><b>{t.tInvoiceCode}</b></td>
                   <td>{t.tInvoiceName}</td>
                   <td className="mono">{t.mst || t.nntMst || '—'}</td>
@@ -101,9 +102,10 @@ export default function TempInvoicesPage() {
                   <td className="right mono">{t.startInvoiceNo} → {t.endInvoiceNo}</td>
                   <td className="right mono">{t.qtyUsed} / <b>{t.qtyRemain}</b></td>
                   <td><StatusBadge value={t.status} /></td>
-                  <td>{fmtDate(t.effDateStart)}</td>
+                  <td className="tnum">{fmtDate(t.effDateStart)}</td>
                   <td>
-                    <div className="row">
+                    <div className="row" onClick={e => e.stopPropagation()}>
+                      <button type="button" className="btn ghost xs" onClick={() => setPickedTemp(t)}>Chi tiết</button>
                       {t.status === 'DRAFT' && (
                         <button className="btn success xs" onClick={() => act(() => api.tempInvoiceIssued(t.id), 'Phát hành mẫu')}>Phát hành</button>
                       )}
@@ -140,7 +142,7 @@ export default function TempInvoicesPage() {
             <tbody>
               {groups.length === 0 && <tr><td colSpan={8} className="center muted">Chưa có nhóm mẫu nào.</td></tr>}
               {groups.map(g => (
-                <tr key={g.id || g.invoiceTGroupCode}>
+                <tr key={g.id || g.invoiceTGroupCode} className="clickable" onClick={() => setGroupModal({ mode: 'update', item: g })}>
                   <td className="mono"><b>{g.invoiceTGroupCode}</b></td>
                   <td>{g.invoiceTGroupName}</td>
                   <td className="mono">{g.mst || '—'}</td>
@@ -148,7 +150,7 @@ export default function TempInvoicesPage() {
                   <td>{g.ttType}</td>
                   <td className="mono">{g.specPrdType}</td>
                   <td><StatusBadge value={g.flagActive} /></td>
-                  <td>
+                  <td onClick={e => e.stopPropagation()}>
                     <button className="btn ghost xs" onClick={() => setGroupModal({ mode: 'update', item: g })}>Thiết kế / Sửa</button>
                   </td>
                 </tr>
@@ -156,6 +158,39 @@ export default function TempInvoicesPage() {
             </tbody>
           </table>
         </div>
+      )}
+
+      {pickedTemp && (
+        <Modal
+          title={`Chi tiết Mẫu hóa đơn — ${pickedTemp.tInvoiceCode}`}
+          size="wide"
+          onClose={() => setPickedTemp(null)}
+          footer={
+            <>
+              {pickedTemp.status === 'DRAFT' && (
+                <button className="btn success sm" onClick={() => { act(() => api.tempInvoiceIssued(pickedTemp.id), 'Phát hành mẫu'); setPickedTemp(null) }}>Phát hành mẫu</button>
+              )}
+              {pickedTemp.status === 'ISSUED' && (
+                <button className="btn warning sm" onClick={() => { act(() => api.tempInvoiceInactive(pickedTemp.id, '0'), 'Ngưng dùng'); setPickedTemp(null) }}>Ngưng sử dụng</button>
+              )}
+              {pickedTemp.status !== 'CANCELLED' && (
+                <button className="btn danger sm" onClick={() => { act(() => api.tempInvoiceCancel(pickedTemp.id, 'Hủy từ cổng TVAN'), 'Hủy mẫu'); setPickedTemp(null) }}>Hủy mẫu</button>
+              )}
+              <button className="btn gray sm" onClick={() => setPickedTemp(null)}>Đóng</button>
+            </>
+          }
+        >
+          <div className="dl">
+            <div className="dl-item"><span className="k">Mã mẫu hóa đơn</span><span className="v mono">{pickedTemp.tInvoiceCode}</span></div>
+            <div className="dl-item"><span className="k">Tên mẫu</span><span className="v">{pickedTemp.tInvoiceName}</span></div>
+            <div className="dl-item"><span className="k">MST đơn vị</span><span className="v mono">{pickedTemp.mst || pickedTemp.nntMst || '—'}</span></div>
+            <div className="dl-item"><span className="k">Loại / Mẫu / Ký hiệu</span><span className="v mono">{pickedTemp.invoiceType} · {pickedTemp.formNo} / {pickedTemp.symbol}</span></div>
+            <div className="dl-item"><span className="k">Dải số phát hành</span><span className="v mono">{pickedTemp.startInvoiceNo} → {pickedTemp.endInvoiceNo}</span></div>
+            <div className="dl-item"><span className="k">Đã dùng / Còn lại</span><span className="v tnum">{pickedTemp.qtyUsed} / <b>{pickedTemp.qtyRemain}</b></span></div>
+            <div className="dl-item"><span className="k">Trạng thái</span><span className="v"><StatusBadge value={pickedTemp.status} /></span></div>
+            <div className="dl-item"><span className="k">Ngày hiệu lực</span><span className="v tnum">{fmtDate(pickedTemp.effDateStart)}</span></div>
+          </div>
+        </Modal>
       )}
 
       {showCreate && (
@@ -234,7 +269,7 @@ function TempGroupBuilderModal({ mode, initial, onClose, onSaved }) {
 
   return (
     <Modal
-      title={isUpdate ? `Cập nhật Nhóm mẫu: ${f.invoiceTGroupCode}` : 'Tạo mới Nhóm mẫu Hóa đơn (ViewCreate)'}
+      title={isUpdate ? `Cập nhật Nhóm mẫu: ${f.invoiceTGroupCode}` : 'Tạo mới Nhóm mẫu Hóa đơn'}
       size="xl"
       onClose={onClose}
       footer={
@@ -333,7 +368,7 @@ function TempInvoiceCreateModal({ onClose, onSaved }) {
 
   return (
     <Modal
-      title="Tạo mới Mẫu hóa đơn (Invoice_TempInvoice)"
+      title="Tạo mới Mẫu hóa đơn"
       size="wide"
       onClose={onClose}
       footer={

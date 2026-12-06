@@ -1,42 +1,351 @@
 @model Invoice
-@{ Layout = null; ViewData["Title"] = "Tra cứu hóa đơn"; }
+@{
+    Layout = null;
+    ViewData["Title"] = $"Hóa đơn {Model.Symbol}-{Model.No} — VinaTVAN · Tra cứu TT78";
+    var render = ViewBag.Render as InvoiceRenderModel;
+    var cksList = (ViewBag.CksList as IEnumerable<NntCks>)?.ToList() ?? new List<NntCks>();
+    var activeCks = cksList.FirstOrDefault(c => c.CaNumber == Model.SerialNumberCa)
+        ?? cksList.FirstOrDefault(c => c.FlagActive == "1")
+        ?? cksList.FirstOrDefault();
+    var details = Model.Details?.OrderBy(d => d.Idx).ToList() ?? new List<InvoiceDtl>();
+    var serialCa = !string.IsNullOrWhiteSpace(Model.SerialNumberCa) ? Model.SerialNumberCa : (activeCks?.CaNumber ?? Model.Nnt?.CaNumber ?? "—");
+    var caOrg = activeCks?.CaOrg ?? Model.Nnt?.CaOrg ?? "Tổ chức chứng thực CKS";
+    var amountWords = render?.AmountInWords ?? "";
+}
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-    <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Hóa đơn @Model.Symbol-@Model.No</title>
-    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700;800&display=swap" rel="stylesheet" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231d4ed8'/%3E%3Cpath d='M9 10l7 13 7-13' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+    <title>@ViewData["Title"]</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
     <style>
-        * { box-sizing:border-box; }
-        body { margin:0; font-family:"Be Vietnam Pro",sans-serif; background:#eef0fb; color:#1f2937; padding:16px; }
-        .wrap { max-width:520px; margin:0 auto; }
-        .head { background:linear-gradient(150deg,#4338ca,#312e81); color:#fff; border-radius:18px 18px 0 0; padding:22px; }
-        .head .v { display:inline-flex; align-items:center; gap:6px; background:rgba(255,255,255,.2); padding:4px 12px; border-radius:20px; font-size:12px; font-weight:700; margin-bottom:8px; }
-        .head h1 { font-size:20px; margin:2px 0; }
-        .head .c { font-family:monospace; font-size:13px; opacity:.9; }
-        .body { background:#fff; border-radius:0 0 18px 18px; padding:20px; box-shadow:0 8px 30px rgba(10,5,40,.12); }
-        .row2 { display:flex; justify-content:space-between; padding:7px 0; font-size:14px; border-bottom:1px solid #f1f2f9; }
-        .row2 .l { color:#6b7280; } .row2 .r { font-weight:600; text-align:right; }
-        .tot { display:flex; justify-content:space-between; padding-top:12px; margin-top:6px; font-weight:800; font-size:18px; color:#4338ca; }
-        .foot { text-align:center; font-size:11px; color:#9ca3af; margin-top:14px; }
+        :root {
+            --bg: #f8fafc;
+            --surface: #ffffff;
+            --ink: #0f172a;
+            --muted: #475569;
+            --subtle: #64748b;
+            --border: #e2e8f0;
+            --brand: #1d4ed8;
+            --brand-dark: #1e40af;
+            --brand-soft: #eff6ff;
+            --ok: #059669;
+            --ok-soft: #ecfdf5;
+            --ok-border: #a7f3d0;
+        }
+        * { box-sizing: border-box; }
+        html, body { margin: 0; padding: 0; background: var(--bg); color: var(--ink); font-family: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; line-height: 1.5; -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+        .mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace; font-variant-numeric: tabular-nums; }
+        .tnum { font-variant-numeric: tabular-nums; }
+
+        .topbar { background: #ffffff; border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 30; }
+        .topbar-inner { max-width: 1080px; margin: 0 auto; padding: 12px 20px; display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+        .brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); }
+        .brand-mark { width: 36px; height: 36px; border-radius: 10px; background: linear-gradient(135deg, #1d4ed8, #0284c7); display: grid; place-items: center; color: #fff; }
+        .brand-title { font-size: 15.5px; font-weight: 800; }
+        .brand-sub { font-size: 11.5px; color: var(--subtle); }
+        .nav-links { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .btn {
+            display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px;
+            border-radius: 8px; font-size: 13px; font-weight: 600; text-decoration: none;
+            border: 1px solid var(--border); color: var(--ink); background: #fff; cursor: pointer; font-family: inherit;
+            transition: all .15s ease;
+        }
+        .btn:hover { border-color: var(--brand); color: var(--brand); background: var(--brand-soft); }
+        .btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+        .btn.primary:hover { background: var(--brand-dark); }
+        .btn.ok { background: var(--ok); border-color: var(--ok); color: #fff; }
+        .btn.ok:hover { background: #047857; }
+
+        .container { max-width: 1020px; margin: 0 auto; padding: 24px 20px 56px; }
+
+        .verify-banner {
+            background: linear-gradient(135deg, #ecfdf5 0%, #f0fdf4 100%);
+            border: 1px solid var(--ok-border);
+            border-radius: 14px; padding: 16px 20px; margin-bottom: 18px;
+            display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+        }
+        .verify-left { display: flex; align-items: center; gap: 12px; }
+        .verify-icon {
+            width: 42px; height: 42px; border-radius: 11px; background: var(--ok); color: #fff;
+            display: grid; place-items: center; flex-shrink: 0;
+        }
+        .verify-title { font-size: 15px; font-weight: 800; color: #065f46; }
+        .verify-sub { font-size: 12.5px; color: #047857; margin-top: 2px; }
+        .action-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+        .invoice-sheet {
+            background: #ffffff;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 14px;
+            padding: 28px 32px;
+            box-shadow: 0 12px 32px -12px rgba(15, 23, 42, 0.08);
+        }
+        .sheet-head {
+            display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; flex-wrap: wrap;
+            padding-bottom: 18px; border-bottom: 2px solid #1e3a8a; margin-bottom: 18px;
+        }
+        .seller-name { font-size: 16px; font-weight: 800; color: #1e3a8a; text-transform: uppercase; margin-bottom: 4px; }
+        .seller-line { font-size: 13px; color: var(--muted); }
+        .sheet-title-box { text-align: center; flex: 1; min-width: 240px; }
+        .sheet-title { font-size: 19px; font-weight: 800; color: #1e3a8a; letter-spacing: 0.01em; }
+        .sheet-subtitle { font-size: 12px; color: var(--subtle); margin-top: 2px; }
+        .sheet-meta { text-align: right; font-size: 13px; }
+        .sheet-no { font-size: 16px; font-weight: 800; color: #dc2626; }
+        .qr-box { text-align: center; border: 1px solid var(--border); border-radius: 8px; padding: 6px; background: #fff; }
+        .qr-box img { width: 88px; height: 88px; display: block; }
+        .qr-cap { font-size: 10px; color: var(--subtle); margin-top: 2px; }
+
+        .party-grid {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px 18px;
+            background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; margin-bottom: 18px;
+            font-size: 13px;
+        }
+        .party-k { font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--subtle); display: block; }
+        .party-v { font-weight: 600; color: var(--ink); }
+
+        .table-wrap { width: 100%; overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; margin-bottom: 18px; }
+        table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        thead th {
+            background: #f1f5f9; color: #334155; font-size: 11.5px; font-weight: 700; text-transform: uppercase;
+            padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap;
+        }
+        tbody td { padding: 10px 12px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+        tbody tr:last-child td { border-bottom: none; }
+        .right { text-align: right; }
+        .center { text-align: center; }
+
+        .totals-grid {
+            display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; flex-wrap: wrap;
+            padding-top: 10px;
+        }
+        .totals-box { min-width: 300px; flex: 1; }
+        .tot-row { display: flex; justify-content: space-between; padding: 5px 0; font-size: 13.5px; color: var(--muted); }
+        .tot-grand { display: flex; justify-content: space-between; padding: 10px 0 6px; margin-top: 6px; border-top: 1.5px solid var(--border); font-size: 17px; font-weight: 800; color: var(--brand); }
+        .words-line { font-size: 13px; color: var(--ink); background: var(--brand-soft); border: 1px solid #dbeafe; padding: 8px 12px; border-radius: 8px; margin-top: 8px; }
+
+        .cert-stamp {
+            border: 1.5px solid #059669; background: #ecfdf5; color: #065f46;
+            border-radius: 10px; padding: 12px 16px; min-width: 280px; font-size: 12px;
+        }
+        .cert-stamp-title { display: flex; align-items: center; gap: 6px; font-weight: 800; font-size: 13px; margin-bottom: 4px; }
+
+        .footer {
+            margin-top: 26px; text-align: center; font-size: 12.5px; color: var(--subtle);
+            display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap;
+        }
+        .footer a { color: var(--brand); text-decoration: none; font-weight: 600; }
+
+        @@media print {
+            .topbar, .verify-banner, .footer, .no-print { display: none !important; }
+            body { background: #fff; }
+            .container { padding: 0; max-width: none; }
+            .invoice-sheet { border: 1px solid #1e3a8a; box-shadow: none; padding: 16px; }
+        }
     </style>
 </head>
 <body>
-<div class="wrap">
-    <div class="head">
-        <div class="v">✓ Hóa đơn hợp lệ — CQT đã tiếp nhận</div>
-        <h1>@Model.Symbol-@Model.No</h1>
-        <div class="c">Mã tra cứu: @Model.TctCode</div>
-    </div>
-    <div class="body">
-        <div class="row2"><span class="l">Người bán</span><span class="r">@Model.Nnt?.Name<br /><small style="font-weight:400;color:#6b7280">MST @Model.Nnt?.Mst</small></span></div>
-        <div class="row2"><span class="l">Người mua</span><span class="r">@Model.BuyerName</span></div>
-        <div class="row2"><span class="l">Ngày hóa đơn</span><span class="r">@Model.IssuedDate.ToString("dd/MM/yyyy")</span></div>
-        <div class="row2"><span class="l">Tiền hàng</span><span class="r">@Ui.Money(Model.Amount)</span></div>
-        <div class="row2"><span class="l">Thuế GTGT (@Model.VatRate%)</span><span class="r">@Ui.Money(Model.VatAmount)</span></div>
-        <div class="tot"><span>Tổng thanh toán</span><span>@Ui.Money(Model.Total)</span></div>
-    </div>
-    <div class="foot">MiniTVAN · Cổng tra cứu hóa đơn điện tử (mô phỏng)</div>
-</div>
+    <header class="topbar no-print">
+        <div class="topbar-inner">
+            <a class="brand" href="/Lookup">
+                <div class="brand-mark" aria-hidden="true">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                        <path d="m9 12 2 2 4-4"/>
+                    </svg>
+                </div>
+                <div>
+                    <div class="brand-title">VinaTVAN · Tra cứu Hóa đơn Điện tử TT78</div>
+                    <div class="brand-sub">Kết quả xác thực hóa đơn có mã của Cơ quan Thuế</div>
+                </div>
+            </a>
+            <div class="nav-links">
+                <a class="btn" href="/Lookup">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                    <span>Tra cứu mã khác</span>
+                </a>
+                <a class="btn" href="https://minisso.onrender.com/customer">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+                    <span>Cổng Khách hàng</span>
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <main class="container">
+        <section class="verify-banner no-print" aria-label="Trạng thái xác thực CQT">
+            <div class="verify-left">
+                <div class="verify-icon" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                </div>
+                <div>
+                    <div class="verify-title">Hóa đơn hợp lệ — Tổng cục Thuế đã cấp mã (Thông điệp 202)</div>
+                    <div class="verify-sub">
+                        Mã CQT: <b class="mono">@Model.TctCode</b>
+                        @if (!string.IsNullOrWhiteSpace(Model.TctRefNo))
+                        {
+                            <span> · Tham chiếu TCT: <b class="mono">@Model.TctRefNo</b></span>
+                        }
+                    </div>
+                </div>
+            </div>
+            <div class="action-bar">
+                <a class="btn" href="/Invoice/DownloadXml/@Model.Id" target="_blank" rel="noopener">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    <span>Tải XML gốc</span>
+                </a>
+                <a class="btn ok" href="/Invoice/DownloadPdf/@Model.Id" target="_blank" rel="noopener">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                    <span>Tải PDF thể hiện</span>
+                </a>
+                <button type="button" class="btn primary" onclick="window.print()">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                    <span>In A4</span>
+                </button>
+            </div>
+        </section>
+
+        <article class="invoice-sheet">
+            <div class="sheet-head">
+                <div style="flex: 1; min-width: 240px;">
+                    <div class="seller-name">@(Model.Nnt?.Name ?? "Đơn vị phát hành")</div>
+                    <div class="seller-line">Mã số thuế: <b class="mono">@(Model.Nnt?.Mst ?? "—")</b></div>
+                    <div class="seller-line">Địa chỉ: @(Model.Nnt?.Address ?? "—")</div>
+                    @if (!string.IsNullOrWhiteSpace(Model.Nnt?.Email))
+                    {
+                        <div class="seller-line">Email: @Model.Nnt.Email</div>
+                    }
+                </div>
+
+                <div class="sheet-title-box">
+                    <div class="sheet-title">HÓA ĐƠN GIÁ TRỊ GIA TĂNG</div>
+                    <div class="sheet-subtitle">(Bản thể hiện hóa đơn điện tử chuẩn TT78/2021)</div>
+                    <div style="margin-top: 6px; font-size: 13px;">Ngày lập: <b class="tnum">@Model.IssuedDate.ToString("dd/MM/yyyy")</b></div>
+                    <div style="margin-top: 2px; font-size: 12px;">Mã CQT: <b class="mono">@Model.TctCode</b></div>
+                </div>
+
+                <div style="display: flex; align-items: flex-start; gap: 14px;">
+                    <div class="sheet-meta">
+                        <div>Mẫu số: <b class="mono">@(Model.FormNo ?? "1")</b></div>
+                        <div>Ký hiệu: <b class="mono">@Model.Symbol</b></div>
+                        <div>Số HĐ: <span class="sheet-no mono">@Model.No</span></div>
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(render?.QrDataUri))
+                    {
+                        <div class="qr-box">
+                            <img src="@render.QrDataUri" alt="Mã QR xác thực CQT" />
+                            <div class="qr-cap">QR CQT</div>
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <div class="party-grid">
+                <div>
+                    <span class="party-k">Đơn vị / Người mua hàng</span>
+                    <span class="party-v">@Model.BuyerName</span>
+                </div>
+                <div>
+                    <span class="party-k">MST Người mua</span>
+                    <span class="party-v mono">@(string.IsNullOrWhiteSpace(Model.BuyerMst) ? "—" : Model.BuyerMst)</span>
+                </div>
+                <div>
+                    <span class="party-k">Hình thức thanh toán</span>
+                    <span class="party-v">@(string.IsNullOrWhiteSpace(Model.PaymentMethodCode) ? "TM/CK" : Model.PaymentMethodCode)</span>
+                </div>
+                <div style="grid-column: 1 / -1;">
+                    <span class="party-k">Địa chỉ người mua</span>
+                    <span class="party-v">@(string.IsNullOrWhiteSpace(Model.BuyerAddress) ? "—" : Model.BuyerAddress)</span>
+                </div>
+            </div>
+
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th class="center">STT</th>
+                            <th>Tên hàng hóa, dịch vụ</th>
+                            <th class="center">ĐVT</th>
+                            <th class="right">Số lượng</th>
+                            <th class="right">Đơn giá</th>
+                            <th class="right">Thành tiền chưa VAT</th>
+                            <th class="center">Thuế suất</th>
+                            <th class="right">Tiền thuế GTGT</th>
+                            <th class="right">Thành tiền sau thuế</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (details.Count > 0)
+                        {
+                            for (int idx = 0; idx < details.Count; idx++)
+                            {
+                                var d = details[idx];
+                                <tr>
+                                    <td class="center tnum">@(d.Stt > 0 ? d.Stt : idx + 1)</td>
+                                    <td><b>@d.SpecName</b></td>
+                                    <td class="center">@(string.IsNullOrWhiteSpace(d.UnitName) ? "—" : d.UnitName)</td>
+                                    <td class="right mono">@d.Qty.ToString("N2")</td>
+                                    <td class="right mono">@Ui.Money(d.UnitPrice)</td>
+                                    <td class="right mono">@Ui.Money(d.ValInvoice)</td>
+                                    <td class="center">@(string.IsNullOrWhiteSpace(d.VatDesc) ? $"{d.VatRate:0.##}%" : d.VatDesc)</td>
+                                    <td class="right mono">@Ui.Money(d.ValTax)</td>
+                                    <td class="right mono"><b>@Ui.Money(d.ValAfterTax)</b></td>
+                                </tr>
+                            }
+                        }
+                        else
+                        {
+                            <tr>
+                                <td class="center tnum">1</td>
+                                <td><b>Hàng hóa, dịch vụ theo hóa đơn @Model.Symbol-@Model.No</b></td>
+                                <td class="center">Gói</td>
+                                <td class="right mono">1</td>
+                                <td class="right mono">@Ui.Money(Model.Amount)</td>
+                                <td class="right mono">@Ui.Money(Model.Amount)</td>
+                                <td class="center">@Model.VatRate.ToString("0.##")%</td>
+                                <td class="right mono">@Ui.Money(Model.VatAmount)</td>
+                                <td class="right mono"><b>@Ui.Money(Model.Total)</b></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="totals-grid">
+                <div class="totals-box">
+                    <div class="tot-row"><span>Cộng tiền hàng hóa, dịch vụ (chưa thuế):</span><b class="mono">@Ui.Money(Model.Amount)</b></div>
+                    <div class="tot-row"><span>Tổng tiền thuế GTGT (@Model.VatRate.ToString("0.##")%):</span><b class="mono">@Ui.Money(Model.VatAmount)</b></div>
+                    <div class="tot-grand"><span>Tổng cộng tiền thanh toán:</span><span class="mono">@Ui.Money(Model.Total)</span></div>
+                    @if (!string.IsNullOrWhiteSpace(amountWords))
+                    {
+                        <div class="words-line">Số tiền viết bằng chữ: <i><b>@amountWords</b></i></div>
+                    }
+                </div>
+
+                <div class="cert-stamp">
+                    <div class="cert-stamp-title">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+                        <span>Chữ ký số hợp lệ (Signature Valid)</span>
+                    </div>
+                    <div>Đơn vị ký: <b>@(Model.Nnt?.Name ?? "—")</b></div>
+                    <div>Tổ chức cấp CA: <b>@caOrg</b></div>
+                    <div>Serial chứng thư: <span class="mono">@serialCa</span></div>
+                    <div>Ngày ký điện tử: <b class="tnum">@((Model.SignedDate ?? Model.IssuedDate).ToString("dd/MM/yyyy HH:mm"))</b></div>
+                </div>
+            </div>
+        </article>
+
+        <footer class="footer no-print">
+            <span>VinaTVAN · Cổng Tra cứu Hóa đơn Điện tử TT78</span>
+            <span>·</span>
+            <a href="/Lookup">Tra cứu hóa đơn khác</a>
+            <span>·</span>
+            <a href="https://minisso.onrender.com/customer">Quay lại Cổng Khách hàng</a>
+        </footer>
+    </main>
 </body>
 </html>

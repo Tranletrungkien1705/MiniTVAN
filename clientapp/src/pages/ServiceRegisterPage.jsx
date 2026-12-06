@@ -22,6 +22,7 @@ export default function ServiceRegisterPage() {
   const [showOrderModal, setShowOrderModal] = useState(false)
   const [showNetModal, setShowNetModal] = useState(false)
   const [showPromoPopup, setShowPromoPopup] = useState(false)
+  const [pickedRecord, setPickedRecord] = useState(null)
 
   const flash = (ok, text) => { setMsg({ ok, text }); if (ok) setTimeout(() => setMsg(null), 4500) }
 
@@ -126,16 +127,17 @@ export default function ServiceRegisterPage() {
               <tbody>
                 {orders.length === 0 && <tr><td colSpan={8} className="center muted">Chưa có đơn hàng gói cước.</td></tr>}
                 {orders.map(o => (
-                  <tr key={o.id}>
+                  <tr key={o.id} className="clickable" onClick={() => setPickedRecord({ title: `Chi tiết Đơn hàng ${o.orderCode}`, item: o })}>
                     <td className="mono"><b>{o.orderCode}</b></td>
                     <td className="mono">{o.taxCode}</td>
                     <td>{o.packageName} ({o.packageCode})</td>
-                    <td className="right">{fmtNum(o.invoiceQuantity)}</td>
-                    <td className="right"><b>{fmtMoney(o.totalPrice)}</b></td>
-                    <td>{fmtDate(o.orderDate)}</td>
+                    <td className="right tnum">{fmtNum(o.invoiceQuantity)}</td>
+                    <td className="right tnum"><b>{fmtMoney(o.totalPrice)}</b></td>
+                    <td className="tnum">{fmtDate(o.orderDate)}</td>
                     <td><StatusBadge value={o.paymentStatus === 1 ? 'PAID' : o.paymentStatus === 2 ? 'CANCELLED' : 'PENDING'} textOverride={o.paymentStatusText} /></td>
                     <td>
-                      <div className="row">
+                      <div className="row" onClick={e => e.stopPropagation()}>
+                        <button type="button" className="btn ghost xs" onClick={() => setPickedRecord({ title: `Chi tiết Đơn hàng ${o.orderCode}`, item: o })}>Chi tiết</button>
                         {o.paymentStatus === 0 && (
                           <>
                             <button className="btn success xs" onClick={() => settleOrderViaVnPay(o)}>VNPay License</button>
@@ -171,13 +173,13 @@ export default function ServiceRegisterPage() {
               <tbody>
                 {promoProducts.length === 0 && <tr><td colSpan={6} className="center muted">Chưa có sản phẩm khuyến mãi.</td></tr>}
                 {promoProducts.map((sp, i) => (
-                  <tr key={i}>
+                  <tr key={i} className="clickable" onClick={() => setPickedRecord({ title: `Chi tiết Khuyến mãi ${sp.prmCode}`, item: sp })}>
                     <td className="mono"><b>{sp.prmCode}</b></td>
                     <td className="mono">{sp.refCode}</td>
                     <td>{sp.productName}</td>
                     <td>{sp.unitCode}</td>
-                    <td className="right">{fmtMoney(sp.valPrice)}</td>
-                    <td className="right" style={{ color: 'var(--ok)' }}><b>{fmtMoney(sp.discountValue)}</b></td>
+                    <td className="right tnum">{fmtMoney(sp.valPrice)}</td>
+                    <td className="right tnum" style={{ color: 'var(--ok)' }}><b>{fmtMoney(sp.discountValue)}</b></td>
                   </tr>
                 ))}
               </tbody>
@@ -189,7 +191,7 @@ export default function ServiceRegisterPage() {
             <table>
               <thead>
                 <tr>
-                  <th>Mã giao dịch (vnp_TxnRef)</th>
+                  <th>Mã giao dịch</th>
                   <th>Ngân hàng</th>
                   <th>Mã GD VNPay</th>
                   <th>Mã phản hồi</th>
@@ -201,14 +203,14 @@ export default function ServiceRegisterPage() {
               <tbody>
                 {vnpTxs.length === 0 && <tr><td colSpan={7} className="center muted">Chưa có giao dịch VNPay nào được ghi nhận.</td></tr>}
                 {vnpTxs.map(t => (
-                  <tr key={t.id}>
+                  <tr key={t.id} className="clickable" onClick={() => setPickedRecord({ title: `Giao dịch VNPay ${t.vnpTxnRef}`, item: t })}>
                     <td className="mono"><b>{t.vnpTxnRef}</b></td>
                     <td>{t.vnpBankCode || '—'}</td>
                     <td className="mono">{t.vnpTransactionNo || '—'}</td>
                     <td className="mono">{t.vnpResponseCode}</td>
                     <td><StatusBadge value={t.isSignatureValid ? '1' : '0'} textOverride={t.isSignatureValid ? 'Hợp lệ' : 'Không hợp lệ'} cssOverride={t.isSignatureValid ? 'success' : 'danger'} /></td>
                     <td>{t.resultMessage}</td>
-                    <td>{fmtDateTime(t.createdAt)}</td>
+                    <td className="tnum">{fmtDateTime(t.createdAt)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -235,15 +237,15 @@ export default function ServiceRegisterPage() {
             <tbody>
               {networks.length === 0 && <tr><td colSpan={8} className="center muted">Chưa có hồ sơ đăng ký mạng lưới.</td></tr>}
               {networks.map(n => (
-                <tr key={n.id}>
+                <tr key={n.id} className="clickable" onClick={() => setPickedRecord({ title: `Hồ sơ Mạng lưới ${n.mst}`, item: n })}>
                   <td className="mono"><b>{n.mst}</b></td>
                   <td>{n.orgName}</td>
                   <td><span className="pill">{n.registrationType || 'NETWORK'}</span></td>
                   <td className="mono">{n.dlCode || '—'}</td>
                   <td className="mono">{n.packageIds || '—'}</td>
-                  <td className="right">{fmtMoney(n.totalAmountActual || n.totalAmount)}</td>
+                  <td className="right tnum">{fmtMoney(n.totalAmountActual || n.totalAmount)}</td>
                   <td><StatusBadge value={n.orderStatus} /></td>
-                  <td>{fmtDate(n.createdAt)}</td>
+                  <td className="tnum">{fmtDate(n.createdAt)}</td>
                 </tr>
               ))}
             </tbody>
@@ -256,7 +258,7 @@ export default function ServiceRegisterPage() {
           <table>
             <thead>
               <tr>
-                <th>HistID</th>
+                <th>Mã lịch sử</th>
                 <th>MST</th>
                 <th>Loại ĐK</th>
                 <th>Mẫu / Ký hiệu</th>
@@ -267,7 +269,7 @@ export default function ServiceRegisterPage() {
             <tbody>
               {hists.length === 0 && <tr><td colSpan={6} className="center muted">Chưa có lịch sử đăng ký dịch vụ.</td></tr>}
               {hists.map((h, idx) => (
-                <tr key={h.histId || idx}>
+                <tr key={h.histId || idx} className="clickable" onClick={() => setPickedRecord({ title: `Lịch sử ĐK Dịch vụ ${h.histId}`, item: h })}>
                   <td className="mono">{h.histId}</td>
                   <td className="mono">{h.mst}</td>
                   <td>{h.regType || '—'}</td>
@@ -303,6 +305,19 @@ export default function ServiceRegisterPage() {
           onClose={() => setShowPromoPopup(false)}
           onSelect={(sp) => { setShowPromoPopup(false); flash(true, `Đã chọn SP khuyến mãi ${sp.refCode} (${sp.productName})`) }}
         />
+      )}
+
+      {pickedRecord && (
+        <Modal title={pickedRecord.title} size="wide" onClose={() => setPickedRecord(null)}>
+          <div className="dl">
+            {Object.entries(pickedRecord.item || {}).filter(([, v]) => v === null || typeof v !== 'object').map(([k, v]) => (
+              <div key={k} className="dl-item">
+                <span className="k">{k}</span>
+                <span className="v">{v === null || v === undefined || v === '' ? '—' : String(v)}</span>
+              </div>
+            ))}
+          </div>
+        </Modal>
       )}
     </div>
   )

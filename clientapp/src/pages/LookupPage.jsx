@@ -1,17 +1,22 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { api, fmtDate, fmtMoney } from '../api'
+import { Icon } from '../components/EnterprisePrimitives'
 import { Flash, StatusBadge } from '../components/UiKit'
 
 export default function LookupPage() {
-  const [code, setCode] = useState('')
+  const nav = useNavigate()
+  const [searchParams] = useSearchParams()
+  const [code, setCode] = useState(() => searchParams.get('code') || '')
   const [res, setRes] = useState(null)
   const [list, setList] = useState([])
+  const [samples, setSamples] = useState([])
   const [err, setErr] = useState('')
   const [loading, setLoading] = useState(false)
 
-  const doLookup = async (e) => {
+  const doLookup = async (e, overrideCode) => {
     e?.preventDefault()
-    const kw = code.trim()
+    const kw = (overrideCode ?? code).trim()
     if (!kw) return setErr('Vui lòng nhập mã CQT hoặc mã tra cứu hóa đơn.')
     setLoading(true); setErr(''); setRes(null); setList([])
     try {
@@ -30,13 +35,30 @@ export default function LookupPage() {
     }
   }
 
+  useEffect(() => {
+    api.invoicesSearch({ status: 2, page: 1, pageSize: 4 })
+      .then(r => setSamples((r.items || []).filter(x => x.tctCode)))
+      .catch(() => {})
+  }, [])
+
+  useEffect(() => {
+    const qCode = searchParams.get('code')
+    if (qCode) {
+      setCode(qCode)
+      doLookup(null, qCode)
+    }
+  }, [searchParams])
+
   return (
     <div className="card">
       <div className="card-header">
         <div>
-          <h2 className="card-title">Tra cứu Hóa đơn điện tử (Mã CQT / Mã tra cứu)</h2>
-          <div className="muted">Tra cứu công khai theo mã cơ quan thuế cấp hoặc mã tra cứu nội bộ</div>
+          <h2 className="card-title">Tra cứu Hóa đơn Điện tử TT78 (Mã CQT)</h2>
+          <div className="muted">Kiểm tra xác thực mã cơ quan thuế cấp, chữ ký số và tải XML/PDF gốc</div>
         </div>
+        <a href="/Lookup" target="_blank" rel="noopener noreferrer" className="btn ghost sm">
+          <Icon name="external" size={14} /> Mở cổng tra cứu công khai
+        </a>
       </div>
 
       <form onSubmit={doLookup} className="filter-bar">
@@ -45,7 +67,7 @@ export default function LookupPage() {
           <input
             value={code}
             onChange={e => setCode(e.target.value)}
-            placeholder="Nhập mã CQT (vd: 0026...) hoặc mã hóa đơn..."
+            placeholder="Nhập mã CQT (VD: 0026082512345678) hoặc mã hóa đơn..."
           />
         </div>
         <button type="submit" className="btn" disabled={loading}>
@@ -53,23 +75,58 @@ export default function LookupPage() {
         </button>
       </form>
 
+      {samples.length > 0 && !res && list.length === 0 && (
+        <div style={{ marginBottom: 14 }}>
+          <div className="muted" style={{ fontSize: 12, marginBottom: 6, fontWeight: 600 }}>Mẫu mã CQT hợp lệ tra cứu nhanh:</div>
+          <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            {samples.map(s => (
+              <button
+                key={s.id}
+                type="button"
+                className="btn ghost xs"
+                onClick={() => { setCode(s.tctCode); doLookup(null, s.tctCode) }}
+              >
+                <span className="mono">{s.tctCode}</span> · {s.symbol}-{s.no}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {err && <Flash msg={{ ok: false, text: err }} onClose={() => setErr('')} />}
 
       {res && (
         <div className="card" style={{ borderLeft: '5px solid var(--success)' }}>
           <div className="card-header">
-            <h3 className="card-title">{res.symbol} · Số {res.no}</h3>
-            <span className="badge success">{res.status}</span>
+            <div>
+              <h3 className="card-title">{res.symbol} · Số {res.no}</h3>
+              <div className="muted">Mã CQT: <b className="mono">{res.tctCode}</b>{res.tctRefNo ? ` · Tham chiếu TCT: ${res.tctRefNo}` : ''}</div>
+            </div>
+            <div className="row">
+              <span className="badge success">{res.status}</span>
+              {res.id && (
+                <>
+                  <a className="btn ghost xs" href={`/api/v1/invoices/${res.id}/xml`} target="_blank" rel="noreferrer">Tải XML</a>
+                  <a className="btn ghost xs" href={`/api/v1/invoices/${res.id}/pdf`} target="_blank" rel="noreferrer">Tải PDF</a>
+                  <button type="button" className="btn xs" onClick={() => nav(`/invoices?id=${res.id}`)}>Mở chi tiết HĐ</button>
+                </>
+              )}
+            </div>
           </div>
           <div className="dl">
             <div className="dl-item"><span className="k">Người bán</span><span className="v">{res.seller} · MST {res.sellerMst}</span></div>
             <div className="dl-item"><span className="k">Người mua</span><span className="v">{res.buyerName} {res.buyerMst ? `· MST ${res.buyerMst}` : ''}</span></div>
-            <div className="dl-item"><span className="k">Tiền hàng chưa VAT</span><span className="v">{fmtMoney(res.amount)}</span></div>
-            <div className="dl-item"><span className="k">Tiền thuế VAT</span><span className="v">{fmtMoney(res.vat)}</span></div>
-            <div className="dl-item"><span className="k">Tổng thanh toán</span><span className="v" style={{ color: 'var(--primary)' }}>{fmtMoney(res.total)}</span></div>
-            <div className="dl-item"><span className="k">Mã CQT</span><span className="v mono">{res.tctCode}</span></div>
-            <div className="dl-item"><span className="k">Ngày phát hành</span><span className="v">{fmtDate(res.issuedDate)}</span></div>
+            <div className="dl-item"><span className="k">Tiền hàng chưa VAT</span><span className="v tnum">{fmtMoney(res.amount)}</span></div>
+            <div className="dl-item"><span className="k">Tiền thuế VAT</span><span className="v tnum">{fmtMoney(res.vat)}</span></div>
+            <div className="dl-item"><span className="k">Tổng thanh toán</span><span className="v tnum" style={{ color: 'var(--primary)' }}>{fmtMoney(res.total)}</span></div>
+            <div className="dl-item"><span className="k">Chứng thư số (CA)</span><span className="v mono">{res.serialNumberCa || '—'}</span></div>
+            <div className="dl-item"><span className="k">Ngày phát hành</span><span className="v tnum">{fmtDate(res.issuedDate)}</span></div>
           </div>
+          {res.amountInWords && (
+            <div style={{ padding: '8px 12px', background: 'var(--brand-soft)', borderRadius: 8, fontSize: 12.5 }}>
+              Số tiền viết bằng chữ: <b>{res.amountInWords}</b>
+            </div>
+          )}
         </div>
       )}
 
@@ -89,13 +146,13 @@ export default function LookupPage() {
             </thead>
             <tbody>
               {list.map(i => (
-                <tr key={i.id}>
+                <tr key={i.id} className="clickable" onClick={() => nav(`/invoices?id=${i.id}`)}>
                   <td className="mono">{i.invoiceCode || '—'}</td>
                   <td>{i.symbol}</td>
                   <td className="mono">{i.no}</td>
                   <td>{i.buyerName}</td>
                   <td className="mono">{i.tctCode || '—'}</td>
-                  <td className="right"><b>{fmtMoney(i.total)}</b></td>
+                  <td className="right tnum"><b>{fmtMoney(i.total)}</b></td>
                   <td><StatusBadge value={i.status} textOverride={i.statusText} cssOverride={i.statusCss} /></td>
                 </tr>
               ))}

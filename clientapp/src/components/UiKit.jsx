@@ -82,7 +82,7 @@ export function getPropCI(obj, key) {
 // Cấu hình toàn bộ Popup Picker dùng chung trong MiniTVAN
 export const PICKER_CONFIGS = {
   nnt: {
-    title: 'Chọn Người nộp thuế (Mst_NNT)',
+    title: 'Chọn Người nộp thuế (NNT)',
     fetch: lookups.nnts,
     keyField: 'mst',
     labelField: 'name',
@@ -96,7 +96,7 @@ export const PICKER_CONFIGS = {
     ]
   },
   tempInvoice: {
-    title: 'Chọn Mẫu hóa đơn (Invoice_TempInvoice)',
+    title: 'Chọn Mẫu hóa đơn',
     fetch: lookups.tempInvoices,
     keyField: 'tInvoiceCode',
     labelField: 'tInvoiceName',
@@ -110,7 +110,7 @@ export const PICKER_CONFIGS = {
     ]
   },
   customer: {
-    title: 'Chọn Khách hàng (Mst_CustomerNNT)',
+    title: 'Chọn Khách hàng',
     fetch: lookups.customers,
     keyField: 'customerNntCode',
     labelField: 'customerNntName',
@@ -123,7 +123,7 @@ export const PICKER_CONFIGS = {
     ]
   },
   productId: {
-    title: 'Chọn Hàng hóa / Sản phẩm (Prd_ProductID)',
+    title: 'Chọn Hàng hóa / Dịch vụ',
     fetch: lookups.productIds,
     keyField: 'specCode',
     labelField: 'msSpecName',
@@ -136,7 +136,7 @@ export const PICKER_CONFIGS = {
     ]
   },
   province: {
-    title: 'Chọn Tỉnh / Thành phố (Mst_Province)',
+    title: 'Chọn Tỉnh / Thành phố',
     fetch: lookups.provinces,
     keyField: 'provinceCode',
     labelField: 'provinceName',
@@ -147,7 +147,7 @@ export const PICKER_CONFIGS = {
     ]
   },
   district: {
-    title: 'Chọn Quận / Huyện (Mst_District)',
+    title: 'Chọn Quận / Huyện',
     fetch: lookups.districts,
     keyField: 'districtCode',
     labelField: 'districtName',
@@ -159,7 +159,7 @@ export const PICKER_CONFIGS = {
     ]
   },
   govTaxId: {
-    title: 'Chọn Cơ quan thuế (Mst_GovTaxID)',
+    title: 'Chọn Cơ quan thuế',
     fetch: lookups.govTaxIds,
     keyField: 'govTaxID',
     labelField: 'govTaxName',
@@ -171,7 +171,7 @@ export const PICKER_CONFIGS = {
     ]
   },
   dealer: {
-    title: 'Chọn Đại lý / Đối tác (Mst_Dealer)',
+    title: 'Chọn Đại lý / Đối tác',
     fetch: lookups.dealers,
     keyField: 'dlCode',
     labelField: 'dlName',
@@ -183,7 +183,7 @@ export const PICKER_CONFIGS = {
     ]
   },
   tempGroup: {
-    title: 'Chọn Nhóm mẫu hóa đơn (Invoice_TempGroup)',
+    title: 'Chọn Nhóm mẫu hóa đơn',
     fetch: lookups.tempGroups,
     keyField: 'invoiceTGroupCode',
     labelField: 'invoiceTGroupName',
@@ -195,7 +195,7 @@ export const PICKER_CONFIGS = {
     ]
   },
   invoiceType: {
-    title: 'Chọn Loại hóa đơn (Mst_InvoiceType)',
+    title: 'Chọn Loại hóa đơn',
     fetch: lookups.invoiceTypes,
     keyField: 'invoiceType',
     labelField: 'invoiceTypeName',
@@ -206,7 +206,7 @@ export const PICKER_CONFIGS = {
     ]
   },
   sysUser: {
-    title: 'Chọn Người dùng (Sys_User)',
+    title: 'Chọn Người dùng hệ thống',
     fetch: lookups.sysUsers,
     keyField: 'userCode',
     labelField: 'userName',
@@ -218,7 +218,7 @@ export const PICKER_CONFIGS = {
     ]
   },
   sysGroup: {
-    title: 'Chọn Nhóm quyền (Sys_Group)',
+    title: 'Chọn Nhóm quyền',
     fetch: lookups.sysGroups,
     keyField: 'groupCode',
     labelField: 'groupName',
@@ -229,7 +229,7 @@ export const PICKER_CONFIGS = {
     ]
   },
   invoice: {
-    title: 'Chọn Hóa đơn gốc (Invoice_Invoice)',
+    title: 'Chọn Hóa đơn gốc',
     fetch: lookups.invoices,
     keyField: 'invoiceCode',
     labelField: 'no',

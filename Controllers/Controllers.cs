@@ -2266,10 +2266,19 @@ public class LookupController(ITvanService svc) : Controller
     [Route("Lookup/{code?}")]
     public async Task<IActionResult> Index(string? code)
     {
+        var samples = (await svc.InvoicesAsync(null, (int)InvoiceStatus.Accepted))
+            .Where(x => !string.IsNullOrWhiteSpace(x.TctCode))
+            .OrderByDescending(x => x.Id)
+            .Take(4)
+            .ToList();
+        ViewBag.SampleInvoices = samples;
         if (string.IsNullOrWhiteSpace(code)) return View("Search");
-        ViewBag.Code = code;
-        var inv = await svc.LookupByCodeAsync(code);
+        var cleanCode = code.Trim();
+        ViewBag.Code = cleanCode;
+        var inv = await svc.LookupByCodeAsync(cleanCode);
         if (inv == null) { ViewBag.NotFound = true; return View("Search"); }
+        ViewBag.Render = await svc.GetInvoiceRenderAsync(inv.Id, null, 100, 1);
+        ViewBag.CksList = await svc.GetNntCksAsync(inv.NntId);
         return View(inv);
     }
 }

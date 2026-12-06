@@ -1,8 +1,7 @@
 /**
- * App.jsx — Khung điều hướng 2 tầng eCore+ Enterprise cho MiniTVAN.
- * - Top Navbar (56px, #1d4ed8): Thương hiệu MiniTVAN, 6 tab phân hệ chính, Ctrl+K & Portal.
+ * App.jsx — Khung điều hướng 2 tầng cho VinaTVAN Enterprise.
+ * - Top Navbar (56px, #1d4ed8): Thương hiệu VinaTVAN, 6 tab phân hệ chính, Ctrl+K & Portal.
  * - Sub-Sidebar trắng có thể thu gọn: CHỈ hiển thị 4–9 màn hình thuộc phân hệ đang chọn.
- * - Giữ nguyên 100% route & chức năng nghiệp vụ hiện có.
  */
 import React, { useEffect, useMemo, useState } from 'react'
 import { Link, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
@@ -186,11 +185,11 @@ function Shell({ user, onLogout }) {
   return (
     <div className="ecore-shell">
       <header className="ecore-topbar">
-        <Link to="/" className="ecore-brand" title="Trang chủ MiniTVAN">
-          <div className="ecore-brand-mark">M</div>
+        <Link to="/" className="ecore-brand" title="Trang chủ VinaTVAN">
+          <div className="ecore-brand-mark">V</div>
           <div>
-            <div className="ecore-brand-name">MiniTVAN</div>
-            <div className="ecore-brand-sub">eCore+ Hóa đơn ĐT</div>
+            <div className="ecore-brand-name">VinaTVAN</div>
+            <div className="ecore-brand-sub">Hóa đơn Điện tử TT78</div>
           </div>
         </Link>
 
@@ -283,7 +282,7 @@ function Shell({ user, onLogout }) {
               <span className="mono" style={{ fontSize: 11 }}>{user?.mst || '0101243150'}</span>
             </div>
             <div className="ecore-sidebar-foot-row">
-              <a href="/Legacy">Giao diện Cổ điển</a>
+              <a href="/Lookup" target="_blank" rel="noopener noreferrer">Tra cứu công khai</a>
               <button type="button" className="link-btn" onClick={onLogout}>Đăng xuất</button>
             </div>
           </div>
@@ -292,7 +291,7 @@ function Shell({ user, onLogout }) {
         <div className="ecore-main">
           <div className="ecore-subbar">
             <div className="breadcrumb">
-              <span>MiniTVAN</span>
+              <span>VinaTVAN</span>
               <span>/</span>
               <span>{activeModule.title}</span>
               <span>/</span>
@@ -325,7 +324,7 @@ function Shell({ user, onLogout }) {
 }
 
 /**
- * Thành phần gốc điều phối định tuyến toàn bộ hệ thống MiniTVAN eCore+ Enterprise.
+ * Thành phần gốc điều phối định tuyến toàn bộ hệ thống VinaTVAN Enterprise.
  */
 export default function App() {
   const [user, setUser] = useState(() => {

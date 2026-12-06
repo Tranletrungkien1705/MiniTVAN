@@ -220,7 +220,7 @@ function UploadMediaModal({ defaultFolder, onClose, onSaved }) {
   }
 
   return (
-    <Modal title="Thêm tài nguyên mới vào Kho CKFinder" onClose={onClose}>
+    <Modal title="Thêm tài nguyên mới vào Kho lưu trữ" onClose={onClose}>
       {err && <Flash msg={{ ok: false, text: err }} onClose={() => setErr('')} />}
       <form onSubmit={submit}>
         <div className="form-grid">

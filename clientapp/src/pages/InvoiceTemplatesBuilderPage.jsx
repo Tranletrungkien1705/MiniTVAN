@@ -71,7 +71,7 @@ export default function InvoiceTemplatesBuilderPage() {
         <Flash msg={msg} onClose={() => setMsg(null)} />
 
         <div className="section-h">
-          <span>Xem trước Bản mẫu Dòng Hàng hóa ({blueprint?.templateName || 'MauDong_Tbody_Template'})</span>
+          <span>Xem trước Bản mẫu Dòng Hàng hóa ({vatMode === 'NVAT' ? 'Nhiều thuế suất' : 'Một thuế suất'})</span>
           <span className="pill">{cells.length} cột hoạt động</span>
         </div>
         <div className="table-wrap" style={{ marginBottom: 18 }}>
@@ -103,7 +103,7 @@ export default function InvoiceTemplatesBuilderPage() {
           </table>
         </div>
 
-        <div className="section-h">Danh mục Thành phần Ô lưới Chi tiết (Templates/TD_*)</div>
+        <div className="section-h">Danh mục Thành phần Ô lưới Chi tiết</div>
         <div className="table-wrap">
           <table>
             <thead>
@@ -122,7 +122,7 @@ export default function InvoiceTemplatesBuilderPage() {
             </thead>
             <tbody>
               {cells.map(c => (
-                <tr key={c.id}>
+                <tr key={c.id} className="clickable" onClick={() => setEditing({ ...c })}>
                   <td className="center mono">{c.displayOrder}</td>
                   <td className="mono"><b>{c.templateKey}</b></td>
                   <td>
@@ -135,7 +135,7 @@ export default function InvoiceTemplatesBuilderPage() {
                   <td className="center">{c.support1Vat ? '✓' : '—'}</td>
                   <td className="center">{c.supportNvat ? '✓' : '—'}</td>
                   <td><StatusBadge value={c.flagActive} /></td>
-                  <td>
+                  <td onClick={e => e.stopPropagation()}>
                     <button className="btn ghost xs" onClick={() => setEditing({ ...c })}>Cấu hình</button>
                   </td>
                 </tr>

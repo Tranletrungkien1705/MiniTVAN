@@ -2122,9 +2122,14 @@ public class TvanService(AppDbContext db) : ITvanService
     public Task<List<TranMessage>> MessagesAsync(int invoiceId) =>
         db.Messages.Where(m => m.InvoiceId == invoiceId).OrderBy(m => m.Id).ToListAsync();
 
-    public Task<Invoice?> LookupByCodeAsync(string tctCode) =>
-        db.Invoices.IgnoreQueryFilters().Include(i => i.Nnt)
-          .FirstOrDefaultAsync(i => i.TctCode == tctCode && i.Status == InvoiceStatus.Accepted);
+    public Task<Invoice?> LookupByCodeAsync(string tctCode)
+    {
+        var key = (tctCode ?? "").Trim();
+        return db.Invoices.IgnoreQueryFilters()
+          .Include(i => i.Nnt)
+          .Include(i => i.Details)
+          .FirstOrDefaultAsync(i => i.TctCode == key && i.Status == InvoiceStatus.Accepted);
+    }
 
     private async Task<string> GenCodeAsync()
     {

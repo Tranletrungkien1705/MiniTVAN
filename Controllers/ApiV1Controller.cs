@@ -1405,7 +1405,19 @@ public class ApiV1Controller(ITvanService svc, ICache cache, ITenantContext tena
     {
         var i = await svc.LookupByCodeAsync(code);
         if (i == null) return NotFound(new { error = "Không tìm thấy hóa đơn với mã CQT này." });
-        return Ok(new { i.Symbol, i.No, seller = i.Nnt?.Name, sellerMst = i.Nnt?.Mst, i.BuyerName, i.BuyerMst, i.Amount, vat = i.VatAmount, total = i.Total, i.TctCode, status = Ui.Inv(i.Status).text, i.IssuedDate });
+        var render = await svc.GetInvoiceRenderAsync(i.Id, null, 100, 1);
+        return Ok(new
+        {
+            i.Id, i.FormNo, i.Symbol, i.No, i.InvoiceCode,
+            seller = i.Nnt?.Name, sellerMst = i.Nnt?.Mst, sellerAddress = i.Nnt?.Address,
+            i.BuyerName, i.BuyerMst, i.BuyerAddress, i.PaymentMethodCode,
+            i.Amount, vat = i.VatAmount, total = i.Total,
+            i.TctCode, i.TctRefNo, i.SerialNumberCa, i.SignedDate,
+            status = Ui.Inv(i.Status).text, i.IssuedDate,
+            amountInWords = render?.AmountInWords,
+            qrDataUri = render?.QrDataUri,
+            details = i.Details.OrderBy(d => d.Idx).Select(ToInvoiceDtlDto)
+        });
     }
 
     // ===== Wave 6 Endpoints (12 màn) =====

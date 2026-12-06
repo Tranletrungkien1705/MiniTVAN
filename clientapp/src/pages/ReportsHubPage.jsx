@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from 'react'
 import { api, downloadCsvRows } from '../api'
-import { Flash, PickerField } from '../components/UiKit'
+import { Flash, Modal, PickerField } from '../components/UiKit'
 
 const REPORTS = [
-  { id: 'summary01', code: 'RptSv_Rpt_InvoiceSummary_01', title: 'Báo cáo tổng hợp tình hình hóa đơn (Mẫu 01)' },
-  { id: 'usage', code: 'Rpt_InvoiceInvoice_ResultUsed', title: 'Báo cáo tình hình sử dụng hóa đơn' },
-  { id: 'dashSummary', code: 'Dashboard/Summary', title: 'Báo cáo tổng hợp doanh thu & bản quyền theo loại HĐ' },
-  { id: 'logCqt', code: 'Mst_GuiTongHop/LogTruyenNhan', title: 'Báo cáo nhật ký truyền nhận thông điệp CQT' },
+  { id: 'summary01', code: 'BC-01/TH', title: 'Báo cáo tổng hợp tình hình hóa đơn (Mẫu 01)' },
+  { id: 'usage', code: 'BC-26/AC', title: 'Báo cáo tình hình sử dụng hóa đơn' },
+  { id: 'dashSummary', code: 'BC-DT/BQ', title: 'Báo cáo tổng hợp doanh thu & bản quyền theo loại HĐ' },
+  { id: 'logCqt', code: 'NK-CQT', title: 'Báo cáo nhật ký truyền nhận thông điệp CQT' },
 ]
 
 export default function ReportsHubPage() {
@@ -15,6 +15,7 @@ export default function ReportsHubPage() {
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(false)
   const [err, setErr] = useState('')
+  const [pickedRow, setPickedRow] = useState(null)
 
   const activeRpt = REPORTS.find(r => r.id === selected) || REPORTS[0]
 
@@ -50,7 +51,7 @@ export default function ReportsHubPage() {
     : []
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: '300px minmax(0, 1fr)', gap: 16, alignItems: 'start' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: '290px minmax(0, 1fr)', gap: 16, alignItems: 'start' }}>
       <div className="card" style={{ padding: 12 }}>
         <h3 className="card-title" style={{ marginBottom: 10 }}>Danh mục Báo cáo TVAN ({REPORTS.length})</h3>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -60,7 +61,7 @@ export default function ReportsHubPage() {
               type="button"
               onClick={() => setSelected(r.id)}
               style={{
-                textAlign: 'left', padding: '9px 10px', borderRadius: 6, border: '1px solid',
+                textAlign: 'left', padding: '9px 10px', borderRadius: 8, border: '1px solid',
                 borderColor: selected === r.id ? 'var(--primary)' : 'var(--border)',
                 background: selected === r.id ? '#eff6ff' : '#fff',
                 cursor: 'pointer'
@@ -77,7 +78,7 @@ export default function ReportsHubPage() {
         <div className="card-header">
           <div>
             <h2 className="card-title">{activeRpt.title} <span className="pill">{activeRpt.code}</span></h2>
-            <div className="muted">Kéo dữ liệu trực tiếp từ API MiniTVAN · Hỗ trợ xuất CSV UTF-8</div>
+            <div className="muted">Dữ liệu tổng hợp theo thời gian thực · Nhấp vào dòng để xem chi tiết · Hỗ trợ xuất CSV UTF-8</div>
           </div>
           <div className="row">
             <button className="btn sm" onClick={() => run(selected, filters)} disabled={loading}>Chạy báo cáo</button>
@@ -129,7 +130,7 @@ export default function ReportsHubPage() {
                 <tr><td colSpan={Math.max(1, cols.length)} className="center muted" style={{ padding: 20 }}>Chưa có dữ liệu khớp bộ lọc.</td></tr>
               )}
               {rows.map((r, idx) => (
-                <tr key={idx}>
+                <tr key={idx} className="clickable" onClick={() => setPickedRow(r)}>
                   {cols.map(c => <td key={c}>{r[c] === null || r[c] === undefined || r[c] === '' ? '—' : String(r[c])}</td>)}
                 </tr>
               ))}
@@ -137,6 +138,19 @@ export default function ReportsHubPage() {
           </table>
         </div>
       </div>
+
+      {pickedRow && (
+        <Modal title={`Chi tiết Dòng Báo cáo — ${activeRpt.code}`} size="wide" onClose={() => setPickedRow(null)}>
+          <div className="dl">
+            {Object.entries(pickedRow).filter(([, v]) => v === null || typeof v !== 'object').map(([k, v]) => (
+              <div key={k} className="dl-item">
+                <span className="k">{k}</span>
+                <span className="v">{v === null || v === undefined || v === '' ? '—' : String(v)}</span>
+              </div>
+            ))}
+          </div>
+        </Modal>
+      )}
     </div>
   )
 }

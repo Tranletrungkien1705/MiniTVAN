@@ -1,5 +1,5 @@
 /**
- * LoginPage.jsx — Màn hình đăng nhập QInvoice TVAN Enterprise.
+ * LoginPage.jsx — Màn hình đăng nhập Cổng Hóa đơn Điện tử VinaTVAN.
  */
 import React, { useState } from 'react'
 import { api } from '../api'
@@ -7,7 +7,7 @@ import { Icon } from '../components/EnterprisePrimitives'
 import { Flash } from '../components/UiKit'
 
 /**
- * Trang đăng nhập cổng hóa đơn điện tử QInvoice TVAN Enterprise.
+ * Trang đăng nhập cổng hóa đơn điện tử VinaTVAN TT78.
  * @param {{ onLoginSuccess: (user: object) => void }} props
  */
 export default function LoginPage({ onLoginSuccess }) {
@@ -40,9 +40,9 @@ export default function LoginPage({ onLoginSuccess }) {
     <div className="login-wrap">
       <div className="login-card">
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 18 }}>
-          <div className="brand-mark">M</div>
+          <div className="brand-mark">V</div>
           <div style={{ flex: 1 }}>
-            <h1 style={{ margin: 0, fontSize: 19, fontWeight: 800, color: '#0f172a' }}>MiniTVAN Enterprise</h1>
+            <h1 style={{ margin: 0, fontSize: 19, fontWeight: 800, color: '#0f172a' }}>VinaTVAN Enterprise</h1>
             <div className="muted" style={{ fontSize: 12.5 }}>Cổng Hóa đơn Điện tử &amp; Truyền nhận Thuế</div>
           </div>
           <span className="pill"><Icon name="shield" size={12} /> TT78/2021</span>
@@ -78,7 +78,7 @@ export default function LoginPage({ onLoginSuccess }) {
               Ghi nhớ đăng nhập
             </label>
             <div className="sp" />
-            <span className="muted" style={{ fontSize: 11.5 }}>Demo: admin@dongdo.vn / 123456</span>
+            <span className="muted" style={{ fontSize: 11.5 }}>Tài khoản mặc định: admin@dongdo.vn</span>
           </div>
           <button type="submit" className="btn" style={{ width: '100%', padding: '10px 14px' }} disabled={loading}>
             {loading ? 'Đang xác thực...' : 'Đăng nhập hệ thống'}
@@ -87,7 +87,7 @@ export default function LoginPage({ onLoginSuccess }) {
 
         <div style={{ marginTop: 16, paddingTop: 12, borderTop: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
           <a href="/Lookup" style={{ color: 'var(--brand)', textDecoration: 'none', fontWeight: 600 }}>Tra cứu Hóa đơn CQT</a>
-          <a href="/Legacy" style={{ color: 'var(--muted)', textDecoration: 'none' }}>Phiên bản Cổ điển</a>
+          <a href="https://minisso.onrender.com/customer" style={{ color: 'var(--muted)', textDecoration: 'none', fontWeight: 500 }}>Cổng Khách hàng</a>
         </div>
       </div>
     </div>

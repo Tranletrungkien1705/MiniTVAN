@@ -1,5 +1,5 @@
 /**
- * DashboardPage.jsx — Bảng điều hành Tổng quan QInvoice TVAN Enterprise.
+ * DashboardPage.jsx — Bảng điều hành Tổng quan VinaTVAN Enterprise.
  * Hiển thị KPI điều hành, Biểu đồ cột phát hành theo tháng/NNT, Biểu đồ Donut trạng thái CQT,
  * và Luồng nhật ký truyền nhận dữ liệu Tổng cục Thuế theo thời gian thực.
  */
@@ -7,7 +7,7 @@ import React, { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, fmtDateTime, fmtMoney, fmtNum } from '../api'
 import { EnterpriseBarChart, EnterpriseDonutChart, Icon } from '../components/EnterprisePrimitives'
-import { Flash, StatusBadge } from '../components/UiKit'
+import { Flash, Modal, StatusBadge } from '../components/UiKit'
 
 /**
  * Trang tổng quan điều hành TVAN.
@@ -22,6 +22,7 @@ export default function DashboardPage() {
   const [barMode, setBarMode] = useState('monthly')
   const [loading, setLoading] = useState(true)
   const [err, setErr] = useState('')
+  const [pickedMsg, setPickedMsg] = useState(null)
 
   const load = async () => {
     setLoading(true); setErr('')
@@ -192,10 +193,10 @@ export default function DashboardPage() {
                       <tr><td colSpan={4} className="center muted" style={{ padding: 16 }}>Chưa có hóa đơn.</td></tr>
                     )}
                     {recentInvoices.map(i => (
-                      <tr key={i.id} className="clickable" onClick={() => nav('/invoices')}>
+                      <tr key={i.id} className="clickable" onClick={() => nav(`/invoices?id=${i.id}`)}>
                         <td className="mono"><b>{i.symbol}</b> · {i.no || '—'}</td>
                         <td>{i.buyerName}</td>
-                        <td className="right"><b>{fmtMoney(i.total)}</b></td>
+                        <td className="right tnum"><b>{fmtMoney(i.total)}</b></td>
                         <td><StatusBadge value={i.status} textOverride={i.statusText} cssOverride={i.statusCss} /></td>
                       </tr>
                     ))}
@@ -224,11 +225,11 @@ export default function DashboardPage() {
                       <tr><td colSpan={4} className="center muted" style={{ padding: 14 }}>Chưa có thông điệp TCT.</td></tr>
                     )}
                     {recentMsgs.map((m, idx) => (
-                      <tr key={idx}>
+                      <tr key={idx} className="clickable" onClick={() => setPickedMsg(m)}>
                         <td><span className={`badge ${m.dir === 'TCT phản hồi' ? 'success' : 'info'}`}>{m.dir}</span></td>
                         <td className="mono"><b>{m.code || '—'}</b></td>
                         <td>{m.text}</td>
-                        <td className="muted" style={{ fontSize: 11.5 }}>{fmtDateTime(m.createdAt)}</td>
+                        <td className="muted tnum" style={{ fontSize: 11.5 }}>{fmtDateTime(m.createdAt)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -248,11 +249,11 @@ export default function DashboardPage() {
                   </thead>
                   <tbody>
                     {(summary?.rows || []).map((r, idx) => (
-                      <tr key={idx}>
+                      <tr key={idx} className="clickable" onClick={() => nav('/register-service')}>
                         <td className="mono"><b>{r.reportType || 'ALL'}</b></td>
-                        <td className="right">{fmtNum(r.totalQty)}</td>
-                        <td className="right">{fmtNum(r.totalQtyUsed)}</td>
-                        <td className="right"><b>{fmtNum(r.qtyRemain)}</b></td>
+                        <td className="right tnum">{fmtNum(r.totalQty)}</td>
+                        <td className="right tnum">{fmtNum(r.totalQtyUsed)}</td>
+                        <td className="right tnum"><b>{fmtNum(r.qtyRemain)}</b></td>
                       </tr>
                     ))}
                   </tbody>
@@ -261,6 +262,26 @@ export default function DashboardPage() {
             </div>
           </div>
         </>
+      )}
+
+      {pickedMsg && (
+        <Modal
+          title="Chi tiết Thông điệp Truyền nhận CQT"
+          onClose={() => setPickedMsg(null)}
+          footer={
+            <>
+              <button type="button" className="btn ghost sm" onClick={() => { setPickedMsg(null); nav('/catalog/log-truyen-nhan') }}>Mở Nhật ký Truyền nhận</button>
+              <button type="button" className="btn gray sm" onClick={() => setPickedMsg(null)}>Đóng</button>
+            </>
+          }
+        >
+          <div className="dl">
+            <div className="dl-item"><span className="k">Chiều truyền</span><span className="v">{pickedMsg.dir}</span></div>
+            <div className="dl-item"><span className="k">Mã thông điệp</span><span className="v mono">{pickedMsg.code || '—'}</span></div>
+            <div className="dl-item"><span className="k">Thời gian</span><span className="v tnum">{fmtDateTime(pickedMsg.createdAt)}</span></div>
+            <div className="dl-item" style={{ gridColumn: '1 / -1' }}><span className="k">Nội dung phản hồi</span><span className="v">{pickedMsg.text}</span></div>
+          </div>
+        </Modal>
       )}
     </div>
   )

@@ -502,7 +502,7 @@ export const CATALOG_REGISTRY = [
     fields: [
       { name: 'moduleCode', label: 'Mã phân hệ', required: true },
       { name: 'moduleName', label: 'Tên phân hệ', required: true },
-      { name: 'solutionCode', label: 'Giải pháp', defaultVal: 'idocNet.TVAN.HDDT' },
+      { name: 'solutionCode', label: 'Giải pháp', defaultVal: 'VinaTVAN.HDDT' },
       { name: 'qtyInvoice', label: 'SL hóa đơn', type: 'number', defaultVal: '1000' },
       { name: 'description', label: 'Mô tả' },
       { name: 'flagActive', label: 'Trạng thái', defaultVal: '1' },

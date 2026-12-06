@@ -15,6 +15,7 @@ export default function EmailTemplatesPage() {
   const [logs, setLogs] = useState([])
   const [selected, setSelected] = useState(null)
   const [preview, setPreview] = useState(null)
+  const [pickedLog, setPickedLog] = useState(null)
   const [msg, setMsg] = useState(null)
   const [renderParams, setRenderParams] = useState({
     recipientEmail: 'ketoan@khachhang.vn',
@@ -203,14 +204,14 @@ export default function EmailTemplatesPage() {
               <tbody>
                 {logs.length === 0 && <tr><td colSpan={7} className="center muted">Chưa có nhật ký gửi email.</td></tr>}
                 {logs.map(l => (
-                  <tr key={l.id}>
+                  <tr key={l.id} className="clickable" onClick={() => setPickedLog(l)}>
                     <td className="mono"><b>{l.mailLogCode}</b></td>
                     <td><span className="pill">{l.templateType}</span></td>
                     <td>{l.recipientEmail}</td>
                     <td>{l.subject}</td>
                     <td className="mono">{l.invoiceNo || '—'} · {l.lookupCode || '—'}</td>
                     <td><StatusBadge value={l.status} /></td>
-                    <td>{fmtDateTime(l.sentAt || l.createdAt)}</td>
+                    <td className="tnum">{fmtDateTime(l.sentAt || l.createdAt)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -218,6 +219,20 @@ export default function EmailTemplatesPage() {
           </div>
         )}
       </div>
+
+      {pickedLog && (
+        <Modal title={`Chi tiết Email đã gửi — ${pickedLog.mailLogCode}`} size="wide" onClose={() => setPickedLog(null)}>
+          <div className="dl">
+            <div className="dl-item"><span className="k">Mã thư</span><span className="v mono">{pickedLog.mailLogCode}</span></div>
+            <div className="dl-item"><span className="k">Loại thông báo</span><span className="v">{pickedLog.templateType}</span></div>
+            <div className="dl-item"><span className="k">Người nhận</span><span className="v">{pickedLog.recipientEmail}</span></div>
+            <div className="dl-item"><span className="k">Trạng thái</span><span className="v"><StatusBadge value={pickedLog.status} /></span></div>
+            <div className="dl-item"><span className="k">Số HĐ / Mã tra cứu</span><span className="v mono">{pickedLog.invoiceNo || '—'} · {pickedLog.lookupCode || '—'}</span></div>
+            <div className="dl-item"><span className="k">Thời gian gửi</span><span className="v tnum">{fmtDateTime(pickedLog.sentAt || pickedLog.createdAt)}</span></div>
+            <div className="dl-item" style={{ gridColumn: '1 / -1' }}><span className="k">Tiêu đề thư</span><span className="v">{pickedLog.subject}</span></div>
+          </div>
+        </Modal>
+      )}
     </div>
   )
 }
