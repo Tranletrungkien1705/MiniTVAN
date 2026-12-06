@@ -1,26 +1,211 @@
-const base = '/api/v1'
-async function req(path, opts = {}) {
-  const res = await fetch(base + path, {
-    headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin',
-    ...opts, body: opts.body ? JSON.stringify(opts.body) : undefined
+const BASE = '/api/v1'
+
+export function qs(params = {}) {
+  const sp = new URLSearchParams()
+  for (const [k, v] of Object.entries(params)) {
+    if (v !== undefined && v !== null && String(v).trim() !== '') {
+      sp.set(k, String(v).trim())
+    }
+  }
+  const s = sp.toString()
+  return s ? `?${s}` : ''
+}
+
+export async function apiFetch(path, opts = {}) {
+  const url = path.startsWith('/api/') ? path : BASE + path
+  const userRaw = localStorage.getItem('tvan_user')
+  let userCode = ''
+  try { userCode = userRaw ? JSON.parse(userRaw)?.userCode || '' : '' } catch {}
+  const headers = {
+    'Content-Type': 'application/json',
+    ...(userCode ? { 'X-User': userCode } : {}),
+    ...(opts.headers || {})
+  }
+  const res = await fetch(url, {
+    credentials: 'same-origin',
+    ...opts,
+    headers,
+    body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined
   })
-  const text = await res.text(); const data = text ? JSON.parse(text) : null
-  if (!res.ok) throw new Error(data?.error || `Lỗi ${res.status}`)
-  return { data, cache: res.headers.get('X-Cache') }
+  const text = await res.text()
+  let data = null
+  try { data = text ? JSON.parse(text) : null } catch { data = text }
+  if (!res.ok) {
+    const code = data?.errorCode ? `[${data.errorCode}] ` : ''
+    const msg = data?.error || data?.title || (typeof data === 'string' && data) || `Lỗi HTTP ${res.status}`
+    throw new Error(code + msg)
+  }
+  return data
 }
-export const api = {
-  dashboard: () => req('/dashboard'),
-  nnts: () => req('/nnts'),
-  createNnt: (b) => req('/nnts', { method: 'POST', body: b }),
-  register: (id) => req(`/nnts/${id}/register`, { method: 'POST' }),
-  invoices: (status, nntId) => req(`/invoices?${status != null ? `status=${status}&` : ''}${nntId ? `nntId=${nntId}` : ''}`),
-  invoice: (id) => req(`/invoices/${id}`),
-  createInvoice: (b) => req('/invoices', { method: 'POST', body: b }),
-  transmit: (id) => req(`/invoices/${id}/transmit`, { method: 'POST' }),
-  cancel: (id) => req(`/invoices/${id}/cancel`, { method: 'POST' }),
-  lookup: (code) => req(`/lookup/${encodeURIComponent(code)}`)
+
+export function extractList(data) {
+  if (!data) return { items: [], total: 0, page: 1, pageSize: 20 }
+  if (Array.isArray(data)) return { items: data, total: data.length, page: 1, pageSize: data.length || 20 }
+  const items = data.items || data.Items || data.data || data.Data || data.rows || data.Rows || data.results || []
+  const total = data.total ?? data.Total ?? data.totalCount ?? data.TotalCount ?? data.itemsCount ?? items.length
+  const page = data.page ?? data.Page ?? 1
+  const pageSize = data.pageSize ?? data.PageSize ?? 20
+  return { items: Array.isArray(items) ? items : [], total, page, pageSize, raw: data }
 }
-export const fmtMoney = (n) => (n ?? 0).toLocaleString('vi-VN') + 'đ'
-export const fmtDate = (s) => s ? new Date(s).toLocaleDateString('vi-VN') : '—'
-export const fmtDateTime = (s) => s ? new Date(s).toLocaleString('vi-VN') : '—'
+
+export function downloadCsvRows(filename, rows = []) {
+  if (!rows || rows.length === 0) return
+  const keys = Object.keys(rows[0]).filter(k => rows[0][k] === null || typeof rows[0][k] !== 'object')
+  const esc = (v) => {
+    const s = v === null || v === undefined ? '' : String(v)
+    return `"${s.replace(/"/g, '""')}"`
+  }
+  const lines = [
+    keys.map(esc).join(','),
+    ...rows.map(r => keys.map(k => esc(r[k])).join(','))
+  ]
+  const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename.endsWith('.csv') ? filename : `${filename}.csv`
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+  URL.revokeObjectURL(url)
+}
+
+export function fmtMoney(n) {
+  if (n === null || n === undefined || n === '') return '—'
+  const v = Number(n)
+  return Number.isNaN(v) ? String(n) : v.toLocaleString('vi-VN') + ' đ'
+}
+
+export function fmtNum(n) {
+  if (n === null || n === undefined || n === '') return '—'
+  const v = Number(n)
+  return Number.isNaN(v) ? String(n) : v.toLocaleString('vi-VN')
+}
+
+export function fmtDate(s) {
+  if (!s) return '—'
+  const d = new Date(s)
+  return Number.isNaN(d.getTime()) ? String(s) : d.toLocaleDateString('vi-VN')
+}
+
+export function fmtDateTime(s) {
+  if (!s) return '—'
+  const d = new Date(s)
+  return Number.isNaN(d.getTime()) ? String(s) : d.toLocaleString('vi-VN')
+}
+
+export function todayIso() { return new Date().toISOString().slice(0, 10) }
+export function monthIso() { return new Date().toISOString().slice(0, 7) }
+
 export const ISTATUS = ['Nháp', 'Đang gửi TCT', 'CQT chấp nhận', 'CQT từ chối', 'Đã hủy']
+
+// Lookups cho PopupPickerModal trên toàn hệ thống MiniTVAN
+export const lookups = {
+  nnts: (q = '') => apiFetch('/nnts' + qs({ q })).then(extractList),
+  tempInvoices: (q = '') => apiFetch('/temp-invoices' + qs({ q })).then(extractList),
+  customers: (q = '') => apiFetch('/customers' + qs({ q })).then(extractList),
+  productIds: (q = '') => apiFetch('/product-ids' + qs({ q })).then(extractList),
+  provinces: (q = '') => apiFetch('/mst-provinces' + qs({ provinceName: q, Page: 1, PageSize: 100 })).then(extractList),
+  districts: (q = '') => apiFetch('/mst-districts/list' + qs({ districtName: q, Page: 1, PageSize: 100 })).then(extractList),
+  govTaxIds: (q = '') => apiFetch('/mst-govtaxids/list' + qs({ govTaxName: q, Page: 1, PageSize: 100 })).then(extractList),
+  dealers: (q = '') => apiFetch('/mst-dealers' + qs({ dlname: q, Page: 1, PageSize: 100 })).then(extractList),
+  departments: (q = '') => apiFetch('/mst-departments' + qs({ departmentName: q, Page: 1, PageSize: 100 })).then(extractList),
+  countries: (q = '') => apiFetch('/mst-countries' + qs({ countryName: q, Page: 1, PageSize: 100 })).then(extractList),
+  nntTypes: (q = '') => apiFetch('/mst-nnttypes' + qs({ nntTypeName: q, Page: 1, PageSize: 100 })).then(extractList),
+  customerNntTypes: (q = '') => apiFetch('/mst-customer-nnttypes' + qs({ cusNntTypeName: q, Page: 1, PageSize: 100 })).then(extractList),
+  invoiceTypes: (q = '') => apiFetch('/invoice-types' + qs({ all: true, q })).then(extractList),
+  tempGroups: (q = '') => apiFetch('/invoice-temp-groups' + qs({ q })).then(extractList),
+  packages: () => apiFetch('/packages').then(extractList),
+  sysUsers: (q = '') => apiFetch('/sys-users/list' + qs({ username: q, Page: 1, PageSize: 100 })).then(extractList),
+  sysGroups: (q = '') => apiFetch('/sys-groups/list' + qs({ groupName: q, Page: 1, PageSize: 100 })).then(extractList),
+  invoices: (q = '') => apiFetch('/invoices/search' + qs({ q, page: 1, pageSize: 50 })).then(extractList),
+}
+
+export const api = {
+  // Account & Auth
+  login: (b) => apiFetch('/account/login', { method: 'POST', body: b }),
+  loginLogs: (userCode) => apiFetch('/account/login-logs' + qs({ userCode })).then(extractList),
+  forgetPassword: (b) => apiFetch('/account/forget', { method: 'POST', body: b }),
+  resetPassword: (b) => apiFetch('/account/reset', { method: 'POST', body: b }),
+
+  // Dashboard & License
+  dashboard: () => apiFetch('/dashboard'),
+  dashboardSummary: (mst) => apiFetch('/dashboard/summary' + qs({ mst })),
+  dashboardLicense: (mst) => apiFetch('/dashboard/license/by-mst' + qs({ mst })),
+  increaseLicense: (b) => apiFetch('/dashboard/license/increase', { method: 'POST', body: b }),
+  homeAbout: (mst) => apiFetch('/home/about' + qs({ mst })),
+
+  // Mst_NNT & CKS & StopService
+  nnts: (q) => apiFetch('/nnts' + qs({ q })).then(extractList),
+  nntGet: (id) => apiFetch(`/nnts/${id}`),
+  createNnt: (b) => apiFetch('/nnts', { method: 'POST', body: b }),
+  updateNntProfile: (id, b) => apiFetch(`/nnts/${id}/profile`, { method: 'PUT', body: b }),
+  updateNntAdmin: (id, b) => apiFetch(`/nnts/${id}/admin`, { method: 'PUT', body: b }),
+  lockNnt: (id, locked) => apiFetch(`/nnts/${id}/lock`, { method: 'POST', body: { locked } }),
+  registerNnt: (id) => apiFetch(`/nnts/${id}/register`, { method: 'POST' }),
+  nntCksList: (id) => apiFetch(`/nnts/${id}/cks`).then(extractList),
+  nntCksAdd: (id, b) => apiFetch(`/nnts/${id}/cks`, { method: 'POST', body: b }),
+  nntCksUpdate: (id, cksId, b) => apiFetch(`/nnts/${id}/cks/${cksId}`, { method: 'PUT', body: b }),
+  nntCksDelete: (id, cksId) => apiFetch(`/nnts/${id}/cks/${cksId}`, { method: 'DELETE' }),
+  stopServiceList: (mst) => apiFetch('/mst-nnt/stop-service' + qs({ mst })).then(extractList),
+  stopServiceCreate: (b) => apiFetch('/mst-nnt/stop-service', { method: 'POST', body: b }),
+  stopServiceSign: (b) => apiFetch('/mst-nnt/stop-service/cks-submit', { method: 'POST', body: b }),
+
+  // Invoice_Invoice (Search, View, Create Multi-line NVAT/1VAT/SS/CKTM, ProvideNo, Sign, Transmit, Cancel, Copy)
+  invoicesSearch: (f) => apiFetch('/invoices/search' + qs(f)).then(extractList),
+  invoices: (f) => apiFetch('/invoices' + qs(f)).then(extractList),
+  invoiceGet: (id) => apiFetch(`/invoices/${id}`),
+  invoiceView: (id) => apiFetch(`/invoices/${id}/view`),
+  invoiceUpdatePartial: (id, b) => apiFetch(`/invoices/${id}`, { method: 'PUT', body: b }),
+  invoiceDelete: (id) => apiFetch(`/invoices/${id}`, { method: 'DELETE' }),
+  invoiceLock: (id, locked) => apiFetch(`/invoices/${id}/lock`, { method: 'POST', body: { locked } }),
+  invoiceProvideNo: (id) => apiFetch(`/invoices/${id}/provide-no`, { method: 'POST' }),
+  invoiceSign: (id, b = {}) => apiFetch(`/invoices/${id}/sign`, { method: 'POST', body: b }),
+  invoiceTransmit: (id) => apiFetch(`/invoices/${id}/transmit`, { method: 'POST' }),
+  invoiceCancel: (id) => apiFetch(`/invoices/${id}/cancel`, { method: 'POST' }),
+  invoiceCopy: (id, b = null) => apiFetch(`/invoices/${id}/copy`, { method: 'POST', body: b }),
+  invoiceCopyCktm: (id, b = null) => apiFetch(`/invoices/${id}/copy-cktm`, { method: 'POST', body: b }),
+  invoiceCreateSimple: (b) => apiFetch('/invoices', { method: 'POST', body: b }),
+  invoiceCreateSs: (b) => apiFetch('/invoices/ss', { method: 'POST', body: b }),
+  invoiceCreateCktm: (b) => apiFetch('/invoices/cktm', { method: 'POST', body: b }),
+  invoiceCreate1Vat: (b) => apiFetch('/invoices/1vat', { method: 'POST', body: b }),
+  nvatMetadata: () => apiFetch('/invoices/nvat/metadata'),
+  nvatCalculate: (b) => apiFetch('/invoices/nvat/calculate', { method: 'POST', body: b }),
+  nvatSave: (b) => apiFetch('/invoices/nvat', { method: 'POST', body: b }),
+  lookup: (code) => apiFetch(`/lookup/${encodeURIComponent(code)}`),
+
+  // Temp Invoices (Mẫu hóa đơn)
+  tempInvoices: (q) => apiFetch('/temp-invoices' + qs({ q })).then(extractList),
+  tempInvoiceCreate: (b) => apiFetch('/temp-invoices', { method: 'POST', body: b }),
+  tempInvoiceUpdate: (id, b) => apiFetch(`/temp-invoices/${id}`, { method: 'PUT', body: b }),
+  tempInvoiceIssued: (id, b = {}) => apiFetch(`/temp-invoices/${id}/issued`, { method: 'POST', body: b }),
+  tempInvoiceInactive: (id, flagActive = '0') => apiFetch(`/temp-invoices/${id}/inactive`, { method: 'POST', body: { flagActive } }),
+  tempInvoiceCancel: (id, cancelReason = '') => apiFetch(`/temp-invoices/${id}/cancel`, { method: 'POST', body: { cancelReason } }),
+  reportbroTemplate: (invoiceTGroupCode, nntId) => apiFetch('/temp-invoices/reportbro-template' + qs({ invoiceTGroupCode, nntId })),
+
+  // Networks, Register, Packages, Hist_RegisterServices
+  networks: (q) => apiFetch('/networks' + qs({ q })).then(extractList),
+  createNetwork: (b) => apiFetch('/networks', { method: 'POST', body: b }),
+  registrations: (q) => apiFetch('/register' + qs({ q })).then(extractList),
+  createRegistration: (b) => apiFetch('/register', { method: 'POST', body: b }),
+  packages: () => apiFetch('/packages').then(extractList),
+  packageOrders: (taxCode) => apiFetch('/packages/orders' + qs({ taxCode })).then(extractList),
+  createPackageOrder: (b) => apiFetch('/packages/orders', { method: 'POST', body: b }),
+  payPackageOrder: (id, paymentMethod = 'BANK') => apiFetch(`/packages/orders/${id}/pay`, { method: 'POST', body: { paymentMethod } }),
+  cancelPackageOrder: (id) => apiFetch(`/packages/orders/${id}/cancel`, { method: 'POST' }),
+  histRegisters: (f) => apiFetch('/hist-register-services' + qs(f)).then(extractList),
+  createHistRegister: (b, server = false) => apiFetch(server ? '/hist-register-services/esign-server' : '/hist-register-services/esign', { method: 'POST', body: b }),
+
+  // Reports
+  reportUsage: (f) => apiFetch('/reports/invoice-usage' + qs(f)).then(extractList),
+  reportSummary01: (f) => apiFetch('/report/invoice-summary-01' + qs(f)).then(extractList),
+  reportDashboardSummary: (f) => apiFetch('/dashboard/summary' + qs(f)),
+  reportLogTruyenNhan: (f) => apiFetch('/mst-guitonghop/log-truyen-nhan' + qs(f)).then(extractList),
+
+  // Generic CRUD
+  list: (path, params) => apiFetch(path + qs(params)).then(extractList),
+  create: (path, body) => apiFetch(path, { method: 'POST', body }),
+  update: (path, key, body) => apiFetch(`${path}/${encodeURIComponent(key)}`, { method: 'PUT', body }),
+  remove: (path, key) => apiFetch(`${path}/${encodeURIComponent(key)}`, { method: 'DELETE' }),
+  action: (path, key, act, body = {}) => apiFetch(`${path}/${encodeURIComponent(key)}/${act}`, { method: 'POST', body }),
+}
