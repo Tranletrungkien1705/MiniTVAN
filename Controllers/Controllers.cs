@@ -8,8 +8,9 @@ namespace MiniTVAN.Controllers;
 
 public class HomeController : Controller
 {
-    // SPA React ở "/". Trang tra cứu công khai /Lookup (Razor) giữ nguyên.
-    public IActionResult Index() => Redirect("/index.html");
+    // SPA React ở "/" (phục vụ trực tiếp, không redirect /index.html). Trang tra cứu công khai /Lookup (Razor) giữ nguyên.
+    public IActionResult Index([FromServices] IWebHostEnvironment env)
+        => PhysicalFile(Path.Combine(env.WebRootPath, "index.html"), "text/html; charset=utf-8");
 }
 
 public class LegacyController(ITvanService svc) : Controller
