@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mst NNT — StopService · VinaTVAN</title>
+  <link rel="stylesheet" href="/screens/_shared/screen-style.css" />
+</head>
+<body>
+  <div id="app"></div>
+  <script src="/screens/_shared/screen-runtime.js"></script>
+  <script>
+    window.initMiniTvanScreen({"title": "Mst NNT — StopService", "folder": "Mst_NNT", "provenance": "port 1:1 StopService.cshtml", "sourcePath": "2018.5.TVAN/Dev/V22.Dev/idN.TVAN.Web/Views/Mst_NNT/StopService.cshtml", "screenSlug": "Mst_NNT-StopService", "apiGet": "/api/v1/master-catalog/nnt-stop-service", "apiPost": "/api/v1/master-catalog/nnt-stop-service", "formTitle": "Lập hồ sơ ngừng sử dụng dịch vụ TVAN", "formFields": [{"name": "mst", "label": "MST đơn vị", "required": true, "defaultVal": "0101243150"}, {"name": "serviceStopReason", "label": "Mã lý do (1-4)", "defaultVal": "1"}, {"name": "serviceStopDetails", "label": "Chi tiết lý do ngừng", "required": true}, {"name": "reqStopDate", "label": "Ngày đề nghị ngừng", "type": "date"}], "showXmlInspect": false});
+  </script>
+</body>
+</html>

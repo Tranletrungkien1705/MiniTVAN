@@ -1367,7 +1367,7 @@ public class TvanService(AppDbContext db) : ITvanService
         if (src != SourceInvoiceCodes.Adjust && src != SourceInvoiceCodes.Replace)
             return (false, "Loại hóa đơn sai sót phải là INVOICEADJ (Điều chỉnh) hoặc INVOICEREPLACE (Thay thế).", null);
         inv.SourceInvoiceCode = src;
-        return await CreateFullInvoiceCoreAsync(inv, details, isCktm, prefix: isCktm ? "SSCKTM" : "SS", actor);
+        return await CreateFullInvoicVinaTVANAsync(inv, details, isCktm, prefix: isCktm ? "SSCKTM" : "SS", actor);
     }
 
     // Port 1:1 CreateCKTM.cshtml — Invoice_Invoice (FlagCKTM="1", hỗ trợ INVOICEROOT / INVOICEADJ / INVOICEREPLACE)
@@ -1377,7 +1377,7 @@ public class TvanService(AppDbContext db) : ITvanService
         if (!SourceInvoiceCodes.All.Contains(src))
             return (false, "SourceInvoiceCode phải là INVOICEROOT, INVOICEADJ hoặc INVOICEREPLACE.", null);
         inv.SourceInvoiceCode = src;
-        return await CreateFullInvoiceCoreAsync(inv, details, isCktm: true, prefix: "CKTM", actor);
+        return await CreateFullInvoicVinaTVANAsync(inv, details, isCktm: true, prefix: "CKTM", actor);
     }
 
     // Port 1:1 UpdateCKTM.cshtml — Invoice_Invoice (chỉ cho cập nhật khi Status == Draft/PENDING, khóa trường định danh)
@@ -1614,10 +1614,10 @@ public class TvanService(AppDbContext db) : ITvanService
         // Khi có details thì luôn tính lại Amount từ dòng chi tiết
         if (dtlSource != null && dtlSource.Count > 0) clone.Amount = 0m;
 
-        return await CreateFullInvoiceCoreAsync(clone, dtlSource, isCktm, prefix: isCktm ? "CPCKTM" : "CPINV", actor);
+        return await CreateFullInvoicVinaTVANAsync(clone, dtlSource, isCktm, prefix: isCktm ? "CPCKTM" : "CPINV", actor);
     }
 
-    private async Task<(bool ok, string msg, Invoice? inv)> CreateFullInvoiceCoreAsync(Invoice inv, List<InvoiceDtl>? details, bool isCktm, string prefix, string? actor)
+    private async Task<(bool ok, string msg, Invoice? inv)> CreateFullInvoicVinaTVANAsync(Invoice inv, List<InvoiceDtl>? details, bool isCktm, string prefix, string? actor)
     {
         var nnt = await db.Nnts.FirstOrDefaultAsync(n => n.Id == inv.NntId);
         if (nnt == null) return (false, "Chọn người bán (NNT).", null);
@@ -2855,7 +2855,7 @@ public class TvanService(AppDbContext db) : ITvanService
         if (string.IsNullOrWhiteSpace(nntInput.Email) || !_emailRegex.IsMatch(nntInput.Email.Trim()))
             return (false, "ERR_EMAIL_INVALID: Email liên hệ không hợp lệ!", null);
 
-        var dlCode = NullIfBlank(nntInput.DlCode) ?? NullIfBlank(regInput.DlCode) ?? "idocNet";
+        var dlCode = NullIfBlank(nntInput.DlCode) ?? NullIfBlank(regInput.DlCode) ?? "VINATVAN";
         var qtyLic = regInput.QtyLicense > 0 ? regInput.QtyLicense : (nntInput.QtyLicense > 0 ? nntInput.QtyLicense : 1);
 
         // Không tạo mới bảng ghi Org — gắn kết vào ParentOrgId hiện hữu
@@ -3933,7 +3933,7 @@ public class TvanService(AppDbContext db) : ITvanService
         sb.Append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>");
         sb.Append("<HSoThueDTu xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xmlns=\"http://kekhaithue.gdt.gov.vn/TKhaiThue\">");
         sb.Append("<HSoKhaiThue><TTinChung>");
-        sb.Append("<TTinDVu><maDVu>Q-Invoice</maDVu><tenDVu>Dich vụ hóa đơn điện tử Q-Invoice</tenDVu><pbanDVu>1.0.1</pbanDVu><ttinNhaCCapDVu>idocNet</ttinNhaCCapDVu></TTinDVu>");
+        sb.Append("<TTinDVu><maDVu>Q-Invoice</maDVu><tenDVu>Dich vụ hóa đơn điện tử Q-Invoice</tenDVu><pbanDVu>1.0.1</pbanDVu><ttinNhaCCapDVu>VinaTVAN</ttinNhaCCapDVu></TTinDVu>");
         sb.Append("<TTinTKhaiThue><TKhaiThue>");
         sb.Append("<maTKhai>102</maTKhai>");
         sb.Append("<tenTKhai>Báo cáo tình hình sử dụng hóa đơn (BC26/AC)</tenTKhai>");
@@ -6605,7 +6605,7 @@ public class TvanService(AppDbContext db) : ITvanService
                 ContactName = NullIfBlank(input.ContactName),
                 ContactPhone = NullIfBlank(input.ContactPhone),
                 Email = NullIfBlank(input.ContactEmail),
-                DlCode = NullIfBlank(input.DlCode) ?? "idocNet",
+                DlCode = NullIfBlank(input.DlCode) ?? "VINATVAN",
                 RegStatus = RegStatus.Pending,
                 RegisterStatus = NntRegisterStatuses.Pending,
                 FlagActive = "1",

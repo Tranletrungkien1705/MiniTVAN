@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DMS Invoice — HoaDonCho · VinaTVAN</title>
+  <link rel="stylesheet" href="/screens/_shared/screen-style.css" />
+</head>
+<body>
+  <div id="app"></div>
+  <script src="/screens/_shared/screen-runtime.js"></script>
+  <script>
+    window.initMiniTvanScreen({"title": "DMS Invoice — HoaDonCho", "folder": "DMS_Invoice", "provenance": "port 1:1 HoaDonCho.cshtml", "sourcePath": "2018.5.TVAN/Dev/V22.Dev/idN.TVAN.Web/Views/DMS_Invoice/HoaDonCho.cshtml", "screenSlug": "DMS_Invoice-HoaDonCho", "apiGet": "/api/v1/dms-invoices", "apiPost": "/api/v1/dms-invoices", "formTitle": "Tạo Hóa đơn chờ phát hành từ DMS", "formFields": [{"name": "taxCode", "label": "MST đơn vị", "required": true, "defaultVal": "0101243150"}, {"name": "refId", "label": "Mã tham chiếu DMS", "required": true}, {"name": "buyerName", "label": "Tên người mua", "required": true}, {"name": "totalAmountWithoutVat", "label": "Tiền chưa thuế", "type": "number", "defaultVal": "1000000"}], "showXmlInspect": false});
+  </script>
+</body>
+</html>

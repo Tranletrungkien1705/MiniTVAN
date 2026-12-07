@@ -833,7 +833,7 @@ public class TurboBWave3Service(AppDbContext db) : ITurboBWave3Service
         {
             ModuleCode = code,
             NetworkID = string.IsNullOrWhiteSpace(item.NetworkID) ? "NET01" : item.NetworkID.Trim(),
-            SolutionCode = string.IsNullOrWhiteSpace(item.SolutionCode) ? "idocNet.TVAN.HDDT" : item.SolutionCode.Trim(),
+            SolutionCode = string.IsNullOrWhiteSpace(item.SolutionCode) ? "VinaTVAN.HDDT" : item.SolutionCode.Trim(),
             SolutionName = string.IsNullOrWhiteSpace(item.SolutionName) ? "Giải pháp Hóa đơn điện tử" : item.SolutionName.Trim(),
             ModuleName = name,
             Description = item.Description?.Trim(),

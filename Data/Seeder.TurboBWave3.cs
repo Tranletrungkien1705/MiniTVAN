@@ -69,9 +69,9 @@ public static partial class Seeder
         if (!await db.SysModules.AnyAsync())
         {
             db.SysModules.AddRange(
-                new SysModule { ModuleCode = "TVAN_CORE", NetworkID = "NET01", SolutionCode = "idocNet.TVAN.HDDT", SolutionName = "Giải pháp Hóa đơn điện tử", ModuleName = "Gói T-VAN Cơ bản", Description = "Truyền nhận hóa đơn điện tử với TCT", QtyInvoice = 1000, ValCapacity = 1024, FlagActive = "1", LogLUDTimeUTC = nowStr, LogLUBy = "seed" },
-                new SysModule { ModuleCode = "HDDT_PRO", NetworkID = "NET01", SolutionCode = "idocNet.TVAN.HDDT", SolutionName = "Giải pháp Hóa đơn điện tử", ModuleName = "Gói Hóa đơn Chuyên nghiệp", Description = "Hóa đơn GTGT, CKTM, Thay thế/Điều chỉnh & API", QtyInvoice = 10000, ValCapacity = 10240, FlagActive = "1", LogLUDTimeUTC = nowStr, LogLUBy = "seed" },
-                new SysModule { ModuleCode = "HDDT_ENT", NetworkID = "NET01", SolutionCode = "idocNet.TVAN.HDDT", SolutionName = "Giải pháp Hóa đơn điện tử", ModuleName = "Gói Doanh nghiệp lớn", Description = "Không giới hạn chi nhánh và chữ ký số HSM", QtyInvoice = 100000, ValCapacity = 51200, FlagActive = "1", LogLUDTimeUTC = nowStr, LogLUBy = "seed" }
+                new SysModule { ModuleCode = "TVAN_CORE", NetworkID = "NET01", SolutionCode = "VinaTVAN.HDDT", SolutionName = "Giải pháp Hóa đơn điện tử", ModuleName = "Gói T-VAN Cơ bản", Description = "Truyền nhận hóa đơn điện tử với TCT", QtyInvoice = 1000, ValCapacity = 1024, FlagActive = "1", LogLUDTimeUTC = nowStr, LogLUBy = "seed" },
+                new SysModule { ModuleCode = "HDDT_PRO", NetworkID = "NET01", SolutionCode = "VinaTVAN.HDDT", SolutionName = "Giải pháp Hóa đơn điện tử", ModuleName = "Gói Hóa đơn Chuyên nghiệp", Description = "Hóa đơn GTGT, CKTM, Thay thế/Điều chỉnh & API", QtyInvoice = 10000, ValCapacity = 10240, FlagActive = "1", LogLUDTimeUTC = nowStr, LogLUBy = "seed" },
+                new SysModule { ModuleCode = "HDDT_ENT", NetworkID = "NET01", SolutionCode = "VinaTVAN.HDDT", SolutionName = "Giải pháp Hóa đơn điện tử", ModuleName = "Gói Doanh nghiệp lớn", Description = "Không giới hạn chi nhánh và chữ ký số HSM", QtyInvoice = 100000, ValCapacity = 51200, FlagActive = "1", LogLUDTimeUTC = nowStr, LogLUBy = "seed" }
             );
             await db.SaveChangesAsync();
         }
@@ -175,7 +175,7 @@ public static partial class Seeder
                 ""OrgId"" TEXT NOT NULL,
                 ""ModuleCode"" TEXT NOT NULL DEFAULT '',
                 ""NetworkID"" TEXT NULL,
-                ""SolutionCode"" TEXT NOT NULL DEFAULT 'idocNet.TVAN.HDDT',
+                ""SolutionCode"" TEXT NOT NULL DEFAULT 'VinaTVAN.HDDT',
                 ""SolutionName"" TEXT NULL,
                 ""ModuleName"" TEXT NOT NULL DEFAULT '',
                 ""Description"" TEXT NULL,
@@ -219,7 +219,7 @@ public static partial class Seeder
             "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_MstNntTypes_OrgId_NNTType\" ON minitvan.\"MstNntTypes\" (\"OrgId\", \"NNTType\")",
             "CREATE TABLE IF NOT EXISTS minitvan.\"MstCustomerNntTypes\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"CustomerNNTType\" text NOT NULL DEFAULT '', \"NetworkID\" text NULL, \"CustomerNNTTypeName\" text NOT NULL DEFAULT '', \"Remark\" text NULL, \"FlagActive\" text NOT NULL DEFAULT '1', \"LogLUDTimeUTC\" text NULL, \"LogLUBy\" text NULL)",
             "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_MstCustomerNntTypes_OrgId_CustomerNNTType\" ON minitvan.\"MstCustomerNntTypes\" (\"OrgId\", \"CustomerNNTType\")",
-            "CREATE TABLE IF NOT EXISTS minitvan.\"SysModules\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"ModuleCode\" text NOT NULL DEFAULT '', \"NetworkID\" text NULL, \"SolutionCode\" text NOT NULL DEFAULT 'idocNet.TVAN.HDDT', \"SolutionName\" text NULL, \"ModuleName\" text NOT NULL DEFAULT '', \"Description\" text NULL, \"QtyInvoice\" int NOT NULL DEFAULT 0, \"ValCapacity\" int NOT NULL DEFAULT 0, \"FlagActive\" text NOT NULL DEFAULT '1', \"LogLUDTimeUTC\" text NULL, \"LogLUBy\" text NULL)",
+            "CREATE TABLE IF NOT EXISTS minitvan.\"SysModules\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"ModuleCode\" text NOT NULL DEFAULT '', \"NetworkID\" text NULL, \"SolutionCode\" text NOT NULL DEFAULT 'VinaTVAN.HDDT', \"SolutionName\" text NULL, \"ModuleName\" text NOT NULL DEFAULT '', \"Description\" text NULL, \"QtyInvoice\" int NOT NULL DEFAULT 0, \"ValCapacity\" int NOT NULL DEFAULT 0, \"FlagActive\" text NOT NULL DEFAULT '1', \"LogLUDTimeUTC\" text NULL, \"LogLUBy\" text NULL)",
             "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_SysModules_OrgId_ModuleCode\" ON minitvan.\"SysModules\" (\"OrgId\", \"ModuleCode\")",
             "CREATE TABLE IF NOT EXISTS minitvan.\"SysObjectInModules\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"ModuleCode\" text NOT NULL DEFAULT '', \"ObjectCode\" text NOT NULL DEFAULT '', \"LogLUDTimeUTC\" text NULL, \"LogLUBy\" text NULL)",
             "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_SysObjectInModules_OrgId_ModuleCode_ObjectCode\" ON minitvan.\"SysObjectInModules\" (\"OrgId\", \"ModuleCode\", \"ObjectCode\")",

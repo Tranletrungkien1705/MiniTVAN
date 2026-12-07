@@ -169,7 +169,7 @@ public class NetworkRegistration : IOrgOwned
     public string Mst { get; set; } = "";            // MST đơn vị đăng ký
     public string OrgName { get; set; } = "";        // OS_Inos_Org.Name (NNTFullName)
     public string? ShortName { get; set; }           // OS_Inos_Org.ShortName
-    public string? DlCode { get; set; }              // Mã đại lý (mặc định "idocNet")
+    public string? DlCode { get; set; }              // Mã đại lý (mặc định "VINATVAN")
     public string SolutionCode { get; set; } = "HDDT"; // Solution đăng ký (chỉ HDDT)
     public string RegistrationType { get; set; } = "NETWORK"; // NETWORK / CREATE / CREATE_MASTER / NETWORK_NO_ORG
     public string? PackageIds { get; set; }          // Danh sách mã gói đã chọn (ngăn cách ';')

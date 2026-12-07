@@ -18,15 +18,15 @@ public static partial class Seeder
             db.MstDealers.AddRange(
                 new MstDealer
                 {
-                    DLCode = "idocNet",
+                    DLCode = "VINATVAN",
                     NetworkID = "NET01",
                     DLLevel = "1",
                     ProvinceCode = "01",
-                    DLName = "Công ty CP Công nghệ idocNet",
+                    DLName = "Công ty CP Công nghệ VinaTVAN",
                     DLType = "MASTER",
                     DLAddress = "Tầng 12, Toà nhà TTC, 19 Duy Tân, Cầu Giấy, Hà Nội",
                     DLPresentBy = "Nguyễn Văn Tùng",
-                    DLEmail = "support@idocnet.com",
+                    DLEmail = "support@vinatvan.vn",
                     DLPhoneNo = "02473068889",
                     FlagActive = "1",
                     LogLUDTimeUTC = nowStr,
@@ -35,7 +35,7 @@ public static partial class Seeder
                 new MstDealer
                 {
                     DLCode = "DL_HANOI",
-                    DLCodeParent = "idocNet",
+                    DLCodeParent = "VINATVAN",
                     NetworkID = "NET01",
                     DLLevel = "2",
                     ProvinceCode = "01",
@@ -52,7 +52,7 @@ public static partial class Seeder
                 new MstDealer
                 {
                     DLCode = "DL_HCM",
-                    DLCodeParent = "idocNet",
+                    DLCodeParent = "VINATVAN",
                     NetworkID = "NET01",
                     DLLevel = "2",
                     ProvinceCode = "79",

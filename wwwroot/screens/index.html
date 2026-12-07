@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Danh mục 124 Màn hình Chuyển đổi 1:1 (2018.5.TVAN) · VinaTVAN</title>
+  <link rel="stylesheet" href="/screens/_shared/screen-style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span>VinaTVAN · Cổng 124 Màn hình Chuyển đổi 1:1 (2018.5.TVAN)</span>
+      <span class="badge-prov">124 / 124 screens</span>
+    </div>
+    <nav>
+      <a href="/">← Quay lại Portal React</a>
+      <a href="/master-catalog">Danh mục Master TVAN</a>
+      <a href="/swagger" target="_blank" rel="noopener">Swagger API</a>
+    </nav>
+  </header>
+  <div class="wrap">
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h1 class="card-title">Danh mục 124 Màn hình Chuyển đổi 1:1</h1>
+          <div class="muted">Tất cả màn hình đều gắn nhãn nguồn gốc <span class="mono">port 1:1 &lt;ExactFile&gt;.cshtml/.aspx</span>, kết nối trực tiếp API thực và hỗ trợ Xuất Excel (.xlsx) / In PDF.</div>
+        </div>
+        <div class="row">
+          <button type="button" class="btn ghost" id="btn-xlsx">Xuất Excel (.xlsx)</button>
+          <button type="button" class="btn ghost" id="btn-pdf">In / Tải PDF</button>
+        </div>
+      </div>
+      <div class="filter-bar">
+        <div class="field">
+          <label for="f-folder">Lọc theo phân hệ</label>
+          <select id="f-folder"><option value="">-- Tất cả --</option></select>
+        </div>
+        <div class="field">
+          <label for="f-q">Tìm theo tên file / đường dẫn / API</label>
+          <input id="f-q" placeholder="VD: 1VAT, CKS, TD400, HoaDonCho, connector..." />
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Phân hệ</th>
+              <th>Màn hình</th>
+              <th>Nguồn gốc 1:1</th>
+              <th>API kết nối</th>
+              <th>Mở</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <script>
+    let items = [];
+    const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    function filtered() {
+      const f = document.getElementById('f-folder').value;
+      const q = document.getElementById('f-q').value.trim().toLowerCase();
+      return items.filter(x => (!f || x.folder === f) && (!q || x.title.toLowerCase().includes(q) || x.provenance.toLowerCase().includes(q) || x.apiEndpoint.toLowerCase().includes(q)));
+    }
+    function render() {
+      const list = filtered();
+      document.getElementById('rows').innerHTML = list.map(x => `
+        <tr>
+          <td class="mono">${x.index}</td>
+          <td class="mono">${esc(x.folder)}</td>
+          <td><b>${esc(x.title)}</b></td>
+          <td><span class="pill">${esc(x.provenance)}</span></td>
+          <td class="mono">${esc(x.apiEndpoint)}</td>
+          <td><a class="btn ghost" href="${esc(x.url)}">Mở ↗</a></td>
+        </tr>`).join('');
+    }
+    fetch('/screens/manifest.json').then(r => r.json()).then(d => {
+      items = d.items || [];
+      const folders = [...new Set(items.map(x => x.folder))].sort();
+      const sel = document.getElementById('f-folder');
+      folders.forEach(fl => { const o = document.createElement('option'); o.value = fl; o.textContent = fl; sel.appendChild(o); });
+      render();
+    });
+    document.getElementById('f-folder').addEventListener('change', render);
+    document.getElementById('f-q').addEventListener('input', render);
+    async function exportTable(kind) {
+      const list = filtered();
+      const payload = {
+        title: 'Danh mục 124 Màn hình Chuyển đổi 1:1 (2018.5.TVAN)',
+        fileName: 'minitvan-124-screens',
+        columns: ['STT', 'Phân hệ', 'Màn hình', 'Nguồn gốc 1:1', 'URL', 'API'],
+        rows: list.map(x => [x.index, x.folder, x.title, x.provenance, x.url, x.apiEndpoint])
+      };
+      const url = kind === 'xlsx' ? '/api/v1/export/table.xlsx' : '/api/v1/export/table.pdf?inline=true';
+      const res = await fetch(url, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+      const blob = await res.blob();
+      const u = URL.createObjectURL(blob);
+      if (kind === 'pdf') window.open(u, '_blank');
+      else { const a = document.createElement('a'); a.href = u; a.download = 'minitvan-124-screens.xlsx'; a.click(); }
+    }
+    document.getElementById('btn-xlsx').addEventListener('click', () => exportTable('xlsx'));
+    document.getElementById('btn-pdf').addEventListener('click', () => exportTable('pdf'));
+  </script>
+</body>
+</html>

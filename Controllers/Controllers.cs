@@ -125,7 +125,7 @@ public class RegisterController(ITvanService svc) : Controller
     {
         var all = await svc.NetworksAsync();
         ViewBag.Registrations = all.Where(r => r.RegistrationType == "CREATE").ToList();
-        return View(new Nnt { DlCode = "idocNet", QtyLicense = 1, NntType = "DN" });
+        return View(new Nnt { DlCode = "VINATVAN", QtyLicense = 1, NntType = "DN" });
     }
 
     [HttpPost("/Register/Create")]
@@ -183,7 +183,7 @@ public class RegisterController(ITvanService svc) : Controller
     public async Task<IActionResult> CreateNetwork()
     {
         ViewBag.Networks = await svc.NetworksAsync();
-        return View(new Nnt { DlCode = "idocNet", QtyLicense = 1, NntType = "DN" });
+        return View(new Nnt { DlCode = "VINATVAN", QtyLicense = 1, NntType = "DN" });
     }
 
     [HttpPost("/Register/CreateNetwork")]
@@ -216,7 +216,7 @@ public class RegisterController(ITvanService svc) : Controller
         ViewBag.Packages = await svc.ServicePackagesAsync(activeOnly: true);
         var selectedReg = id.HasValue ? await svc.GetNetworkAsync(id.Value) : null;
         ViewBag.SelectedReg = selectedReg;
-        var model = selectedReg?.Nnt ?? new Nnt { DlCode = "idocNet", QtyLicense = 1, NntType = "DN" };
+        var model = selectedReg?.Nnt ?? new Nnt { DlCode = "VINATVAN", QtyLicense = 1, NntType = "DN" };
         return View(model);
     }
 
@@ -301,7 +301,7 @@ public class RegisterController(ITvanService svc) : Controller
         ViewBag.Packages = await svc.ServicePackagesAsync(activeOnly: true);
         var all = await svc.NetworksAsync();
         ViewBag.Registrations = all.Where(r => r.RegistrationType == "NETWORK_NO_ORG").ToList();
-        return View(new Nnt { DlCode = "idocNet", QtyLicense = 1, NntType = "DN" });
+        return View(new Nnt { DlCode = "VINATVAN", QtyLicense = 1, NntType = "DN" });
     }
 
     [HttpPost("/Register/CreateNetworkNoCreateOrg")]
@@ -676,7 +676,7 @@ public class RegisterController(ITvanService svc) : Controller
         var all = await svc.NetworksAsync();
         ViewBag.Registrations = all.Where(r => r.RegistrationType == "CREATE_OLD" || r.RegistrationType == "CREATE").ToList();
         ViewBag.Packages = await svc.ServicePackagesAsync(activeOnly: true);
-        return View("~/Views/Register/CreateOld.cshtml", new Nnt { DlCode = "idocNet", QtyLicense = 1, NntType = "DN" });
+        return View("~/Views/Register/CreateOld.cshtml", new Nnt { DlCode = "VINATVAN", QtyLicense = 1, NntType = "DN" });
     }
 
     [HttpPost("/Register/CreateOld")]
@@ -738,7 +738,7 @@ public class RegisterController(ITvanService svc) : Controller
         ViewBag.Nnts = nnts;
         ViewBag.Provinces = await svc.ProvincesAsync(null, true);
         var model = id.HasValue && id.Value > 0 ? await svc.GetNntAsync(id.Value) : nnts.FirstOrDefault();
-        model ??= new Nnt { DlCode = "idocNet" };
+        model ??= new Nnt { DlCode = "VINATVAN" };
         ViewBag.Districts = await svc.DistrictsAsync(model.ProvinceCode, null, true);
         return View("~/Views/Register/FormInfoSimple.cshtml", model);
     }

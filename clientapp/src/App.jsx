@@ -21,6 +21,8 @@ import GenericModulePage from './pages/GenericModulePage'
 import FileManagerPage from './pages/FileManagerPage'
 import EmailTemplatesPage from './pages/EmailTemplatesPage'
 import InvoiceTemplatesBuilderPage from './pages/InvoiceTemplatesBuilderPage'
+import MasterCatalogPage from './pages/MasterCatalogPage'
+import ScreensDirectoryPage from './pages/ScreensDirectoryPage'
 
 const catalogById = Object.fromEntries(CATALOG_REGISTRY.map(m => [m.id, m]))
 
@@ -42,10 +44,44 @@ const MODULE_DEFS = [
     icon: 'dashboard',
     items: [
       { to: '/', label: 'Tổng quan Điều hành', icon: 'dashboard', end: true },
+      { to: '/master-catalog', label: 'Danh mục Master TVAN', icon: 'layers', count: 23 },
+      { to: '/screens-directory', label: 'Kho 124 Màn hình 1:1', icon: 'grid', count: 124 },
       { to: '/lookup', label: 'Tra cứu Hóa đơn Mã CQT', icon: 'qr' },
       { to: '/register-service', label: 'Gói bản quyền, KM & VNPay', icon: 'finance' },
       catItem('promotions', 'layers'),
     ].filter(Boolean),
+  },
+  {
+    key: 'master',
+    title: 'Danh mục Master',
+    icon: 'layers',
+    items: [
+      { to: '/master-catalog', label: 'Tổng hợp 23 Danh mục Master', icon: 'layers', count: 23, end: true },
+      { to: '/master-catalog/nnt-cks', label: 'Mst_NNT — Chữ ký số (CKS)', icon: 'key' },
+      { to: '/master-catalog/nnt-list', label: 'Mst_NNT — Danh sách NNT', icon: 'building' },
+      { to: '/master-catalog/nnt-stop-service', label: 'Mst_NNT — Ngừng dịch vụ', icon: 'shield' },
+      { to: '/master-catalog/nnt-admin', label: 'Mst_NNT — Quản trị Admin', icon: 'settings' },
+      { to: '/master-catalog/td400-esign', label: 'Mst_GuiTongHop — TD400 ESign', icon: 'shield' },
+      { to: '/master-catalog/gth-items', label: 'Mst_GuiTongHop — Dữ liệu GTH', icon: 'layers' },
+      { to: '/master-catalog/gth-logs', label: 'Mst_GuiTongHop — Nhật ký CQT', icon: 'chart' },
+      { to: '/master-catalog/mst-district', label: 'LoadData/AdminBase — Quận/Huyện', icon: 'building' },
+      { to: '/master-catalog/mst-govtaxid', label: 'LoadData/AdminBase — Cơ quan thuế', icon: 'building' },
+      { to: '/master-catalog/mst-province', label: 'Mst_Province — Tỉnh / Thành phố', icon: 'building' },
+      { to: '/master-catalog/mst-dealer', label: 'Mst_Dealer — Đại lý TVAN', icon: 'building' },
+      { to: '/master-catalog/mst-department', label: 'Mst_Department — Phòng ban', icon: 'users' },
+      { to: '/master-catalog/mst-country', label: 'Mst_Country — Quốc gia', icon: 'building' },
+      { to: '/master-catalog/mst-nnttype', label: 'Mst_NNTType — Phân loại NNT', icon: 'building' },
+      { to: '/master-catalog/mst-customer-nnttype', label: 'Mst_CustomerNNTType — Loại KH', icon: 'users' },
+      { to: '/master-catalog/invoice-temp-group', label: 'InvoiceTempGroup — Nhóm mẫu HĐ', icon: 'layers' },
+      { to: '/master-catalog/temp-invoice', label: 'Invoice_TempInvoice — Mẫu hóa đơn', icon: 'order' },
+      { to: '/master-catalog/invoice-type', label: 'Invoice_TempInvoice — Loại HĐ', icon: 'order' },
+      { to: '/master-catalog/sys-group', label: 'Sys_Group — Nhóm quyền', icon: 'shield' },
+      { to: '/master-catalog/sys-user', label: 'Sys_User — Người dùng', icon: 'users' },
+      { to: '/master-catalog/sys-access', label: 'Sys_Access — Phân quyền', icon: 'key' },
+      { to: '/master-catalog/sys-module', label: 'Sys_Modules — Phân hệ', icon: 'settings' },
+      { to: '/master-catalog/map-user-notify', label: 'Map_UserInNotifyType — TB User', icon: 'mail' },
+      { to: '/screens-directory', label: 'Kho 124 Màn hình 1:1 (HTML)', icon: 'grid', count: 124 },
+    ],
   },
   {
     key: 'invoices',
@@ -120,7 +156,7 @@ function matchItem(item, pathname) {
 }
 
 /**
- * Khung giao diện 2 tầng eCore+ Enterprise: Topbar phân hệ + Sub-Sidebar thu gọn + Command Palette Ctrl+K.
+ * Khung giao diện 2 tầng VinaTVAN Enterprise: Topbar phân hệ + Sub-Sidebar thu gọn + Command Palette Ctrl+K.
  * @param {{ user: object, onLogout: () => void }} props
  */
 function Shell({ user, onLogout }) {
@@ -185,17 +221,17 @@ function Shell({ user, onLogout }) {
   }
 
   return (
-    <div className="ecore-shell">
-      <header className="ecore-topbar">
-        <Link to="/" className="ecore-brand" title="Trang chủ VinaTVAN">
-          <div className="ecore-brand-mark">V</div>
+    <div className="vtvan-shell">
+      <header className="vtvan-topbar">
+        <Link to="/" className="vtvan-brand" title="Trang chủ VinaTVAN">
+          <div className="vtvan-brand-mark">V</div>
           <div>
-            <div className="ecore-brand-name">VinaTVAN</div>
-            <div className="ecore-brand-sub">Hóa đơn Điện tử TT78</div>
+            <div className="vtvan-brand-name">VinaTVAN</div>
+            <div className="vtvan-brand-sub">Hóa đơn Điện tử TT78</div>
           </div>
         </Link>
 
-        <nav className="ecore-top-tabs" aria-label="Phân hệ chính">
+        <nav className="vtvan-top-tabs" aria-label="Phân hệ chính">
           {MODULE_DEFS.map(mod => {
             const isActive = mod.key === activeModule.key
             return (
@@ -203,7 +239,7 @@ function Shell({ user, onLogout }) {
                 key={mod.key}
                 type="button"
                 data-module={mod.key}
-                className={`ecore-top-tab ${isActive ? 'active' : ''}`}
+                className={`vtvan-top-tab ${isActive ? 'active' : ''}`}
                 onClick={() => handleSelectTopTab(mod)}
               >
                 <Icon name={mod.icon} size={15} />
@@ -213,14 +249,14 @@ function Shell({ user, onLogout }) {
           })}
         </nav>
 
-        <div className="ecore-top-right">
-          <button type="button" className="ecore-top-btn" onClick={() => setCmdOpen(true)} title="Tìm nhanh chức năng (Ctrl+K)">
+        <div className="vtvan-top-right">
+          <button type="button" className="vtvan-top-btn" onClick={() => setCmdOpen(true)} title="Tìm nhanh chức năng (Ctrl+K)">
             <Icon name="search" size={14} />
             <span>Tìm nhanh</span>
-            <span className="ecore-kbd">Ctrl+K</span>
+            <span className="vtvan-kbd">Ctrl+K</span>
           </button>
           <a
-            className="ecore-top-btn"
+            className="vtvan-top-btn"
             href="https://minisso.onrender.com/portal"
             target="_blank"
             rel="noopener noreferrer"
@@ -232,13 +268,13 @@ function Shell({ user, onLogout }) {
         </div>
       </header>
 
-      <div className="ecore-body">
-        <aside className={`ecore-sidebar ${collapsed ? 'collapsed' : ''}`} aria-label="Menu phân hệ">
-          <div className="ecore-sidebar-head">
-            <span className="ecore-sidebar-title" title={activeModule.title}>{activeModule.title}</span>
+      <div className="vtvan-body">
+        <aside className={`vtvan-sidebar ${collapsed ? 'collapsed' : ''}`} aria-label="Menu phân hệ">
+          <div className="vtvan-sidebar-head">
+            <span className="vtvan-sidebar-title" title={activeModule.title}>{activeModule.title}</span>
             <button
               type="button"
-              className="ecore-collapse-btn"
+              className="vtvan-collapse-btn"
               onClick={() => setCollapsed(c => !c)}
               title={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
               aria-label={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
@@ -247,7 +283,7 @@ function Shell({ user, onLogout }) {
             </button>
           </div>
 
-          <div className="ecore-sidebar-search">
+          <div className="vtvan-sidebar-search">
             <input
               placeholder="Lọc trong phân hệ..."
               value={navQuery}
@@ -255,7 +291,7 @@ function Shell({ user, onLogout }) {
             />
           </div>
 
-          <nav className="ecore-subnav">
+          <nav className="vtvan-subnav">
             {visibleSubItems.length === 0 && (
               <div className="muted center" style={{ padding: '14px 8px', fontSize: 12 }}>
                 Không tìm thấy mục phù hợp.
@@ -267,7 +303,7 @@ function Shell({ user, onLogout }) {
                 to={it.to}
                 end={it.end}
                 title={it.label}
-                className={({ isActive }) => `ecore-sublink ${isActive ? 'active' : ''}`}
+                className={({ isActive }) => `vtvan-sublink ${isActive ? 'active' : ''}`}
               >
                 <Icon name={it.icon || activeModule.icon || 'order'} size={15} />
                 <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.label}</span>
@@ -276,22 +312,22 @@ function Shell({ user, onLogout }) {
             ))}
           </nav>
 
-          <div className="ecore-sidebar-foot">
-            <div className="ecore-sidebar-foot-row">
+          <div className="vtvan-sidebar-foot">
+            <div className="vtvan-sidebar-foot-row">
               <span style={{ fontWeight: 600, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {user?.userName || user?.userCode}
               </span>
               <span className="mono" style={{ fontSize: 11 }}>{user?.mst || '0101243150'}</span>
             </div>
-            <div className="ecore-sidebar-foot-row">
+            <div className="vtvan-sidebar-foot-row">
               <a href="/Lookup" target="_blank" rel="noopener noreferrer">Tra cứu công khai</a>
               <button type="button" className="link-btn" onClick={onLogout}>Đăng xuất</button>
             </div>
           </div>
         </aside>
 
-        <div className="ecore-main">
-          <div className="ecore-subbar">
+        <div className="vtvan-main">
+          <div className="vtvan-subbar">
             <div className="breadcrumb">
               <span>VinaTVAN</span>
               <span>/</span>
@@ -362,6 +398,9 @@ export default function App() {
         <Route path="/email-templates" element={<EmailTemplatesPage />} />
         <Route path="/file-manager" element={<FileManagerPage />} />
         <Route path="/reports" element={<ReportsHubPage />} />
+        <Route path="/master-catalog" element={<MasterCatalogPage />} />
+        <Route path="/master-catalog/:catalogKey" element={<MasterCatalogPage />} />
+        <Route path="/screens-directory" element={<ScreensDirectoryPage />} />
         <Route path="/catalog/:moduleId" element={<GenericModulePage />} />
         <Route path="*" element={<DashboardPage />} />
       </Route>

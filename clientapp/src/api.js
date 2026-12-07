@@ -325,6 +325,13 @@ export const api = {
   tempGroupBuilderCreate: (b) => apiFetch('/invoice-temp-groups/builder', { method: 'POST', body: b }),
   tempGroupBuilderUpdate: (code, b) => apiFetch(`/invoice-temp-groups/builder/${encodeURIComponent(code)}`, { method: 'PUT', body: b }),
 
+  // Master Catalog (23 bảng Danh mục Master TVAN hợp nhất)
+  masterCatalogSummary: () => apiFetch('/master-catalog/summary'),
+  masterCatalogList: (key, params = {}) => apiFetch(`/master-catalog/${encodeURIComponent(key)}` + qs(params)),
+  masterCatalogCreate: (key, body) => apiFetch(`/master-catalog/${encodeURIComponent(key)}`, { method: 'POST', body }),
+  masterCatalogUpdate: (key, id, body) => apiFetch(`/master-catalog/${encodeURIComponent(key)}/${id}`, { method: 'PUT', body }),
+  masterCatalogDelete: (key, id) => apiFetch(`/master-catalog/${encodeURIComponent(key)}/${id}`, { method: 'DELETE' }),
+
   // Generic CRUD
   list: (path, params) => apiFetch(path + qs(params)).then(extractList),
   create: (path, body) => apiFetch(path, { method: 'POST', body }),

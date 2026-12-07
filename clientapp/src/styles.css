@@ -1,5 +1,5 @@
 /* ============================================================================
-   MiniTVAN eCore+ 2-Level Enterprise Design System (Royal Tax Blue #1d4ed8)
+   MiniTVAN VinaTVAN 2-Level Enterprise Design System (Royal Tax Blue #1d4ed8)
    - Solid Brand Top Navbar (56px) with 6 top-level module tabs
    - Clean Light White Collapsible Left Sub-Sidebar (236px) showing ONLY active module items
    - Spacious Crisp Workspace (#f6f8fb) + Executive Cards, SVG Charts, Workflow Stepper
@@ -56,16 +56,16 @@ body {
 .tnum { font-variant-numeric: tabular-nums; }
 
 /* ── 2-Level Enterprise App Shell ────────────────────────────────────────────── */
-.ecore-shell { display: flex; flex-direction: column; min-height: 100vh; width: 100%; background: var(--bg); overflow-x: hidden; }
+.vtvan-shell { display: flex; flex-direction: column; min-height: 100vh; width: 100%; background: var(--bg); overflow-x: hidden; }
 
-.ecore-topbar {
+.vtvan-topbar {
   height: 56px; background: var(--brand); color: #fff;
   display: flex; align-items: center; justify-content: space-between; gap: 14px;
   padding: 0 20px; position: sticky; top: 0; z-index: 40;
   box-shadow: 0 2px 10px rgba(29, 78, 216, 0.22);
 }
-.ecore-brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: #fff; flex-shrink: 0; }
-.ecore-brand-mark, .brand-mark {
+.vtvan-brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: #fff; flex-shrink: 0; }
+.vtvan-brand-mark, .brand-mark {
   width: 34px; height: 34px; border-radius: 9px; background: rgba(255,255,255,0.18);
   border: 1px solid rgba(255,255,255,0.28); display: grid; place-items: center;
   font-weight: 800; font-size: 15px; color: #fff; flex-shrink: 0;
@@ -75,104 +75,104 @@ body {
   border-color: transparent;
   box-shadow: 0 4px 12px rgba(29, 78, 216, 0.26);
 }
-.ecore-brand-name { font-size: 15px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.15; }
-.ecore-brand-sub { font-size: 10.5px; color: rgba(255,255,255,0.78); font-weight: 500; }
+.vtvan-brand-name { font-size: 15px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.15; }
+.vtvan-brand-sub { font-size: 10.5px; color: rgba(255,255,255,0.78); font-weight: 500; }
 
-.ecore-top-tabs {
+.vtvan-top-tabs {
   display: flex; align-items: stretch; gap: 2px; height: 100%;
   overflow-x: auto; flex: 1; padding: 0 6px; scrollbar-width: none;
 }
-.ecore-top-tabs::-webkit-scrollbar { display: none; }
-.ecore-top-tab {
+.vtvan-top-tabs::-webkit-scrollbar { display: none; }
+.vtvan-top-tab {
   border: none; background: transparent; color: rgba(255,255,255,0.84);
   padding: 0 13px; font-family: inherit; font-size: 13px; font-weight: 600;
   cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
   position: relative; transition: color .14s, background .14s; flex-shrink: 0;
 }
-.ecore-top-tab:hover { color: #fff; background: rgba(255,255,255,0.1); }
-.ecore-top-tab.active { color: #fff; font-weight: 700; background: rgba(255,255,255,0.08); }
-.ecore-top-tab.active::after {
+.vtvan-top-tab:hover { color: #fff; background: rgba(255,255,255,0.1); }
+.vtvan-top-tab.active { color: #fff; font-weight: 700; background: rgba(255,255,255,0.08); }
+.vtvan-top-tab.active::after {
   content: ''; position: absolute; left: 10px; right: 10px; bottom: 0; height: 3px;
   background: #ffffff; border-radius: 3px 3px 0 0;
 }
 
-.ecore-top-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-.ecore-top-btn {
+.vtvan-top-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.vtvan-top-btn {
   display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px;
   border-radius: 8px; border: 1px solid rgba(255,255,255,0.26); background: rgba(255,255,255,0.12);
   color: #fff; font-family: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer;
   text-decoration: none; transition: background .14s; white-space: nowrap;
 }
-.ecore-top-btn:hover { background: rgba(255,255,255,0.22); color: #fff; }
-.ecore-kbd { font-family: 'JetBrains Mono', monospace; font-size: 10px; padding: 1px 5px; border-radius: 4px; background: rgba(15, 23, 42, 0.28); color: #fff; }
+.vtvan-top-btn:hover { background: rgba(255,255,255,0.22); color: #fff; }
+.vtvan-kbd { font-family: 'JetBrains Mono', monospace; font-size: 10px; padding: 1px 5px; border-radius: 4px; background: rgba(15, 23, 42, 0.28); color: #fff; }
 
-.ecore-body { display: flex; flex: 1; min-height: calc(100vh - 56px); }
+.vtvan-body { display: flex; flex: 1; min-height: calc(100vh - 56px); }
 
 /* Clean Light White Collapsible Sub-Sidebar */
-.ecore-sidebar {
+.vtvan-sidebar {
   width: 244px; min-width: 244px; background: #ffffff; border-right: 1px solid var(--border);
   display: flex; flex-direction: column; position: sticky; top: 56px; height: calc(100vh - 56px);
   transition: width .18s ease, min-width .18s ease; z-index: 20;
 }
-.ecore-sidebar.collapsed { width: 58px; min-width: 58px; }
-.ecore-sidebar-head {
+.vtvan-sidebar.collapsed { width: 58px; min-width: 58px; }
+.vtvan-sidebar-head {
   padding: 12px 14px; border-bottom: 1px solid #f1f5f9;
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
 }
-.ecore-sidebar-title {
+.vtvan-sidebar-title {
   font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;
   color: var(--brand); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.ecore-collapse-btn {
+.vtvan-collapse-btn {
   border: 1px solid var(--border); background: #fff; color: var(--brand); width: 30px; height: 30px;
   border-radius: 7px; display: grid; place-items: center; cursor: pointer; flex-shrink: 0;
   transition: background .14s, border-color .14s;
 }
-.ecore-collapse-btn:hover { background: var(--brand-soft); border-color: var(--brand-border); }
+.vtvan-collapse-btn:hover { background: var(--brand-soft); border-color: var(--brand-border); }
 
-.ecore-sidebar-search { padding: 10px 12px 4px; }
-.ecore-sidebar-search input {
+.vtvan-sidebar-search { padding: 10px 12px 4px; }
+.vtvan-sidebar-search input {
   width: 100%; padding: 6.5px 10px 6.5px 28px; border: 1px solid var(--border); border-radius: 8px;
   font-size: 12.5px; background: var(--surface-subtle);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='13' height='13' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E");
   background-repeat: no-repeat; background-position: 9px center;
 }
-.ecore-sidebar-search input:focus { outline: none; border-color: var(--brand); background-color: #fff; box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.1); }
+.vtvan-sidebar-search input:focus { outline: none; border-color: var(--brand); background-color: #fff; box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.1); }
 
-.ecore-subnav { flex: 1; overflow-y: auto; padding: 8px 10px 18px; }
-.ecore-subnav::-webkit-scrollbar { width: 5px; }
-.ecore-subnav::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 99px; }
-.ecore-sublink {
+.vtvan-subnav { flex: 1; overflow-y: auto; padding: 8px 10px 18px; }
+.vtvan-subnav::-webkit-scrollbar { width: 5px; }
+.vtvan-subnav::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 99px; }
+.vtvan-sublink {
   display: flex; align-items: center; gap: 9px; padding: 9px 11px; margin: 2px 0;
   border-radius: 8px; color: #334155; text-decoration: none; font-size: 13px; font-weight: 500;
   transition: background .12s, color .12s;
 }
-.ecore-sublink:hover { background: #f1f5f9; color: var(--brand); }
-.ecore-sublink.active { background: var(--brand-soft); color: var(--brand); font-weight: 700; box-shadow: inset 3px 0 0 var(--brand); }
-.ecore-sublink .nav-badge {
+.vtvan-sublink:hover { background: #f1f5f9; color: var(--brand); }
+.vtvan-sublink.active { background: var(--brand-soft); color: var(--brand); font-weight: 700; box-shadow: inset 3px 0 0 var(--brand); }
+.vtvan-sublink .nav-badge {
   margin-left: auto; font-size: 10.5px; font-weight: 700; padding: 1px 7px; border-radius: 999px;
   background: var(--brand-soft); color: var(--brand); border: 1px solid var(--brand-border);
 }
-.ecore-sidebar.collapsed .ecore-sublink span,
-.ecore-sidebar.collapsed .ecore-sidebar-title,
-.ecore-sidebar.collapsed .ecore-sidebar-search,
-.ecore-sidebar.collapsed .ecore-sidebar-foot { display: none; }
-.ecore-sidebar.collapsed .ecore-sublink { justify-content: center; padding: 10px; }
+.vtvan-sidebar.collapsed .vtvan-sublink span,
+.vtvan-sidebar.collapsed .vtvan-sidebar-title,
+.vtvan-sidebar.collapsed .vtvan-sidebar-search,
+.vtvan-sidebar.collapsed .vtvan-sidebar-foot { display: none; }
+.vtvan-sidebar.collapsed .vtvan-sublink { justify-content: center; padding: 10px; }
 
-.ecore-sidebar-foot {
+.vtvan-sidebar-foot {
   padding: 10px 12px; border-top: 1px solid #f1f5f9; font-size: 12px; color: var(--text-muted);
   display: flex; flex-direction: column; gap: 6px; background: #fafbfd;
 }
-.ecore-sidebar-foot-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.ecore-sidebar-foot a, .ecore-sidebar-foot button.link-btn {
+.vtvan-sidebar-foot-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.vtvan-sidebar-foot a, .vtvan-sidebar-foot button.link-btn {
   color: var(--brand); text-decoration: none; background: none; border: none; padding: 0;
   cursor: pointer; font-size: 12px; font-weight: 600; font-family: inherit;
 }
-.ecore-sidebar-foot a:hover, .ecore-sidebar-foot button.link-btn:hover { text-decoration: underline; }
+.vtvan-sidebar-foot a:hover, .vtvan-sidebar-foot button.link-btn:hover { text-decoration: underline; }
 
 /* Main Workspace */
-.ecore-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.ecore-subbar {
+.vtvan-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.vtvan-subbar {
   background: #fff; border-bottom: 1px solid var(--border); padding: 10px 24px;
   display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
 }
@@ -404,7 +404,7 @@ tbody tr.clickable:hover { background: #eff6ff; }
 }
 
 @media print {
-  .ecore-topbar, .ecore-sidebar, .ecore-subbar, .no-print, .modal-head, .modal-foot { display: none !important; }
+  .vtvan-topbar, .vtvan-sidebar, .vtvan-subbar, .no-print, .modal-head, .modal-foot { display: none !important; }
   .modal-bg { position: static; background: none; padding: 0; }
   .modal { box-shadow: none; border: none; max-height: none; width: 100%; }
   .content-body, .content { padding: 0 !important; max-width: none !important; }

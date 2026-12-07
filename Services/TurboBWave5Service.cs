@@ -146,7 +146,7 @@ public class TurboBWave5Service(AppDbContext db) : ITurboBWave5Service
         {
             "ACCOUNT_ACTIVE" => "Kích hoạt tài khoản dịch vụ Hóa đơn điện tử Q-Invoice",
             "INVOICE_DELETED" => "THÔNG BÁO XÓA HÓA ĐƠN ĐIỆN TỬ",
-            "REGISTER_ORDER" => "idocNet thông báo tài khoản đăng nhập và xác nhận đơn đặt hàng phần mềm Q-invoice",
+            "REGISTER_ORDER" => "VinaTVAN thông báo tài khoản đăng nhập và xác nhận đơn đặt hàng phần mềm Q-invoice",
             _ => "HƯỚNG DẪN NHẬN HÓA ĐƠN ĐIỆN TỬ/ HÓA ĐƠN XÁC THỰC"
         };
 
@@ -155,7 +155,7 @@ public class TurboBWave5Service(AppDbContext db) : ITurboBWave5Service
             MailLogCode = code,
             TemplateType = ttype,
             MST = string.IsNullOrWhiteSpace(req.MST) ? "0101243150" : req.MST.Trim(),
-            CompanyName = string.IsNullOrWhiteSpace(req.CompanyName) ? "Công ty CP Đầu tư và Công nghệ idocNet" : req.CompanyName.Trim(),
+            CompanyName = string.IsNullOrWhiteSpace(req.CompanyName) ? "Công ty CP Công nghệ VinaTVAN" : req.CompanyName.Trim(),
             RecipientEmail = to,
             CcEmail = string.IsNullOrWhiteSpace(req.CcEmail) ? null : req.CcEmail.Trim(),
             Subject = string.IsNullOrWhiteSpace(req.Subject) ? defaultSubject : req.Subject.Trim(),
@@ -172,7 +172,7 @@ public class TurboBWave5Service(AppDbContext db) : ITurboBWave5Service
             OrderTotal = req.OrderTotal ?? 0m,
             ContactName = string.IsNullOrWhiteSpace(req.ContactName) ? "Nguyễn Thị Đông" : req.ContactName.Trim(),
             ContactPhone = string.IsNullOrWhiteSpace(req.ContactPhone) ? "0966593148" : req.ContactPhone.Trim(),
-            ContactEmail = string.IsNullOrWhiteSpace(req.ContactEmail) ? "dongnt@idocnet.com" : req.ContactEmail.Trim(),
+            ContactEmail = string.IsNullOrWhiteSpace(req.ContactEmail) ? "support@vinatvan.vn" : req.ContactEmail.Trim(),
             Status = string.IsNullOrWhiteSpace(req.Status) ? "SENT" : req.Status.Trim().ToUpperInvariant(),
             FlagActive = req.FlagActive ? "1" : "0",
             SentAt = NowStr(),

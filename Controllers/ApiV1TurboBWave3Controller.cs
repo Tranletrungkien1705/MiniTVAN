@@ -433,7 +433,7 @@ public class ApiV1TurboBWave3Controller(ITurboBWave3Service w3) : ControllerBase
         {
             ModuleCode = r.ModuleCode ?? "",
             NetworkID = r.NetworkID,
-            SolutionCode = r.SolutionCode ?? "idocNet.TVAN.HDDT",
+            SolutionCode = r.SolutionCode ?? "VinaTVAN.HDDT",
             SolutionName = r.SolutionName ?? "Giải pháp Hóa đơn điện tử",
             ModuleName = r.ModuleName ?? "",
             Description = r.Description,

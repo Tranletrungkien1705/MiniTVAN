@@ -265,7 +265,7 @@ public class Wave8FinalTests
             {
                 Mst = "0101243150", Name = "Cty CreateOld W8", ShortName = "OLDW8", Address = "Hà Nội",
                 PresentBy = "Nguyễn An", NntPosition = "GĐ", ProvinceCode = "01", DistrictCode = "0101",
-                GovTaxId = "10100", DlCode = "idocNet", ContactName = "An", ContactPhone = "0901234567", Email = "an@w8.vn"
+                GovTaxId = "10100", DlCode = "VINATVAN", ContactName = "An", ContactPhone = "0901234567", Email = "an@w8.vn"
             };
 
             // 1a. Negative CreateOld: IsAgreedTerms == false -> ErridNTVAN.Inos_AccountService_Register
@@ -387,7 +387,7 @@ public class Wave8FinalTests
                 ProvinceCode = "01",
                 DistrictCode = "0101",
                 GovTaxId = "10100",
-                DlCode = "idocNet",
+                DlCode = "VINATVAN",
                 ContactName = "Nguyễn Văn A",
                 ContactPhone = "0901234567",
                 Email = $"co{mst}@w8.vn",

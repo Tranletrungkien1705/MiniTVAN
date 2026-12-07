@@ -61,7 +61,7 @@ public static partial class Seeder
                 BizType = "CP",
                 BizFieldCode = "AUTO",
                 BizSizeCode = "LARGE",
-                DlCode = "idocNet",
+                DlCode = "VINATVAN",
                 PackageCode = "TVAN_PRO_1000",
                 NntType = "DN",
                 QtyLicense = 5,
@@ -83,7 +83,7 @@ public static partial class Seeder
                 DateOfBirth = new DateTime(1985, 8, 20),
                 Gender = "1",
                 RegisterStatus = NntRegisterStatuses.Pending,
-                DlCode = "idocNet",
+                DlCode = "VINATVAN",
                 FlagActive = "1"
             };
             db.Nnts.AddRange(seller, seller2);
@@ -394,7 +394,7 @@ public static partial class Seeder
                         GroupCode = "MAUNVAT",
                         LogoPath = "/images/logo-dongdo.png",
                         BackgroundFile = "/images/bg-nvat-tt78.png",
-                        FooterNote = "Đơn vị phát hành hóa đơn điện tử có mã CQT qua TVAN idocNet",
+                        FooterNote = "Đơn vị phát hành hóa đơn điện tử có mã CQT qua TVAN VinaTVAN",
                         IsDefault = true,
                         IsActive = true,
                         CreateBy = "seed"
@@ -906,6 +906,7 @@ public static partial class Seeder
         await SeedTurboBWave4Async(db);
         await SeedTurboBWave5Async(db);
         await SeedWave9Async(db);
+        await SeedMasterCatalogAsync(db);
     }
 
     // Bẫy #28: EnsureCreated() là NO-OP khi file SQLite cũ đã tồn tại → tự thêm bảng/cột idempotent

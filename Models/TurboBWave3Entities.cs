@@ -157,7 +157,7 @@ public class SysModule : IOrgOwned
     [Required]
     public string ModuleCode { get; set; } = "";              // ModuleCode — Mã module
     public string? NetworkID { get; set; }                    // NetworkID — Mã mạng lưới
-    public string SolutionCode { get; set; } = "idocNet.TVAN.HDDT"; // SolutionCode — Mã solution
+    public string SolutionCode { get; set; } = "VinaTVAN.HDDT"; // SolutionCode — Mã solution
     public string? SolutionName { get; set; } = "Giải pháp Hóa đơn điện tử"; // ss_SolutionName — Tên solution
     public string ModuleName { get; set; } = "";              // ModuleName — Tên module
     public string? Description { get; set; }                  // Description — Mô tả module

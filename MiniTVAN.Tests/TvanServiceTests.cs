@@ -135,7 +135,7 @@ public class TvanServiceTests
                 Name = "Cty A", Address = "HN", PresentBy = "Ông A", NntPosition = "GĐ",
                 DateOfBirth = DateTime.Now.AddDays(5), Gender = "1",
                 ProvinceCode = "01", DistrictCode = "0101", GovTaxId = "10100",
-                ContactName = "A", ContactPhone = "0901", Email = "a@b.vn", DlCode = "idocNet"
+                ContactName = "A", ContactPhone = "0901", Email = "a@b.vn", DlCode = "VINATVAN"
             });
             Assert.False(badDob);
             Assert.Contains("Mst_NNT_Update_InvalidDateOfBirth", errDob);
@@ -145,7 +145,7 @@ public class TvanServiceTests
             {
                 Name = "Cty A", Address = "HN", PresentBy = "Ông A", NntPosition = "GĐ",
                 Gender = "", ProvinceCode = "01", DistrictCode = "0101", GovTaxId = "10100",
-                ContactName = "A", ContactPhone = "0901", Email = "a@b.vn", DlCode = "idocNet"
+                ContactName = "A", ContactPhone = "0901", Email = "a@b.vn", DlCode = "VINATVAN"
             });
             Assert.False(badG1);
             Assert.Contains("Mst_NNT_Update_GenderIsEmpty", errG1);
@@ -155,7 +155,7 @@ public class TvanServiceTests
             {
                 Name = "Cty A", Address = "HN", PresentBy = "Ông A", NntPosition = "GĐ",
                 Gender = "2", ProvinceCode = "01", DistrictCode = "0101", GovTaxId = "10100",
-                ContactName = "A", ContactPhone = "0901", Email = "a@b.vn", DlCode = "idocNet"
+                ContactName = "A", ContactPhone = "0901", Email = "a@b.vn", DlCode = "VINATVAN"
             });
             Assert.False(badG2);
             Assert.Contains("Mst_NNT_Update_InvalidGender", errG2);
@@ -197,7 +197,7 @@ public class TvanServiceTests
                 BizType = "CP",
                 BizFieldCode = "AUTO",
                 BizSizeCode = "LARGE",
-                DlCode = "idocNet",
+                DlCode = "VINATVAN",
                 PackageCode = "TVAN_PRO",
                 QtyLicense = 3,
                 FlagActive = "1"
@@ -220,7 +220,7 @@ public class TvanServiceTests
         {
             // Case âm 1: rỗng PackageIds
             var (b1, e1, _) = await svc.CreateNetworkAsync(
-                new Nnt { Mst = "0101243150", DlCode = "idocNet" },
+                new Nnt { Mst = "0101243150", DlCode = "VINATVAN" },
                 new NetworkRegistration { PackageIds = "" });
             Assert.False(b1); Assert.Contains("PackageIds", e1);
 
@@ -232,13 +232,13 @@ public class TvanServiceTests
 
             // Case âm 3: MST sai checksum
             var (b3, e3, _) = await svc.CreateNetworkAsync(
-                new Nnt { Mst = "0101243159", DlCode = "idocNet", Name = "X", ShortName = "X", Address = "HN", PresentBy = "A", NntPosition = "GĐ", ProvinceCode = "01", DistrictCode = "0101", GovTaxId = "10100", ContactName = "A", ContactPhone = "0901", Email = "a@b.vn" },
+                new Nnt { Mst = "0101243159", DlCode = "VINATVAN", Name = "X", ShortName = "X", Address = "HN", PresentBy = "A", NntPosition = "GĐ", ProvinceCode = "01", DistrictCode = "0101", GovTaxId = "10100", ContactName = "A", ContactPhone = "0901", Email = "a@b.vn" },
                 new NetworkRegistration { PackageIds = "TVAN_STD", TotalAmount = 1_200_000 });
             Assert.False(b3); Assert.Contains("không hợp lệ", e3);
 
             // Case âm 4: thiếu trường Step 2 (ShortName / GovTaxId / Email sai regex)
             var (b4, e4, _) = await svc.CreateNetworkAsync(
-                new Nnt { Mst = "0101243150", DlCode = "idocNet", Name = "Công ty A", ShortName = "CTYA", Address = "HN", PresentBy = "Ông A", NntPosition = "GĐ", ProvinceCode = "01", DistrictCode = "0101", GovTaxId = "10100", ContactName = "Chị B", ContactPhone = "0901", Email = "invalid-email" },
+                new Nnt { Mst = "0101243150", DlCode = "VINATVAN", Name = "Công ty A", ShortName = "CTYA", Address = "HN", PresentBy = "Ông A", NntPosition = "GĐ", ProvinceCode = "01", DistrictCode = "0101", GovTaxId = "10100", ContactName = "Chị B", ContactPhone = "0901", Email = "invalid-email" },
                 new NetworkRegistration { PackageIds = "TVAN_STD", TotalAmount = 1_200_000 });
             Assert.False(b4); Assert.Contains("Email", e4);
 
@@ -246,7 +246,7 @@ public class TvanServiceTests
             var (ok, _, reg) = await svc.CreateNetworkAsync(
                 new Nnt
                 {
-                    Mst = "0101243150", DlCode = "idocNet", Name = "Công ty Chuẩn", ShortName = "CHUAN",
+                    Mst = "0101243150", DlCode = "VINATVAN", Name = "Công ty Chuẩn", ShortName = "CHUAN",
                     Address = "HN", PresentBy = "Ông A", NntPosition = "Giám đốc",
                     ProvinceCode = "01", DistrictCode = "0101", GovTaxId = "10100",
                     ContactName = "Chị B", ContactPhone = "0912345678", Email = "a@chuan.vn",
@@ -692,7 +692,7 @@ public class TvanServiceTests
                 PresentBy = "Nguyễn A", NntPosition = "GĐ", Address = "Hà Nội",
                 ProvinceCode = "01", DistrictCode = "0101", GovTaxId = "10100",
                 ContactName = "Lan", ContactPhone = "0901234567", Email = "lan@chuan.vn",
-                DlCode = "idocNet", AccNo = "00112233", AccHolder = "Công ty Chuẩn", BankName = "VCB",
+                DlCode = "VINATVAN", AccNo = "00112233", AccHolder = "Công ty Chuẩn", BankName = "VCB",
                 CaNumber = "CA-999", CaOrg = "VNPT-CA", CaEffDTimeUtcStart = "2026-01-01", CaEffDTimeUtcEnd = "2029-01-01"
             };
             NetworkRegistration ValidReg() => new()
@@ -746,7 +746,7 @@ public class TvanServiceTests
                 Mst = "0101243150", Name = "Cty Wizard Master", ShortName = "WIZARD_M",
                 PresentBy = "Ông M", NntPosition = "Giám đốc", Address = "Hà Nội",
                 ProvinceCode = "01", DistrictCode = "0101", GovTaxId = "10100",
-                ContactName = "Minh", ContactPhone = "0909888777", Email = "minh@wizard.vn", DlCode = "idocNet"
+                ContactName = "Minh", ContactPhone = "0909888777", Email = "minh@wizard.vn", DlCode = "VINATVAN"
             };
             var reg = new NetworkRegistration
             {
@@ -884,7 +884,7 @@ public class TvanServiceTests
                 Mst = "0101243150", Name = "Chi nhánh Mới", ShortName = "CN_MOI",
                 PresentBy = "Ông B", NntPosition = "GĐ", Address = "Hà Nội",
                 ProvinceCode = "01", DistrictCode = "0101", GovTaxId = "10100",
-                ContactName = "Chị C", ContactPhone = "0901112223", Email = "c@cn.vn", DlCode = "idocNet"
+                ContactName = "Chị C", ContactPhone = "0901112223", Email = "c@cn.vn", DlCode = "VINATVAN"
             };
 
             // Case âm: thiếu ParentOrgId -> ERR_PARENTORG_REQUIRED

@@ -144,7 +144,7 @@ public class TurboBWave2Tests
         var (_, _, w2, conn) = await NewSvcsAsync();
         using (conn)
         {
-            var (items, dealers) = await w2.SearchNntListAsync(dlcode: "idocNet", flagactive: "1");
+            var (items, dealers) = await w2.SearchNntListAsync(dlcode: "VINATVAN", flagactive: "1");
             Assert.NotEmpty(dealers);
             Assert.Contains(items, x => x.MST == "0101243150");
 

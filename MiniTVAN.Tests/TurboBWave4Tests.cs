@@ -191,7 +191,7 @@ public class TurboBWave4Tests
 
             var (okServer, _, srvItem) = await w4.CreateHistRegisterServiceAsync(new HistRegisterServiceReq
             {
-                HistID = "HRS-W4-SRV", MST = "0101243150", HTDK = "2", LHDon = "01GTKT", HThuc = "1", PTGHDon = "2", CtsPath = "Certificate/idocNet_TVAN.pfx"
+                HistID = "HRS-W4-SRV", MST = "0101243150", HTDK = "2", LHDon = "01GTKT", HThuc = "1", PTGHDon = "2", CtsPath = "Certificate/VinaTVAN_CA.pfx"
             }, serverMode: true);
             Assert.True(okServer);
             Assert.Equal("SERVER_HSM", srvItem!.SignMode);

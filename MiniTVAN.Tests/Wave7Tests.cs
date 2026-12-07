@@ -162,7 +162,7 @@ public class Wave7Tests
 
             // Negative: password mismatch in CreateOld
             var (badOld, errOld, _) = await svc.CreateOldRegistrationAsync(
-                new Nnt { Mst = "0101243150", Name = "Cty Old", ShortName = "OLDCO", Address = "Số 1 Hà Nội", PresentBy = "Nguyễn Văn An", NntPosition = "Giám đốc", ProvinceCode = "01", DistrictCode = "0101", GovTaxId = "10100", DlCode = "idocNet", ContactName = "A", ContactPhone = "0901234567", Email = "a@b.vn" },
+                new Nnt { Mst = "0101243150", Name = "Cty Old", ShortName = "OLDCO", Address = "Số 1 Hà Nội", PresentBy = "Nguyễn Văn An", NntPosition = "Giám đốc", ProvinceCode = "01", DistrictCode = "0101", GovTaxId = "10100", DlCode = "VINATVAN", ContactName = "A", ContactPhone = "0901234567", Email = "a@b.vn" },
                 new NetworkRegistration { PackageIds = "PKG_W7", QtyLicense = 1, IsAgreedTerms = true },
                 "123456", "654321");
             Assert.False(badOld);
@@ -170,7 +170,7 @@ public class Wave7Tests
 
             // Positive CreateOld
             var (okOld, msgOld, reg) = await svc.CreateOldRegistrationAsync(
-                new Nnt { Mst = "0101243150", Name = "Cty Old", ShortName = "OLDCO", Address = "Số 1 Hà Nội", PresentBy = "Nguyễn Văn An", NntPosition = "Giám đốc", ProvinceCode = "01", DistrictCode = "0101", GovTaxId = "10100", DlCode = "idocNet", ContactName = "A", ContactPhone = "0901234567", Email = "a@b.vn" },
+                new Nnt { Mst = "0101243150", Name = "Cty Old", ShortName = "OLDCO", Address = "Số 1 Hà Nội", PresentBy = "Nguyễn Văn An", NntPosition = "Giám đốc", ProvinceCode = "01", DistrictCode = "0101", GovTaxId = "10100", DlCode = "VINATVAN", ContactName = "A", ContactPhone = "0901234567", Email = "a@b.vn" },
                 new NetworkRegistration { PackageIds = "PKG_W7", QtyLicense = 2, IsAgreedTerms = true, DiscountAmount = 100_000m },
                 "123456", "123456", "tester");
             Assert.True(okOld, msgOld);

@@ -690,12 +690,12 @@ public class SysModulesController(ITurboBWave3Service w3) : Controller
 {
     [HttpGet("/Sys_Modules")]
     [HttpGet("/Sys_Modules/Index")]
-    public async Task<IActionResult> Index(string? solutionCode = "idocNet.TVAN.HDDT", string? q = null, string? flagActive = null, int page = 1, int pageSize = 20)
+    public async Task<IActionResult> Index(string? solutionCode = "VinaTVAN.HDDT", string? q = null, string? flagActive = null, int page = 1, int pageSize = 20)
     {
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 5, 100);
         var (items, total) = await w3.SearchSysModulesAsync(solutionCode, q, flagActive, page, pageSize);
-        ViewBag.SolutionCode = string.IsNullOrWhiteSpace(solutionCode) ? "idocNet.TVAN.HDDT" : solutionCode;
+        ViewBag.SolutionCode = string.IsNullOrWhiteSpace(solutionCode) ? "VinaTVAN.HDDT" : solutionCode;
         ViewBag.SolutionName = "Giải pháp Hóa đơn điện tử";
         ViewBag.Q = q;
         ViewBag.FlagActive = flagActive;
@@ -714,7 +714,7 @@ public class SysModulesController(ITurboBWave3Service w3) : Controller
         {
             ModuleCode = req.ModuleCode ?? "",
             NetworkID = req.NetworkID,
-            SolutionCode = req.SolutionCode ?? "idocNet.TVAN.HDDT",
+            SolutionCode = req.SolutionCode ?? "VinaTVAN.HDDT",
             SolutionName = req.SolutionName ?? "Giải pháp Hóa đơn điện tử",
             ModuleName = req.ModuleName ?? "",
             Description = req.Description,
