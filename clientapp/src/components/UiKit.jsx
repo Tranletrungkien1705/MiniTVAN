@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { lookups } from '../api'
+import { Icon } from './EnterprisePrimitives'
 
 export function Flash({ msg, onClose }) {
   if (!msg) return null
@@ -375,5 +376,51 @@ export function PickerField({ label, type, value, onChange, onPickRow, placehold
         />
       )}
     </div>
+  )
+}
+
+export function ExportActions({ onExcel, onPdf, disabled = false, size = 'sm', onError }) {
+  const [busy, setBusy] = useState('')
+
+  const run = async (kind, fn) => {
+    if (!fn || busy) return
+    setBusy(kind)
+    try {
+      await fn()
+    } catch (e) {
+      if (onError) onError(e?.message || 'Lỗi xuất tệp')
+      else console.error(e)
+    } finally {
+      setBusy('')
+    }
+  }
+
+  return (
+    <>
+      {onExcel && (
+        <button
+          type="button"
+          className={`btn ghost ${size}`}
+          disabled={disabled || busy !== ''}
+          onClick={() => run('xlsx', onExcel)}
+          title="Xuất sổ làm việc Excel (.xlsx)"
+        >
+          <Icon name="layers" size={14} />
+          <span>{busy === 'xlsx' ? 'Đang xuất...' : 'Xuất Excel (.xlsx)'}</span>
+        </button>
+      )}
+      {onPdf && (
+        <button
+          type="button"
+          className={`btn ghost ${size}`}
+          disabled={disabled || busy !== ''}
+          onClick={() => run('pdf', onPdf)}
+          title="Xem bản in / Tải báo cáo PDF"
+        >
+          <Icon name="printer" size={14} />
+          <span>{busy === 'pdf' ? 'Đang tạo PDF...' : 'In / Tải PDF'}</span>
+        </button>
+      )}
+    </>
   )
 }

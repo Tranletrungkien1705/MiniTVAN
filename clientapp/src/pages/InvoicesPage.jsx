@@ -5,9 +5,9 @@
  */
 import React, { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { api, downloadCsvRows, fmtDate, fmtDateTime, fmtMoney, ISTATUS, todayIso } from '../api'
+import { api, buildTableExportPayload, downloadCsvRows, fmtDate, fmtDateTime, fmtMoney, ISTATUS, todayIso } from '../api'
 import { Icon, WorkflowStepper } from '../components/EnterprisePrimitives'
-import { Flash, Modal, Pager, PickerField, PopupPickerModal, StatusBadge, getPropCI } from '../components/UiKit'
+import { ExportActions, Flash, Modal, Pager, PickerField, PopupPickerModal, StatusBadge, getPropCI } from '../components/UiKit'
 
 const VAT_OPTIONS = [
   { code: 'VAT10', label: '10%', rate: 10 },
@@ -53,6 +53,7 @@ export default function InvoicesPage() {
   const [loading, setLoading] = useState(false)
   const [msg, setMsg] = useState(null)
   const [createMode, setCreateMode] = useState(null)
+  const [xmlInspectId, setXmlInspectId] = useState(null)
   const [openId, setOpenId] = useState(() => {
     const qid = Number(searchParams.get('id'))
     return qid > 0 ? qid : null
@@ -86,6 +87,26 @@ export default function InvoicesPage() {
     }
   }
 
+  const buildInvoicesExport = (list = rows, fileName = 'minitvan-hoa-don-dien-tu') => buildTableExportPayload(
+    'Danh sách Hóa đơn Điện tử MiniTVAN',
+    list,
+    [
+      { label: 'Mẫu / Ký hiệu', format: r => `${r.formNo || '1'} / ${r.symbol || ''}` },
+      { key: 'no', label: 'Số HĐ' },
+      { label: 'Ngày lập', format: r => fmtDate(r.issuedDate) },
+      { key: 'nntMst', label: 'MST Người bán' },
+      { key: 'buyerName', label: 'Người mua' },
+      { key: 'buyerMst', label: 'MST Người mua' },
+      { key: 'amount', label: 'Tiền hàng' },
+      { key: 'vat', label: 'Thuế VAT' },
+      { key: 'total', label: 'Tổng thanh toán' },
+      { key: 'tctCode', label: 'Mã CQT' },
+      { label: 'Trạng thái', format: r => r.statusText || ISTATUS[r.status] || String(r.status ?? '') },
+    ],
+    filter.mst ? `MST lọc: ${filter.mst}` : 'Toàn bộ hóa đơn điện tử',
+    fileName
+  )
+
   return (
     <div>
       <div className="card">
@@ -95,6 +116,12 @@ export default function InvoicesPage() {
             <div className="muted">Lập hóa đơn đa dòng tự tính thuế suất · Chọn CKS thực từ hồ sơ NNT · Ký số, phát hành CQT &amp; xử lý sai sót TT78</div>
           </div>
           <div className="row">
+            <ExportActions
+              disabled={rows.length === 0}
+              onExcel={() => api.exportTableExcel(buildInvoicesExport())}
+              onPdf={() => api.exportTablePdf(buildInvoicesExport(), { inline: true })}
+              onError={m => flash(false, m)}
+            />
             <button className="btn ghost sm" disabled={rows.length === 0} onClick={() => downloadCsvRows('hoa_don_dien_tu.csv', rows)}>
               Xuất CSV
             </button>
@@ -173,7 +200,33 @@ export default function InvoicesPage() {
                   <td className="mono">{i.tctCode || '—'}</td>
                   <td><StatusBadge value={i.status} textOverride={i.statusText} cssOverride={i.statusCss} /></td>
                   <td>
-                    <button type="button" className="btn ghost xs" onClick={e => { e.stopPropagation(); setOpenId(i.id) }}>Chi tiết / Xử lý</button>
+                    <div className="row" onClick={e => e.stopPropagation()} style={{ flexWrap: 'nowrap' }}>
+                      <button type="button" className="btn ghost xs" onClick={() => setOpenId(i.id)}>Chi tiết / Xử lý</button>
+                      <button
+                        type="button"
+                        className="btn ghost xs"
+                        title="Xuất dòng hóa đơn sang Excel (.xlsx)"
+                        onClick={() => api.exportTableExcel(buildInvoicesExport([i], `minitvan-hd-${i.symbol || 'hd'}-${i.no || i.id}`)).catch(err => flash(false, err.message))}
+                      >
+                        .xlsx
+                      </button>
+                      <button
+                        type="button"
+                        className="btn ghost xs"
+                        title="In / Tải PDF hóa đơn"
+                        onClick={() => api.invoicePdfOpen(i.id, `hoa-don-${i.symbol}-${i.no || i.id}.pdf`).catch(err => flash(false, err.message))}
+                      >
+                        .pdf
+                      </button>
+                      <button
+                        type="button"
+                        className="btn ghost xs"
+                        title="Xem XML & Kiểm tra tiêu chí TT78"
+                        onClick={() => setXmlInspectId(i.id)}
+                      >
+                        Xem XML / Kiểm tra TT78
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -202,6 +255,13 @@ export default function InvoicesPage() {
           onClose={closeDetail}
           onOpenInvoice={(nextId) => setOpenId(nextId)}
           onChanged={(text) => { if (text) flash(true, text); load(filter) }}
+        />
+      )}
+
+      {xmlInspectId && (
+        <InvoiceXmlTt78Modal
+          invoiceId={xmlInspectId}
+          onClose={() => setXmlInspectId(null)}
         />
       )}
     </div>
@@ -1259,6 +1319,139 @@ function ResendEmailModal({ invoice, onClose, onSent }) {
           <div><label>Mã tra cứu CQT</label><input value={invoice.tctCode || invoice.invoiceCode || ''} readOnly /></div>
         </div>
       </form>
+    </Modal>
+  )
+}
+
+function InvoiceXmlTt78Modal({ invoiceId, onClose }) {
+  const [data, setData] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [err, setErr] = useState('')
+  const [copied, setCopied] = useState(false)
+  const [downloading, setDownloading] = useState(false)
+
+  useEffect(() => {
+    let alive = true
+    setLoading(true); setErr(''); setData(null)
+    api.invoiceXmlInspect(invoiceId)
+      .then(res => { if (alive) setData(res) })
+      .catch(e => { if (alive) setErr(e.message) })
+      .finally(() => { if (alive) setLoading(false) })
+    return () => { alive = false }
+  }, [invoiceId])
+
+  const handleCopy = async () => {
+    if (!data?.xml) return
+    try {
+      await navigator.clipboard.writeText(data.xml)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    } catch {}
+  }
+
+  const handleDownloadXml = async () => {
+    setDownloading(true); setErr('')
+    try {
+      await api.invoiceXmlDownload(invoiceId, data?.fileName || `invoice-${invoiceId}.xml`)
+    } catch (e) {
+      setErr(e.message)
+    } finally {
+      setDownloading(false)
+    }
+  }
+
+  const statusMeta = (st) => {
+    if (st === 'PASS') return { cls: 'success', text: 'Đạt' }
+    if (st === 'WARN') return { cls: 'warning', text: 'Cảnh báo' }
+    return { cls: 'danger', text: 'Chưa đạt' }
+  }
+
+  return (
+    <Modal
+      title={`Xem XML & Kiểm tra Thông tư 78 — ${data ? `${data.symbol} / ${data.no || '#' + invoiceId}` : '#' + invoiceId}`}
+      size="xl"
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" className="btn ghost sm" disabled={!data?.xml} onClick={handleCopy}>
+            {copied ? 'Đã sao chép XML' : 'Sao chép XML'}
+          </button>
+          <button type="button" className="btn sm" disabled={loading || downloading} onClick={handleDownloadXml}>
+            {downloading ? 'Đang tải...' : 'Tải XML (.xml)'}
+          </button>
+          <button type="button" className="btn gray sm" onClick={onClose}>Đóng</button>
+        </>
+      }
+    >
+      {err && <Flash msg={{ ok: false, text: err }} onClose={() => setErr('')} />}
+      {loading && <div className="muted" style={{ padding: 16 }}>Đang phân tích XML hóa đơn theo chuẩn TT78/2021/TT-BTC...</div>}
+      {data && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div className="row" style={{ justifyContent: 'space-between', background: '#f8fafc', padding: '10px 14px', borderRadius: 8, border: '1px solid var(--border)' }}>
+            <div className="row">
+              <span className={`badge ${data.xmlWellFormed ? 'success' : 'danger'}`}>
+                {data.xmlWellFormed ? 'XML Hợp lệ (UTF-8)' : 'XML Lỗi cú pháp'}
+              </span>
+              <span className="pill">
+                Kiểm tra TT78: <b>{data.passedCount}/{data.totalChecks}</b> tiêu chí đạt
+              </span>
+              <span className="mono muted" style={{ fontSize: 12 }}>{data.fileName}</span>
+            </div>
+            <span className="mono" style={{ fontSize: 12 }}>Mã HĐ: <b>{data.invoiceCode}</b></span>
+          </div>
+
+          <div>
+            <div style={{ fontWeight: 700, marginBottom: 6, fontSize: 13 }}>Checklist chuẩn dữ liệu XML Thông tư 78/2021/TT-BTC</div>
+            <div className="table-wrap" style={{ maxHeight: 260, overflowY: 'auto' }}>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Tiêu chí kiểm tra</th>
+                    <th>Giá trị trong XML</th>
+                    <th style={{ width: 100 }}>Kết quả</th>
+                    <th>Ghi chú chuẩn TT78</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(data.checklist || []).map(item => {
+                    const meta = statusMeta(item.status)
+                    return (
+                      <tr key={item.code}>
+                        <td><b>{item.label}</b></td>
+                        <td className="mono" style={{ fontSize: 12 }}>{item.value || '—'}</td>
+                        <td><span className={`badge ${meta.cls}`}>{meta.text}</span></td>
+                        <td className="muted" style={{ fontSize: 12 }}>{item.detail}</td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div>
+            <div style={{ fontWeight: 700, marginBottom: 6, fontSize: 13 }}>Nội dung XML Thông điệp Truyền nhận (&lt;TDiep&gt;)</div>
+            <pre
+              className="mono"
+              style={{
+                margin: 0,
+                padding: 12,
+                background: '#0f172a',
+                color: '#e2e8f0',
+                borderRadius: 8,
+                fontSize: 11.5,
+                lineHeight: 1.5,
+                maxHeight: 300,
+                overflow: 'auto',
+                whiteSpace: 'pre-wrap',
+                wordBreak: 'break-word'
+              }}
+            >
+              {data.xml}
+            </pre>
+          </div>
+        </div>
+      )}
     </Modal>
   )
 }

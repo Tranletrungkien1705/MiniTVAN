@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
-import { api, downloadCsvRows, fmtDate } from '../api'
-import { Flash, Modal, PickerField, StatusBadge, getPropCI } from '../components/UiKit'
+import { api, buildTableExportPayload, downloadCsvRows, fmtDate } from '../api'
+import { ExportActions, Flash, Modal, PickerField, StatusBadge, getPropCI } from '../components/UiKit'
 
 export default function NntsPage() {
   const [rows, setRows] = useState([])
@@ -40,6 +40,40 @@ export default function NntsPage() {
             <div className="muted">Quản lý hồ sơ doanh nghiệp, địa bàn CQT, chứng thư số (CKS), đăng ký TCT và ngừng dịch vụ</div>
           </div>
           <div className="row">
+            <ExportActions
+              disabled={rows.length === 0}
+              onExcel={() => api.exportTableExcel(buildTableExportPayload(
+                'Danh sách Người nộp thuế (NNT) MiniTVAN',
+                rows,
+                [
+                  { key: 'mst', label: 'MST' },
+                  { key: 'name', label: 'Tên doanh nghiệp' },
+                  { key: 'provinceCode', label: 'Tỉnh/TP' },
+                  { key: 'govTaxId', label: 'CQT' },
+                  { key: 'email', label: 'Email' },
+                  { key: 'caNumber', label: 'Chứng thư số (CA)' },
+                  { label: 'Trạng thái ĐK TCT', format: r => r.regStatusText || String(r.regStatus ?? '') },
+                  { label: 'Hoạt động', format: r => (r.flagActive || '1') === '1' ? 'Hoạt động' : 'Ngưng' },
+                ],
+                '',
+                'minitvan-danh-sach-nnt'
+              ))}
+              onPdf={() => api.exportTablePdf(buildTableExportPayload(
+                'Danh sách Người nộp thuế (NNT) MiniTVAN',
+                rows,
+                [
+                  { key: 'mst', label: 'MST' },
+                  { key: 'name', label: 'Tên doanh nghiệp' },
+                  { key: 'govTaxId', label: 'CQT' },
+                  { key: 'email', label: 'Email' },
+                  { key: 'caNumber', label: 'Chứng thư số (CA)' },
+                  { label: 'Trạng thái ĐK TCT', format: r => r.regStatusText || String(r.regStatus ?? '') },
+                ],
+                '',
+                'minitvan-danh-sach-nnt'
+              ), { inline: true })}
+              onError={m => flash(false, m)}
+            />
             <button className="btn ghost sm" disabled={rows.length === 0} onClick={() => downloadCsvRows('danh_sach_nnt.csv', rows)}>
               Xuất CSV
             </button>

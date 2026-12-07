@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { api, downloadCsvRows } from '../api'
+import { api, buildTableExportPayload, downloadCsvRows } from '../api'
 import { CATALOG_REGISTRY } from '../data/catalogRegistry'
-import { Flash, Modal, Pager, PickerField, StatusBadge, getPropCI } from '../components/UiKit'
+import { ExportActions, Flash, Modal, Pager, PickerField, StatusBadge, getPropCI } from '../components/UiKit'
 
 function detectPickerType(fieldName = '') {
   const n = fieldName.toLowerCase()
@@ -120,9 +120,29 @@ export default function GenericModulePage() {
         </div>
         <div className="row">
           {mod.hasExport && (
-            <button className="btn ghost sm" disabled={rows.length === 0} onClick={() => downloadCsvRows(`${mod.id}.csv`, rows)}>
-              Xuất CSV
-            </button>
+            <>
+              <ExportActions
+                disabled={rows.length === 0}
+                onExcel={() => api.exportTableExcel(buildTableExportPayload(
+                  mod.title,
+                  rows,
+                  cols.map(c => ({ key: c, label: fieldLabelMap[c.toLowerCase()] || c })),
+                  `Phân hệ ${mod.group}`,
+                  `minitvan-${mod.id}`
+                ))}
+                onPdf={() => api.exportTablePdf(buildTableExportPayload(
+                  mod.title,
+                  rows,
+                  cols.map(c => ({ key: c, label: fieldLabelMap[c.toLowerCase()] || c })),
+                  `Phân hệ ${mod.group}`,
+                  `minitvan-${mod.id}`
+                ), { inline: true })}
+                onError={m => flash(false, m)}
+              />
+              <button className="btn ghost sm" disabled={rows.length === 0} onClick={() => downloadCsvRows(`${mod.id}.csv`, rows)}>
+                Xuất CSV
+              </button>
+            </>
           )}
           {mod.canCreate && (
             <button className="btn sm" onClick={() => {

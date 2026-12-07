@@ -7,7 +7,7 @@ import React, { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, fmtDateTime, fmtMoney, fmtNum } from '../api'
 import { EnterpriseBarChart, EnterpriseDonutChart, Icon } from '../components/EnterprisePrimitives'
-import { Flash, Modal, StatusBadge } from '../components/UiKit'
+import { ExportActions, Flash, Modal, StatusBadge } from '../components/UiKit'
 
 /**
  * Trang tổng quan điều hành TVAN.
@@ -72,6 +72,11 @@ export default function DashboardPage() {
             <div className="muted">Giám sát phát hành hóa đơn theo chuẩn Nghị định 123/2020/NĐ-CP &amp; Thông tư 78/2021/TT-BTC</div>
           </div>
           <div className="row">
+            <ExportActions
+              onExcel={() => api.exportTvanExcel()}
+              onPdf={() => api.exportTvanPdf('', { inline: true })}
+              onError={m => setErr(m)}
+            />
             <button type="button" className="btn ghost sm" onClick={load}>Làm mới số liệu</button>
             <button type="button" className="btn sm" onClick={() => nav('/invoices')}>+ Lập Hóa đơn ĐT</button>
           </div>

@@ -2,8 +2,10 @@ using Microsoft.EntityFrameworkCore;
 using MiniTVAN.Data;
 using MiniTVAN.Models;
 using MiniTVAN.Services;
+using QuestPDF.Infrastructure;
 using Serilog;
 
+QuestPDF.Settings.License = LicenseType.Community;
 AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
 FleetObs.ConfigureLogger("minitvan");   // Serilog + OpenSearch(Bonsai) + correlation-id
 
@@ -30,6 +32,7 @@ builder.Services.AddScoped<IEmailTemplateDesignService, EmailTemplateDesignServi
 builder.Services.AddScoped<ILicensePromotionService, LicensePromotionService>();
 builder.Services.AddScoped<IInvoiceCellTemplateService, InvoiceCellTemplateService>();
 builder.Services.AddScoped<IInvoiceTempGroupBuilderService, InvoiceTempGroupBuilderService>();
+builder.Services.AddScoped<IExportService, ExportService>();
 builder.Services.AddFleetObs();   // Redis cache + Swagger + endpoints explorer
 builder.Services.AddControllersWithViews();
 

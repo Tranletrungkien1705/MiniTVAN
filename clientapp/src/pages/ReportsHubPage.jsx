@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
-import { api, downloadCsvRows } from '../api'
-import { Flash, Modal, PickerField } from '../components/UiKit'
+import { api, buildTableExportPayload, downloadCsvRows } from '../api'
+import { ExportActions, Flash, Modal, PickerField } from '../components/UiKit'
 
 const REPORTS = [
   { id: 'summary01', code: 'BC-01/TH', title: 'Báo cáo tổng hợp tình hình hóa đơn (Mẫu 01)' },
@@ -50,6 +50,14 @@ export default function ReportsHubPage() {
     ? Object.keys(rows[0]).filter(k => rows[0][k] === null || typeof rows[0][k] !== 'object').slice(0, 12)
     : []
 
+  const buildReportExport = () => buildTableExportPayload(
+    `${activeRpt.code} — ${activeRpt.title}`,
+    rows,
+    cols.map(c => ({ key: c, label: c })),
+    filters.mst ? `MST: ${filters.mst}` : '',
+    `${activeRpt.id}-${filters.mst || 'all'}`
+  )
+
   return (
     <div style={{ display: 'grid', gridTemplateColumns: '290px minmax(0, 1fr)', gap: 16, alignItems: 'start' }}>
       <div className="card" style={{ padding: 12 }}>
@@ -82,6 +90,12 @@ export default function ReportsHubPage() {
           </div>
           <div className="row">
             <button className="btn sm" onClick={() => run(selected, filters)} disabled={loading}>Chạy báo cáo</button>
+            <ExportActions
+              disabled={rows.length === 0}
+              onExcel={() => api.exportTableExcel(buildReportExport())}
+              onPdf={() => api.exportTablePdf(buildReportExport(), { inline: true })}
+              onError={m => setErr(m)}
+            />
             <button
               className="btn ghost sm"
               disabled={rows.length === 0}

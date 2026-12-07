@@ -48,6 +48,91 @@ export function extractList(data) {
   return { items: Array.isArray(items) ? items : [], total, page, pageSize, raw: data }
 }
 
+export async function downloadBlobFromApi(path, opts = {}) {
+  const url = path.startsWith('/api/') ? path : BASE + path
+  const userRaw = localStorage.getItem('tvan_user')
+  let userCode = ''
+  try { userCode = userRaw ? JSON.parse(userRaw)?.userCode || '' : '' } catch {}
+  const headers = {
+    ...(userCode ? { 'X-User': userCode } : {}),
+    ...(opts.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+    ...(opts.headers || {})
+  }
+  const res = await fetch(url, {
+    method: opts.method || 'GET',
+    credentials: 'same-origin',
+    headers,
+    body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined
+  })
+  if (!res.ok) {
+    const text = await res.text()
+    let msg = `Lỗi HTTP ${res.status}`
+    try {
+      const data = text ? JSON.parse(text) : null
+      msg = data?.error || data?.title || (typeof data === 'string' && data) || msg
+    } catch {
+      if (text) msg = text
+    }
+    throw new Error(msg)
+  }
+  const blob = await res.blob()
+  let fileName = opts.filename || 'minitvan-export'
+  const disp = res.headers.get('Content-Disposition') || ''
+  const matchUtf8 = disp.match(/filename\*=UTF-8''([^;]+)/i)
+  const matchPlain = disp.match(/filename="?([^";]+)"?/i)
+  if (matchUtf8?.[1]) fileName = decodeURIComponent(matchUtf8[1])
+  else if (matchPlain?.[1]) fileName = matchPlain[1]
+
+  const blobUrl = URL.createObjectURL(blob)
+  if (opts.openInNewTab) {
+    const win = window.open(blobUrl, '_blank', 'noopener,noreferrer')
+    if (win) {
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 60000)
+      return fileName
+    }
+  }
+  const a = document.createElement('a')
+  a.href = blobUrl
+  a.download = fileName
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+  setTimeout(() => URL.revokeObjectURL(blobUrl), 1500)
+  return fileName
+}
+
+export function buildTableExportPayload(title, rows = [], columnsSpec = null, subtitle = '', fileName = '') {
+  const safeRows = Array.isArray(rows) ? rows : []
+  let specs = []
+  if (Array.isArray(columnsSpec) && columnsSpec.length > 0) {
+    specs = columnsSpec.map(c => (typeof c === 'string' ? { key: c, label: c } : c))
+  } else if (safeRows.length > 0) {
+    specs = Object.keys(safeRows[0])
+      .filter(k => safeRows[0][k] === null || typeof safeRows[0][k] !== 'object')
+      .slice(0, 12)
+      .map(k => ({ key: k, label: k }))
+  } else {
+    specs = [{ key: 'data', label: 'Dữ liệu' }]
+  }
+
+  const columns = specs.map(s => s.label || s.key)
+  const matrix = safeRows.map(row => specs.map(s => {
+    if (typeof s.format === 'function') return s.format(row)
+    const val = row?.[s.key]
+    if (val === undefined || val === null) return ''
+    if (typeof val === 'object') return ''
+    return val
+  }))
+
+  return {
+    title: title || 'Báo cáo dữ liệu MiniTVAN',
+    subtitle: subtitle || '',
+    fileName: fileName || '',
+    columns,
+    rows: matrix
+  }
+}
+
 export function downloadCsvRows(filename, rows = []) {
   if (!rows || rows.length === 0) return
   const keys = Object.keys(rows[0]).filter(k => rows[0][k] === null || typeof rows[0][k] !== 'object')
@@ -156,6 +241,9 @@ export const api = {
   invoices: (f) => apiFetch('/invoices' + qs(f)).then(extractList),
   invoiceGet: (id) => apiFetch(`/invoices/${id}`),
   invoiceView: (id) => apiFetch(`/invoices/${id}/view`),
+  invoiceXmlInspect: (id) => apiFetch(`/invoices/${id}/xml-inspect`),
+  invoiceXmlDownload: (id, filename) => downloadBlobFromApi(`/invoices/${id}/xml`, { filename }),
+  invoicePdfOpen: (id, filename) => downloadBlobFromApi(`/invoices/${id}/pdf`, { openInNewTab: true, filename }),
   invoiceUpdatePartial: (id, b) => apiFetch(`/invoices/${id}`, { method: 'PUT', body: b }),
   invoiceDelete: (id) => apiFetch(`/invoices/${id}`, { method: 'DELETE' }),
   invoiceLock: (id, locked) => apiFetch(`/invoices/${id}/lock`, { method: 'POST', body: { locked } }),
@@ -196,11 +284,15 @@ export const api = {
   histRegisters: (f) => apiFetch('/hist-register-services' + qs(f)).then(extractList),
   createHistRegister: (b, server = false) => apiFetch(server ? '/hist-register-services/esign-server' : '/hist-register-services/esign', { method: 'POST', body: b }),
 
-  // Reports
+  // Reports & Export (Excel ClosedXML + PDF QuestPDF)
   reportUsage: (f) => apiFetch('/reports/invoice-usage' + qs(f)).then(extractList),
   reportSummary01: (f) => apiFetch('/report/invoice-summary-01' + qs(f)).then(extractList),
   reportDashboardSummary: (f) => apiFetch('/dashboard/summary' + qs(f)),
   reportLogTruyenNhan: (f) => apiFetch('/mst-guitonghop/log-truyen-nhan' + qs(f)).then(extractList),
+  exportTvanExcel: (mst = '') => downloadBlobFromApi('/export/tvan.xlsx' + qs({ mst }), { filename: `minitvan-truyen-nhan-${mst || 'toan-bo'}.xlsx` }),
+  exportTvanPdf: (mst = '', { inline = true } = {}) => downloadBlobFromApi('/export/tvan.pdf' + qs({ mst, inline: inline ? 'true' : '' }), { filename: `minitvan-bao-cao-tct-${mst || 'toan-bo'}.pdf`, openInNewTab: inline }),
+  exportTableExcel: (payload) => downloadBlobFromApi('/export/table.xlsx', { method: 'POST', body: payload, filename: `${payload?.fileName || 'du-lieu-minitvan'}.xlsx` }),
+  exportTablePdf: (payload, { inline = true } = {}) => downloadBlobFromApi('/export/table.pdf' + qs({ inline: inline ? 'true' : '' }), { method: 'POST', body: payload, filename: `${payload?.fileName || 'du-lieu-minitvan'}.pdf`, openInNewTab: inline }),
 
   // Dashboard Analytics & Wave 9 Enterprise Modules
   dashboardAnalytics: () => apiFetch('/dashboard/analytics'),

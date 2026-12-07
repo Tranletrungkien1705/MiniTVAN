@@ -5,8 +5,10 @@
  */
 import React, { useEffect, useMemo, useState } from 'react'
 import { Link, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { api } from './api'
 import { CATALOG_REGISTRY } from './data/catalogRegistry'
 import { CommandPalette, Icon } from './components/EnterprisePrimitives'
+import { ExportActions } from './components/UiKit'
 import LoginPage from './pages/LoginPage'
 import DashboardPage from './pages/DashboardPage'
 import InvoicesPage from './pages/InvoicesPage'
@@ -302,6 +304,10 @@ function Shell({ user, onLogout }) {
                 <Icon name="building" size={13} />
                 <b>{user?.userName || user?.userCode}</b> · MST {user?.mst || '0101243150'}
               </span>
+              <ExportActions
+                onExcel={() => api.exportTvanExcel()}
+                onPdf={() => api.exportTvanPdf('', { inline: true })}
+              />
               <NavLink to="/lookup" className="btn ghost sm">Tra cứu CQT</NavLink>
               <NavLink to="/invoices" className="btn sm">+ Lập Hóa đơn</NavLink>
             </div>
