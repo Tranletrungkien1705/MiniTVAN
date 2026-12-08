@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using MiniTVAN.Data;
 using MiniTVAN.Models;
 using MiniTVAN.Services;
 
@@ -18,10 +19,22 @@ public class ApiV1TurboBWave4Controller(ITurboBWave4Service w4) : ControllerBase
     [HttpPost("account/login")]
     public async Task<IActionResult> AccountLogin([FromBody] AccountLoginReq req)
     {
-        var (ok, msg, user, log) = await w4.LoginAsync(req, HttpContext.Connection.RemoteIpAddress?.ToString(), Request.Headers["User-Agent"].FirstOrDefault());
-        return ok
-            ? Ok(new { ok = true, msg, userCode = user!.UserCode, userName = user.UserName, mst = user.MST, redirectUrl = log?.RedirectUrl })
-            : BadRequest(new { ok = false, error = msg });
+        var ip = HttpContext?.Connection?.RemoteIpAddress?.ToString();
+        var ua = Request?.Headers["User-Agent"].FirstOrDefault();
+        var (ok, msg, user, log) = await w4.LoginAsync(req, ip, ua);
+        if (!ok || user is null)
+        {
+            return BadRequest(new { ok = false, error = msg });
+        }
+
+        var db = HttpContext?.RequestServices?.GetService<AppDbContext>();
+        var roles = await TvanActorAuth.ResolveRolesForUserAsync(db, user);
+        if (Response is not null)
+        {
+            TvanActorAuth.IssueCookie(Response, user.UserCode, user.EMail, user.UserName, roles, req.RememberMe);
+        }
+
+        return Ok(new { ok = true, msg, userCode = user.UserCode, userName = user.UserName, email = user.EMail, mst = user.MST, roles, redirectUrl = log?.RedirectUrl });
     }
 
     [HttpGet("account/login-logs")]

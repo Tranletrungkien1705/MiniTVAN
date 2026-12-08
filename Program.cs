@@ -4,6 +4,7 @@ using MiniTVAN.Data;
 using MiniTVAN.Models;
 using MiniTVAN.Services;
 using Serilog;
+using VinaCore.Core;
 
 AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
 FleetObs.ConfigureLogger("minitvan");   // Serilog + OpenSearch(Bonsai) + correlation-id
@@ -36,6 +37,7 @@ builder.Services.AddScoped<IExportService, ExportService>();
 builder.Services.AddScoped<ILegalDocsService, LegalDocsService>();
 builder.Services.AddScoped<INetworkProvisioningService, NetworkProvisioningService>();
 builder.Services.AddScoped<ITvanExtendedService, TvanExtendedService>();
+builder.Services.AddMiniTvanVinaPlatform(conn);
 builder.Services.AddFleetObs();   // Redis cache + Swagger + endpoints explorer
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
@@ -200,6 +202,7 @@ app.MapPost("/api/import/invoices", async (List<ImportInvDto> rows, AppDbContext
     return Results.Ok(new { added, skipped, total = added + skipped });
 });
 
+app.UseVinaCorePlatform();
 app.MapControllers();
 app.MapFallbackToFile("index.html");
 app.Run();

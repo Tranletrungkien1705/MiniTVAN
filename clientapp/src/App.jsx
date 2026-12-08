@@ -8,7 +8,8 @@ import { Link, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from '
 import { api } from './api'
 import { CATALOG_REGISTRY } from './data/catalogRegistry'
 import { CommandPalette, Icon } from './components/EnterprisePrimitives'
-import { ExportActions } from './components/UiKit'
+import { ExportActions, Flash, Modal } from './components/UiKit'
+import { VinaConsentCheckbox, VinaCopilotDrawer, submitVinaConsent } from './vinacore-ui/index.js'
 import LoginPage from './pages/LoginPage'
 import DashboardPage from './pages/DashboardPage'
 import InvoicesPage from './pages/InvoicesPage'
@@ -174,11 +175,32 @@ function matchItem(item, pathname) {
 function Shell({ user, onLogout }) {
   const [navQuery, setNavQuery] = useState('')
   const [cmdOpen, setCmdOpen] = useState(false)
+  const [mobileNavOpen, setMobileNavOpen] = useState(false)
+  const [showConsent, setShowConsent] = useState(false)
+  const [consentName, setConsentName] = useState(user?.userName || 'Kế toán / Vận hành TVAN')
+  const [consentEmail, setConsentEmail] = useState(user?.email || user?.userCode || 'admin@dongdo.vn')
+  const [consentTier1, setConsentTier1] = useState(true)
+  const [consentTier2, setConsentTier2] = useState(true)
+  const [consentBusy, setConsentBusy] = useState(false)
+  const [consentMsg, setConsentMsg] = useState(null)
   const [collapsed, setCollapsed] = useState(() => {
     try { return localStorage.getItem('minitvan_sidebar_collapsed') === '1' } catch { return false }
   })
   const loc = useLocation()
   const navigate = useNavigate()
+
+  useEffect(() => {
+    setMobileNavOpen(false)
+  }, [loc.pathname])
+
+  useEffect(() => {
+    if (showConsent) {
+      setConsentMsg(null)
+      setConsentName(user?.userName || user?.userCode || 'Kế toán / Vận hành TVAN')
+      const rawEmail = user?.email || user?.userCode || 'admin@dongdo.vn'
+      setConsentEmail(rawEmail.includes('@') ? rawEmail : `${rawEmail}@minitvan.local`)
+    }
+  }, [showConsent, user])
 
   useEffect(() => {
     try { localStorage.setItem('minitvan_sidebar_collapsed', collapsed ? '1' : '0') } catch {}
@@ -191,6 +213,7 @@ function Shell({ user, onLogout }) {
         setCmdOpen(o => !o)
       } else if (e.key === 'Escape') {
         setCmdOpen(false)
+        setMobileNavOpen(false)
       }
     }
     window.addEventListener('keydown', onKeyDown)
@@ -227,15 +250,47 @@ function Shell({ user, onLogout }) {
 
   const handleSelectTopTab = (mod) => {
     setNavQuery('')
+    setMobileNavOpen(false)
     if (!mod.items.some(it => matchItem(it, loc.pathname))) {
       navigate(mod.items[0].to)
+    }
+  }
+
+  const saveConsentModal = async (e) => {
+    e.preventDefault()
+    setConsentMsg(null)
+    setConsentBusy(true)
+    try {
+      const saved = await submitVinaConsent('', {
+        userId: user?.userCode || consentEmail.trim(),
+        email: consentEmail.trim(),
+        fullName: consentName.trim(),
+        role: (user?.roles || [])[0] || 'Vận hành TVAN',
+        systemCode: 'MiniTVAN',
+        consentProfileAndLogin: consentTier1,
+        consentPreferencesAndAiHistory: consentTier2,
+      })
+      setConsentMsg({ ok: true, text: `Đã lưu đồng thuận NĐ 13/2023 (phiên bản ${saved.policyVersion || '2026.1'}).` })
+    } catch (err) {
+      setConsentMsg({ ok: false, text: err.message })
+    } finally {
+      setConsentBusy(false)
     }
   }
 
   return (
     <div className="vtvan-shell">
       <header className="vtvan-topbar">
-        <Link to="/" className="vtvan-brand" title="Trang chủ VinaTVAN">
+        <button
+          type="button"
+          className="vc-hamburger-btn"
+          onClick={() => setMobileNavOpen(v => !v)}
+          aria-label="Mở menu điều hướng"
+          style={{ background: 'rgba(255,255,255,0.16)', color: '#fff', borderColor: 'rgba(255,255,255,0.28)' }}
+        >
+          ☰
+        </button>
+        <Link to="/" className="vtvan-brand" title="Trang chủ VinaTVAN" onClick={() => setMobileNavOpen(false)}>
           <div className="vtvan-brand-mark">V</div>
           <div>
             <div className="vtvan-brand-name">VinaTVAN</div>
@@ -281,18 +336,36 @@ function Shell({ user, onLogout }) {
       </header>
 
       <div className="vtvan-body">
-        <aside className={`vtvan-sidebar ${collapsed ? 'collapsed' : ''}`} aria-label="Menu phân hệ">
+        {mobileNavOpen && (
+          <div
+            className="mobile-nav-backdrop vc-mobile-backdrop"
+            onClick={() => setMobileNavOpen(false)}
+            aria-hidden="true"
+          />
+        )}
+        <aside className={`vtvan-sidebar ${collapsed ? 'collapsed' : ''} ${mobileNavOpen ? 'mobile-open' : ''}`} aria-label="Menu phân hệ">
           <div className="vtvan-sidebar-head">
             <span className="vtvan-sidebar-title" title={activeModule.title}>{activeModule.title}</span>
-            <button
-              type="button"
-              className="vtvan-collapse-btn"
-              onClick={() => setCollapsed(c => !c)}
-              title={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
-              aria-label={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
-            >
-              <Icon name={collapsed ? 'chevronRight' : 'chevronLeft'} size={15} />
-            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <button
+                type="button"
+                className="vtvan-collapse-btn"
+                onClick={() => setCollapsed(c => !c)}
+                title={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
+                aria-label={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
+              >
+                <Icon name={collapsed ? 'chevronRight' : 'chevronLeft'} size={15} />
+              </button>
+              <button
+                type="button"
+                className="vc-sidebar-close"
+                onClick={() => setMobileNavOpen(false)}
+                aria-label="Đóng menu"
+                style={{ background: '#f1f5f9', color: '#0f172a', border: '1px solid var(--border)' }}
+              >
+                ✕
+              </button>
+            </div>
           </div>
 
           <div className="vtvan-sidebar-search">
@@ -315,6 +388,7 @@ function Shell({ user, onLogout }) {
                 to={it.to}
                 end={it.end}
                 title={it.label}
+                onClick={() => setMobileNavOpen(false)}
                 className={({ isActive }) => `vtvan-sublink ${isActive ? 'active' : ''}`}
               >
                 <Icon name={it.icon || activeModule.icon || 'order'} size={15} />
@@ -332,7 +406,7 @@ function Shell({ user, onLogout }) {
               <span className="mono" style={{ fontSize: 11 }}>{user?.mst || '0101243150'}</span>
             </div>
             <div className="vtvan-sidebar-foot-row">
-              <Link to="/lookup">Tra cứu công khai</Link>
+              <button type="button" className="link-btn" onClick={() => { setShowConsent(true); setMobileNavOpen(false) }}>Quyền riêng tư NĐ 13/2023</button>
               <button type="button" className="link-btn" onClick={onLogout}>Đăng xuất</button>
             </div>
           </div>
@@ -376,6 +450,36 @@ function Shell({ user, onLogout }) {
         items={paletteItems}
         onNavigate={(path) => navigate(path)}
       />
+
+      {showConsent && (
+        <Modal
+          title="Quyền riêng tư & Đồng thuận Dữ liệu (NĐ 13/2023)"
+          onClose={() => setShowConsent(false)}
+          footer={
+            <>
+              <button type="button" className="btn gray" onClick={() => setShowConsent(false)}>Đóng</button>
+              <button type="submit" form="vtvan-consent-form" className="btn" disabled={consentBusy || !consentTier1}>
+                {consentBusy ? 'Đang lưu...' : 'Lưu xác nhận'}
+              </button>
+            </>
+          }
+        >
+          <form id="vtvan-consent-form" onSubmit={saveConsentModal}>
+            {consentMsg && <Flash msg={consentMsg} onClose={() => setConsentMsg(null)} />}
+            <div className="form-grid" style={{ marginBottom: 10 }}>
+              <div><label>Họ và tên *</label><input value={consentName} onChange={e => setConsentName(e.target.value)} required /></div>
+              <div><label>Email *</label><input type="email" value={consentEmail} onChange={e => setConsentEmail(e.target.value)} required /></div>
+            </div>
+            <VinaConsentCheckbox
+              consentProfileAndLogin={consentTier1}
+              consentPreferencesAndAiHistory={consentTier2}
+              onChangeTier1={setConsentTier1}
+              onChangeTier2={setConsentTier2}
+              showError={!consentTier1}
+            />
+          </form>
+        </Modal>
+      )}
     </div>
   )
 }
@@ -391,52 +495,83 @@ export default function App() {
     } catch { return null }
   })
 
+  useEffect(() => {
+    fetch('/api/v1/account/me', { credentials: 'include' })
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => {
+        if (!d) return
+        if (d.authenticated) {
+          setUser(prev => ({
+            ...(prev || {}),
+            userCode: d.userCode,
+            userName: d.fullName || d.userCode,
+            email: d.email || prev?.email || d.userCode,
+            roles: d.roles || prev?.roles || ['Vận hành TVAN'],
+          }))
+        }
+      })
+      .catch(() => {})
+  }, [])
+
   const handleLogout = () => {
+    fetch('/api/v1/account/logout', { method: 'POST', credentials: 'include' }).catch(() => {})
     localStorage.removeItem('tvan_user')
     setUser(null)
   }
 
-  if (!user) {
-    return (
-      <Routes>
-        <Route
-          path="/lookup"
-          element={
-            <div style={{ maxWidth: 1120, margin: '28px auto', padding: '0 20px' }}>
-              <div style={{ marginBottom: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Link to="/" className="btn ghost sm">← Về trang đăng nhập VinaTVAN</Link>
-              </div>
-              <LookupPage />
-            </div>
-          }
-        />
-        <Route path="*" element={<LoginPage onLoginSuccess={u => setUser(u)} />} />
-      </Routes>
-    )
-  }
-
   return (
-    <Routes>
-      <Route element={<Shell user={user} onLogout={handleLogout} />}>
-        <Route path="/" element={<DashboardPage />} />
-        <Route path="/hilo-inspector" element={<HiloInspectorPage />} />
-        <Route path="/invoices" element={<InvoicesPage />} />
-        <Route path="/nnts" element={<NntsPage />} />
-        <Route path="/temp-invoices" element={<TempInvoicesPage />} />
-        <Route path="/invoice-cell-templates" element={<InvoiceTemplatesBuilderPage />} />
-        <Route path="/register-service" element={<ServiceRegisterPage />} />
-        <Route path="/lookup" element={<LookupPage />} />
-        <Route path="/email-templates" element={<EmailTemplatesPage />} />
-        <Route path="/file-manager" element={<FileManagerPage />} />
-        <Route path="/reports" element={<ReportsHubPage />} />
-        <Route path="/master-catalog" element={<MasterCatalogPage />} />
-        <Route path="/master-catalog/:catalogKey" element={<MasterCatalogPage />} />
-        <Route path="/screens-directory" element={<ScreensDirectoryPage />} />
-        <Route path="/legal-docs" element={<LegalDocsPage />} />
-        <Route path="/network-provisioning" element={<NetworkProvisioningPage />} />
-        <Route path="/catalog/:moduleId" element={<GenericModulePage />} />
-        <Route path="*" element={<DashboardPage />} />
-      </Route>
-    </Routes>
+    <>
+      {!user ? (
+        <Routes>
+          <Route
+            path="/lookup"
+            element={
+              <div style={{ maxWidth: 1120, margin: '28px auto', padding: '0 20px' }}>
+                <div style={{ marginBottom: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Link to="/" className="btn ghost sm">← Về trang đăng nhập VinaTVAN</Link>
+                </div>
+                <LookupPage />
+              </div>
+            }
+          />
+          <Route path="*" element={<LoginPage onLoginSuccess={u => setUser(u)} />} />
+        </Routes>
+      ) : (
+        <Routes>
+          <Route element={<Shell user={user} onLogout={handleLogout} />}>
+            <Route path="/" element={<DashboardPage />} />
+            <Route path="/hilo-inspector" element={<HiloInspectorPage />} />
+            <Route path="/invoices" element={<InvoicesPage />} />
+            <Route path="/nnts" element={<NntsPage />} />
+            <Route path="/temp-invoices" element={<TempInvoicesPage />} />
+            <Route path="/invoice-cell-templates" element={<InvoiceTemplatesBuilderPage />} />
+            <Route path="/register-service" element={<ServiceRegisterPage />} />
+            <Route path="/lookup" element={<LookupPage />} />
+            <Route path="/email-templates" element={<EmailTemplatesPage />} />
+            <Route path="/file-manager" element={<FileManagerPage />} />
+            <Route path="/reports" element={<ReportsHubPage />} />
+            <Route path="/master-catalog" element={<MasterCatalogPage />} />
+            <Route path="/master-catalog/:catalogKey" element={<MasterCatalogPage />} />
+            <Route path="/screens-directory" element={<ScreensDirectoryPage />} />
+            <Route path="/legal-docs" element={<LegalDocsPage />} />
+            <Route path="/network-provisioning" element={<NetworkProvisioningPage />} />
+            <Route path="/catalog/:moduleId" element={<GenericModulePage />} />
+            <Route path="*" element={<DashboardPage />} />
+          </Route>
+        </Routes>
+      )}
+      <VinaCopilotDrawer
+        key={user?.userCode || 'guest'}
+        botName="TvanCopilot"
+        roleLabel={user ? ((user.roles || []).join(', ') || 'Vận hành TVAN') : 'Guest (Đăng nhập để xem lỗi/retry)'}
+        welcomeMessage="Xin chào! Tôi là TvanCopilot — trợ lý Vận hành TVAN & Kế toán Thuế. Bạn có thể kiểm tra trạng thái truyền nhận Hilo CQT, liệt kê thông điệp lỗi 204, lấy link tải 4 mẫu văn bản pháp lý TT78 hoặc retry thông điệp lỗi (qua Thẻ Xác Nhận)."
+        suggestedPrompts={[
+          'Kiểm tra trạng thái truyền nhận Hilo CQT',
+          'Liệt kê các thông điệp TVAN bị lỗi hoặc chờ retry',
+          'Tạo link tải 4 mẫu biên bản và quyết định pháp lý TT78',
+          'Retry gửi lại thông điệp đang chờ'
+        ]}
+      />
+    </>
   )
 }
