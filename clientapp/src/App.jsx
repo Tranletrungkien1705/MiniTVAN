@@ -24,6 +24,11 @@ import InvoiceTemplatesBuilderPage from './pages/InvoiceTemplatesBuilderPage'
 import MasterCatalogPage from './pages/MasterCatalogPage'
 import ScreensDirectoryPage from './pages/ScreensDirectoryPage'
 import HiloInspectorPage from './pages/HiloInspectorPage'
+import LegalDocsPage from './pages/LegalDocsPage'
+import NetworkProvisioningPage from './pages/NetworkProvisioningPage'
+import { TVAN_SCREENS_MANIFEST } from './data/screensManifest'
+
+const TOTAL_MANIFEST_SCREENS = TVAN_SCREENS_MANIFEST.length
 
 const catalogById = Object.fromEntries(CATALOG_REGISTRY.map(m => [m.id, m]))
 
@@ -47,7 +52,9 @@ const MODULE_DEFS = [
       { to: '/', label: 'Tổng quan Điều hành', icon: 'dashboard', end: true },
       { to: '/hilo-inspector', label: 'XML TT78 2.1.0 & Hilo CQT', icon: 'shield' },
       { to: '/master-catalog', label: 'Danh mục Master TVAN', icon: 'layers', count: 23 },
-      { to: '/screens-directory', label: 'Bản đồ 124 Màn hình React', icon: 'grid', count: 124 },
+      { to: '/screens-directory', label: `Bản đồ ${TOTAL_MANIFEST_SCREENS} Màn hình React`, icon: 'grid', count: TOTAL_MANIFEST_SCREENS },
+      { to: '/legal-docs', label: 'Biên bản & QĐ Pháp lý TT78', icon: 'order', count: 4 },
+      { to: '/network-provisioning', label: 'Cấp phát Network & Tích hợp', icon: 'layers', count: 14 },
       { to: '/lookup', label: 'Tra cứu Hóa đơn Mã CQT', icon: 'qr' },
       { to: '/register-service', label: 'Gói bản quyền, KM & VNPay', icon: 'finance' },
       catItem('promotions', 'layers'),
@@ -82,7 +89,7 @@ const MODULE_DEFS = [
       { to: '/master-catalog/sys-access', label: 'Sys_Access — Phân quyền', icon: 'key' },
       { to: '/master-catalog/sys-module', label: 'Sys_Modules — Phân hệ', icon: 'settings' },
       { to: '/master-catalog/map-user-notify', label: 'Map_UserInNotifyType — TB User', icon: 'mail' },
-      { to: '/screens-directory', label: 'Bản đồ 124 Màn hình React', icon: 'grid', count: 124 },
+      { to: '/screens-directory', label: `Bản đồ ${TOTAL_MANIFEST_SCREENS} Màn hình React`, icon: 'grid', count: TOTAL_MANIFEST_SCREENS },
     ],
   },
   {
@@ -91,6 +98,7 @@ const MODULE_DEFS = [
     icon: 'order',
     items: [
       { to: '/invoices', label: 'Hóa đơn Điện tử (1VAT / NVAT)', icon: 'order' },
+      { to: '/legal-docs', label: 'Biên bản ĐC / Hủy / TT & QĐ TT78', icon: 'order' },
       { to: '/temp-invoices', label: 'Mẫu hóa đơn & Nhóm mẫu', icon: 'layers' },
       { to: '/invoice-cell-templates', label: 'Thiết kế Lưới & Cột Hóa đơn', icon: 'grid' },
       catItem('customers', 'users'),
@@ -106,6 +114,7 @@ const MODULE_DEFS = [
     icon: 'shield',
     items: [
       { to: '/hilo-inspector', label: 'Hilo CQT & Queue 202/203/204/301', icon: 'shield' },
+      { to: '/network-provisioning', label: 'Cấp phát Network & Đối tác TVAN', icon: 'layers' },
       catItem('input-invoices', 'order'),
       catItem('dms-invoices', 'warehouse'),
       catItem('invoice-gth', 'layers'),
@@ -423,6 +432,8 @@ export default function App() {
         <Route path="/master-catalog" element={<MasterCatalogPage />} />
         <Route path="/master-catalog/:catalogKey" element={<MasterCatalogPage />} />
         <Route path="/screens-directory" element={<ScreensDirectoryPage />} />
+        <Route path="/legal-docs" element={<LegalDocsPage />} />
+        <Route path="/network-provisioning" element={<NetworkProvisioningPage />} />
         <Route path="/catalog/:moduleId" element={<GenericModulePage />} />
         <Route path="*" element={<DashboardPage />} />
       </Route>

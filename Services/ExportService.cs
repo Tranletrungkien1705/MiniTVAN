@@ -5,9 +5,6 @@ using ClosedXML.Excel;
 using Microsoft.EntityFrameworkCore;
 using MiniTVAN.Data;
 using MiniTVAN.Models;
-using QuestPDF.Fluent;
-using QuestPDF.Helpers;
-using QuestPDF.Infrastructure;
 
 namespace MiniTVAN.Services;
 
@@ -54,18 +51,9 @@ public interface IExportService
 
 public sealed class ExportService(AppDbContext db, ITvanService tvanSvc) : IExportService
 {
-    private static readonly string PdfFont = OperatingSystem.IsLinux() ? "DejaVu Sans" : "Arial";
     private const string TealHex = "#0F766E";
-    private const string TealLightHex = "#F0FDFA";
     private const string BorderHex = "#CBD5E1";
     private const string ZebraHex = "#F8FAFC";
-    private const string InkHex = "#0F172A";
-    private const string MutedHex = "#475569";
-
-    static ExportService()
-    {
-        QuestPDF.Settings.License = LicenseType.Community;
-    }
 
     public async Task<byte[]> ExportTvanWorkbookAsync(string? mst = null, CancellationToken ct = default)
     {
@@ -216,215 +204,80 @@ public sealed class ExportService(AppDbContext db, ITvanService tvanSvc) : IExpo
         var acceptedValue = data.Invoices.Where(i => i.Status == InvoiceStatus.Accepted).Sum(i => i.Total);
         var msg202Count = data.Messages.Count(m => m.Code == "202");
 
-        var doc = Document.Create(container =>
+        var metaRight = string.IsNullOrWhiteSpace(mst)
+            ? $"Ngày xuất: {generatedAt}"
+            : $"Ngày xuất: {generatedAt}\nLọc MST: {mst.Trim()}";
+
+        using var pdf = new PdfSharpWriter(
+            "BÁO CÁO TRUYỀN NHẬN HÓA ĐƠN ĐIỆN TỬ TCT 202",
+            "MiniTVAN · Hệ thống Hóa đơn Điện tử chuẩn Nghị định 123/2020/NĐ-CP & Thông tư 78/2021/TT-BTC",
+            metaRight,
+            "MiniTVAN · Báo cáo truyền nhận Hóa đơn Điện tử TCT 202 (PdfSharpCore)",
+            landscape: true);
+
+        pdf.AddKpiRow(
+        [
+            ("Người nộp thuế (NNT)", $"{totalNnts:N0}", $"{registeredNnts:N0} đã ĐK TCT"),
+            ("Tổng Hóa đơn ĐT", $"{totalInvoices:N0}", $"Từ chối: {rejectedInvoices:N0}"),
+            ("CQT Chấp nhận (202)", $"{acceptedInvoices:N0}", $"Thông điệp 202: {msg202Count:N0}"),
+            ("Doanh số đã cấp mã", FormatVnd(acceptedValue), "Tổng giá trị thanh toán")
+        ]);
+
+        pdf.AddSectionHeading($"1. Danh sách Hóa đơn Điện tử & Kết quả Truyền nhận TCT ({data.Invoices.Count} bản ghi)");
+        var invRows = data.Invoices.Take(120).Select((inv, idx) => (IReadOnlyList<string>)new[]
         {
-            container.Page(page =>
-            {
-                page.Size(PageSizes.A4.Landscape());
-                page.Margin(22);
-                page.DefaultTextStyle(x => x.FontFamily(PdfFont).FontSize(8.5f).FontColor(InkHex));
+            (idx + 1).ToString(CultureInfo.InvariantCulture),
+            $"{inv.Symbol} / {(string.IsNullOrWhiteSpace(inv.No) ? "—" : inv.No)}",
+            inv.IssuedDate.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture),
+            inv.Nnt?.Mst ?? "—",
+            inv.BuyerName,
+            FormatVnd(inv.Total),
+            string.IsNullOrWhiteSpace(inv.TctCode) ? "—" : inv.TctCode,
+            TranslateInvoiceStatus(inv.Status)
+        }).ToList();
+        pdf.AddTable(
+            ["STT", "Ký hiệu / Số HĐ", "Ngày lập", "MST Bán", "Người mua", "Tổng thanh toán", "Mã CQT (TCT)", "Trạng thái"],
+            [0.45, 1.35, 0.95, 1.15, 2.1, 1.3, 1.65, 1.4],
+            invRows,
+            rightAlign: [false, false, false, false, false, true, false, false],
+            centerAlign: [true, false, true, false, false, false, false, false],
+            emptyText: "Không có dữ liệu hóa đơn phù hợp.");
 
-                page.Header().Column(header =>
-                {
-                    header.Item().Background(TealHex).PaddingVertical(10).PaddingHorizontal(14).Row(row =>
-                    {
-                        row.RelativeItem().Column(left =>
-                        {
-                            left.Item().Text("BÁO CÁO TRUYỀN NHẬN HÓA ĐƠN ĐIỆN TỬ TCT 202")
-                                .FontSize(13).Bold().FontColor("#FFFFFF");
-                            left.Item().Text("MiniTVAN · Hệ thống Hóa đơn Điện tử chuẩn Nghị định 123/2020/NĐ-CP & Thông tư 78/2021/TT-BTC")
-                                .FontSize(8.5f).FontColor("#CCFBF1");
-                        });
-                        row.ConstantItem(180).AlignRight().AlignMiddle().Column(right =>
-                        {
-                            right.Item().AlignRight().Text($"Ngày xuất: {generatedAt}").FontSize(8.5f).FontColor("#FFFFFF");
-                            if (!string.IsNullOrWhiteSpace(mst))
-                                right.Item().AlignRight().Text($"Lọc MST: {mst.Trim()}").FontSize(8.5f).Bold().FontColor("#FEF08A");
-                        });
-                    });
-                    header.Item().Height(8);
-                });
+        pdf.AddSectionHeading($"2. Danh sách Mã số thuế Người nộp thuế ({data.Nnts.Count} đơn vị)");
+        var nntRows = data.Nnts.Take(80).Select((n, idx) => (IReadOnlyList<string>)new[]
+        {
+            (idx + 1).ToString(CultureInfo.InvariantCulture),
+            n.Mst,
+            n.Name,
+            n.GovTaxId ?? "—",
+            TranslateRegStatus(n.RegStatus),
+            string.IsNullOrWhiteSpace(n.CaNumber) ? "—" : n.CaNumber
+        }).ToList();
+        pdf.AddTable(
+            ["STT", "MST", "Tên doanh nghiệp", "CQT", "Trạng thái ĐK", "Chứng thư số (CA)"],
+            [0.45, 1.2, 2.5, 0.9, 1.35, 2.1],
+            nntRows,
+            centerAlign: [true, false, false, false, false, false],
+            emptyText: "Không có dữ liệu người nộp thuế.");
 
-                page.Content().Column(col =>
-                {
-                    col.Spacing(10);
+        pdf.AddSectionHeading($"3. Nhật ký Thông điệp Truyền nhận TCT ({data.Messages.Count} thông điệp)");
+        var msgRows = data.Messages.Take(80).Select((m, idx) => (IReadOnlyList<string>)new[]
+        {
+            (idx + 1).ToString(CultureInfo.InvariantCulture),
+            m.CreatedAt.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture),
+            TranslateMsgType(m.Type),
+            m.Dir == MsgDir.In ? "TCT phản hồi" : "Gửi tới TCT",
+            m.Code ?? "—",
+            m.Text ?? ""
+        }).ToList();
+        pdf.AddTable(
+            ["STT", "Thời gian (UTC)", "Loại TĐ", "Chiều", "Mã KQ", "Nội dung phản hồi / truyền nhận"],
+            [0.45, 1.45, 1.25, 1.15, 0.75, 3.0],
+            msgRows,
+            centerAlign: [true, false, false, false, true, false],
+            emptyText: "Chưa có nhật ký truyền nhận.");
 
-                    // KPI summary strip
-                    col.Item().Row(kpi =>
-                    {
-                        kpi.Spacing(8);
-                        AddKpiBox(kpi.RelativeItem(), "Người nộp thuế (NNT)", $"{totalNnts:N0}", $"{registeredNnts:N0} đã ĐK TCT");
-                        AddKpiBox(kpi.RelativeItem(), "Tổng Hóa đơn ĐT", $"{totalInvoices:N0}", $"Từ chối: {rejectedInvoices:N0}");
-                        AddKpiBox(kpi.RelativeItem(), "CQT Chấp nhận (202)", $"{acceptedInvoices:N0}", $"Thông điệp 202: {msg202Count:N0}");
-                        AddKpiBox(kpi.RelativeItem(), "Doanh số đã cấp mã", FormatVnd(acceptedValue), "Tổng giá trị thanh toán");
-                    });
-
-                    // Section 1: Hóa đơn điện tử truyền nhận TCT
-                    col.Item().Text($"1. Danh sách Hóa đơn Điện tử & Kết quả Truyền nhận TCT ({data.Invoices.Count} bản ghi)")
-                        .FontSize(10.5f).Bold().FontColor(TealHex);
-
-                    col.Item().Table(table =>
-                    {
-                        table.ColumnsDefinition(c =>
-                        {
-                            c.ConstantColumn(28);   // STT
-                            c.ConstantColumn(86);   // Ký hiệu / Số
-                            c.ConstantColumn(62);   // Ngày lập
-                            c.ConstantColumn(78);   // MST Bán
-                            c.RelativeColumn(1.4f); // Người mua
-                            c.ConstantColumn(88);   // Tổng tiền
-                            c.ConstantColumn(110);  // Mã CQT
-                            c.ConstantColumn(96);   // Trạng thái / TCT 202
-                        });
-
-                        table.Header(h =>
-                        {
-                            AddPdfHeaderCell(h, "STT", alignCenter: true);
-                            AddPdfHeaderCell(h, "Ký hiệu / Số HĐ");
-                            AddPdfHeaderCell(h, "Ngày lập", alignCenter: true);
-                            AddPdfHeaderCell(h, "MST Bán");
-                            AddPdfHeaderCell(h, "Người mua");
-                            AddPdfHeaderCell(h, "Tổng thanh toán", alignRight: true);
-                            AddPdfHeaderCell(h, "Mã CQT (TCT)");
-                            AddPdfHeaderCell(h, "Trạng thái");
-                        });
-
-                        if (data.Invoices.Count == 0)
-                        {
-                            table.Cell().ColumnSpan(8).Border(0.5f).BorderColor(BorderHex).Padding(8)
-                                .AlignCenter().Text("Không có dữ liệu hóa đơn phù hợp.").FontColor(MutedHex);
-                        }
-                        else
-                        {
-                            var idx = 0;
-                            foreach (var inv in data.Invoices.Take(120))
-                            {
-                                idx++;
-                                var bg = idx % 2 == 0 ? ZebraHex : "#FFFFFF";
-                                AddPdfBodyCell(table, idx.ToString(CultureInfo.InvariantCulture), bg, alignCenter: true);
-                                AddPdfBodyCell(table, $"{inv.Symbol} / {(string.IsNullOrWhiteSpace(inv.No) ? "—" : inv.No)}", bg);
-                                AddPdfBodyCell(table, inv.IssuedDate.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture), bg, alignCenter: true);
-                                AddPdfBodyCell(table, inv.Nnt?.Mst ?? "—", bg);
-                                AddPdfBodyCell(table, inv.BuyerName, bg);
-                                AddPdfBodyCell(table, FormatVnd(inv.Total), bg, alignRight: true);
-                                AddPdfBodyCell(table, string.IsNullOrWhiteSpace(inv.TctCode) ? "—" : inv.TctCode, bg);
-                                AddPdfBodyCell(table, TranslateInvoiceStatus(inv.Status), bg);
-                            }
-                        }
-                    });
-
-                    // Section 2: MST NNT
-                    col.Item().PaddingTop(4).Text($"2. Danh sách Mã số thuế Người nộp thuế ({data.Nnts.Count} đơn vị)")
-                        .FontSize(10.5f).Bold().FontColor(TealHex);
-
-                    col.Item().Table(table =>
-                    {
-                        table.ColumnsDefinition(c =>
-                        {
-                            c.ConstantColumn(28);
-                            c.ConstantColumn(82);
-                            c.RelativeColumn(1.5f);
-                            c.ConstantColumn(62);
-                            c.ConstantColumn(96);
-                            c.RelativeColumn(1.2f);
-                        });
-
-                        table.Header(h =>
-                        {
-                            AddPdfHeaderCell(h, "STT", alignCenter: true);
-                            AddPdfHeaderCell(h, "MST");
-                            AddPdfHeaderCell(h, "Tên doanh nghiệp");
-                            AddPdfHeaderCell(h, "CQT");
-                            AddPdfHeaderCell(h, "Trạng thái ĐK");
-                            AddPdfHeaderCell(h, "Chứng thư số (CA)");
-                        });
-
-                        if (data.Nnts.Count == 0)
-                        {
-                            table.Cell().ColumnSpan(6).Border(0.5f).BorderColor(BorderHex).Padding(8)
-                                .AlignCenter().Text("Không có dữ liệu người nộp thuế.").FontColor(MutedHex);
-                        }
-                        else
-                        {
-                            var idx = 0;
-                            foreach (var n in data.Nnts.Take(80))
-                            {
-                                idx++;
-                                var bg = idx % 2 == 0 ? ZebraHex : "#FFFFFF";
-                                AddPdfBodyCell(table, idx.ToString(CultureInfo.InvariantCulture), bg, alignCenter: true);
-                                AddPdfBodyCell(table, n.Mst, bg);
-                                AddPdfBodyCell(table, n.Name, bg);
-                                AddPdfBodyCell(table, n.GovTaxId ?? "—", bg);
-                                AddPdfBodyCell(table, TranslateRegStatus(n.RegStatus), bg);
-                                AddPdfBodyCell(table, string.IsNullOrWhiteSpace(n.CaNumber) ? "—" : n.CaNumber, bg);
-                            }
-                        }
-                    });
-
-                    // Section 3: Nhật ký truyền nhận TCT
-                    col.Item().PaddingTop(4).Text($"3. Nhật ký Thông điệp Truyền nhận TCT ({data.Messages.Count} thông điệp)")
-                        .FontSize(10.5f).Bold().FontColor(TealHex);
-
-                    col.Item().Table(table =>
-                    {
-                        table.ColumnsDefinition(c =>
-                        {
-                            c.ConstantColumn(28);
-                            c.ConstantColumn(105);
-                            c.ConstantColumn(92);
-                            c.ConstantColumn(84);
-                            c.ConstantColumn(56);
-                            c.RelativeColumn(1.8f);
-                        });
-
-                        table.Header(h =>
-                        {
-                            AddPdfHeaderCell(h, "STT", alignCenter: true);
-                            AddPdfHeaderCell(h, "Thời gian (UTC)");
-                            AddPdfHeaderCell(h, "Loại TĐ");
-                            AddPdfHeaderCell(h, "Chiều");
-                            AddPdfHeaderCell(h, "Mã KQ", alignCenter: true);
-                            AddPdfHeaderCell(h, "Nội dung phản hồi / truyền nhận");
-                        });
-
-                        if (data.Messages.Count == 0)
-                        {
-                            table.Cell().ColumnSpan(6).Border(0.5f).BorderColor(BorderHex).Padding(8)
-                                .AlignCenter().Text("Chưa có nhật ký truyền nhận.").FontColor(MutedHex);
-                        }
-                        else
-                        {
-                            var idx = 0;
-                            foreach (var m in data.Messages.Take(80))
-                            {
-                                idx++;
-                                var bg = idx % 2 == 0 ? ZebraHex : "#FFFFFF";
-                                AddPdfBodyCell(table, idx.ToString(CultureInfo.InvariantCulture), bg, alignCenter: true);
-                                AddPdfBodyCell(table, m.CreatedAt.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture), bg);
-                                AddPdfBodyCell(table, TranslateMsgType(m.Type), bg);
-                                AddPdfBodyCell(table, m.Dir == MsgDir.In ? "TCT phản hồi" : "Gửi tới TCT", bg);
-                                AddPdfBodyCell(table, m.Code ?? "—", bg, alignCenter: true);
-                                AddPdfBodyCell(table, m.Text ?? "", bg);
-                            }
-                        }
-                    });
-                });
-
-                page.Footer().PaddingTop(6).Row(f =>
-                {
-                    f.RelativeItem().Text("MiniTVAN · Báo cáo truyền nhận Hóa đơn Điện tử TCT 202").FontSize(8).FontColor(MutedHex);
-                    f.ConstantItem(120).AlignRight().Text(t =>
-                    {
-                        t.Span("Trang ").FontSize(8).FontColor(MutedHex);
-                        t.CurrentPageNumber().FontSize(8).FontColor(MutedHex);
-                        t.Span(" / ").FontSize(8).FontColor(MutedHex);
-                        t.TotalPages().FontSize(8).FontColor(MutedHex);
-                    });
-                });
-            });
-        });
-
-        return doc.GeneratePdf();
+        return pdf.Finish();
     }
 
     public byte[] ExportTableWorkbook(TableExportRequest request)
@@ -477,80 +330,47 @@ public sealed class ExportService(AppDbContext db, ITvanService tvanSvc) : IExpo
             : $"{request.Subtitle.Trim()} · {rows.Count:N0} dòng · {generatedAt}";
 
         var useLandscape = columns.Count >= 6;
+        using var pdf = new PdfSharpWriter(
+            title.ToUpperInvariant(),
+            subtitle,
+            $"Xuất lúc: {generatedAt}",
+            $"MiniTVAN · {title}",
+            landscape: useLandscape);
 
-        var doc = Document.Create(container =>
+        var headers = new List<string>(columns.Count + 1) { "STT" };
+        headers.AddRange(columns);
+
+        var weights = new List<double>(columns.Count + 1) { 0.45 };
+        for (int c = 0; c < columns.Count; c++) weights.Add(1.4);
+
+        var rightFlags = new List<bool>(columns.Count + 1) { false };
+        var centerFlags = new List<bool>(columns.Count + 1) { true };
+        for (int c = 0; c < columns.Count; c++)
         {
-            container.Page(page =>
+            var isNumCol = rows.Count > 0 && rows.Any(r => c < r.Count && IsNumericObject(r[c]));
+            rightFlags.Add(isNumCol);
+            centerFlags.Add(false);
+        }
+
+        var strRows = new List<IReadOnlyList<string>>(rows.Count);
+        for (int rIdx = 0; rIdx < rows.Count; rIdx++)
+        {
+            var row = rows[rIdx];
+            var cells = new List<string>(columns.Count + 1)
             {
-                page.Size(useLandscape ? PageSizes.A4.Landscape() : PageSizes.A4);
-                page.Margin(22);
-                page.DefaultTextStyle(x => x.FontFamily(PdfFont).FontSize(8.5f).FontColor(InkHex));
+                (rIdx + 1).ToString(CultureInfo.InvariantCulture)
+            };
+            for (int c = 0; c < columns.Count; c++)
+            {
+                var raw = c < row.Count ? row[c] : null;
+                var txt = FormatCellText(raw);
+                cells.Add(string.IsNullOrEmpty(txt) ? "—" : txt);
+            }
+            strRows.Add(cells);
+        }
 
-                page.Header().Column(header =>
-                {
-                    header.Item().Background(TealHex).PaddingVertical(10).PaddingHorizontal(14).Column(inner =>
-                    {
-                        inner.Item().Text(title.ToUpperInvariant()).FontSize(12.5f).Bold().FontColor("#FFFFFF");
-                        inner.Item().Text(subtitle).FontSize(8.5f).FontColor("#CCFBF1");
-                    });
-                    header.Item().Height(8);
-                });
-
-                page.Content().Table(table =>
-                {
-                    table.ColumnsDefinition(cols =>
-                    {
-                        cols.ConstantColumn(30); // STT
-                        for (int c = 0; c < columns.Count; c++)
-                            cols.RelativeColumn();
-                    });
-
-                    table.Header(h =>
-                    {
-                        AddPdfHeaderCell(h, "STT", alignCenter: true);
-                        foreach (var colName in columns)
-                            AddPdfHeaderCell(h, colName);
-                    });
-
-                    if (rows.Count == 0)
-                    {
-                        table.Cell().ColumnSpan((uint)(columns.Count + 1))
-                            .Border(0.5f).BorderColor(BorderHex).Padding(10)
-                            .AlignCenter().Text("Không có dữ liệu.").FontColor(MutedHex);
-                    }
-                    else
-                    {
-                        for (int rIdx = 0; rIdx < rows.Count; rIdx++)
-                        {
-                            var row = rows[rIdx];
-                            var bg = (rIdx + 1) % 2 == 0 ? ZebraHex : "#FFFFFF";
-                            AddPdfBodyCell(table, (rIdx + 1).ToString(CultureInfo.InvariantCulture), bg, alignCenter: true);
-                            for (int c = 0; c < columns.Count; c++)
-                            {
-                                var raw = c < row.Count ? row[c] : null;
-                                var txt = FormatCellText(raw);
-                                var isNum = IsNumericObject(raw);
-                                AddPdfBodyCell(table, string.IsNullOrEmpty(txt) ? "—" : txt, bg, alignRight: isNum);
-                            }
-                        }
-                    }
-                });
-
-                page.Footer().PaddingTop(6).Row(f =>
-                {
-                    f.RelativeItem().Text($"MiniTVAN · {title}").FontSize(8).FontColor(MutedHex);
-                    f.ConstantItem(120).AlignRight().Text(t =>
-                    {
-                        t.Span("Trang ").FontSize(8).FontColor(MutedHex);
-                        t.CurrentPageNumber().FontSize(8).FontColor(MutedHex);
-                        t.Span(" / ").FontSize(8).FontColor(MutedHex);
-                        t.TotalPages().FontSize(8).FontColor(MutedHex);
-                    });
-                });
-            });
-        });
-
-        return doc.GeneratePdf();
+        pdf.AddTable(headers, weights, strRows, rightFlags, centerFlags);
+        return pdf.Finish();
     }
 
     private sealed record TvanSnapshot(
@@ -755,34 +575,6 @@ public sealed class ExportService(AppDbContext db, ITvanService tvanSvc) : IExpo
     {
         var norm = NormalizeCellObject(raw);
         return norm is int or long or decimal or double or float;
-    }
-
-    private static void AddKpiBox(IContainer container, string label, string value, string sub)
-    {
-        container.Border(0.75f).BorderColor(BorderHex).Background(TealLightHex).Padding(8).Column(c =>
-        {
-            c.Item().Text(label).FontSize(8).FontColor(MutedHex).Bold();
-            c.Item().PaddingVertical(2).Text(value).FontSize(12).Bold().FontColor(TealHex);
-            c.Item().Text(sub).FontSize(7.5f).FontColor(MutedHex);
-        });
-    }
-
-    private static void AddPdfHeaderCell(TableCellDescriptor header, string text, bool alignCenter = false, bool alignRight = false)
-    {
-        var cell = header.Cell().Background(TealHex).Border(0.5f).BorderColor("#0D5E58")
-            .PaddingVertical(5).PaddingHorizontal(5);
-        if (alignCenter) cell.AlignCenter().Text(text).FontSize(8).Bold().FontColor("#FFFFFF");
-        else if (alignRight) cell.AlignRight().Text(text).FontSize(8).Bold().FontColor("#FFFFFF");
-        else cell.AlignLeft().Text(text).FontSize(8).Bold().FontColor("#FFFFFF");
-    }
-
-    private static void AddPdfBodyCell(TableDescriptor table, string text, string bg, bool alignCenter = false, bool alignRight = false)
-    {
-        var cell = table.Cell().Background(bg).Border(0.5f).BorderColor(BorderHex)
-            .PaddingVertical(4).PaddingHorizontal(5);
-        if (alignCenter) cell.AlignCenter().Text(text).FontSize(8);
-        else if (alignRight) cell.AlignRight().Text(text).FontSize(8);
-        else cell.AlignLeft().Text(text).FontSize(8);
     }
 
     private static string FormatVnd(decimal amount)

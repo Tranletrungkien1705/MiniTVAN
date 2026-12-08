@@ -742,6 +742,9 @@ function InvoiceDetailModal({ id, onClose, onOpenInvoice, onChanged }) {
           )}
           <a className="btn ghost sm" href={`/api/v1/invoices/${i.id}/xml`} target="_blank" rel="noreferrer">Tải XML</a>
           <a className="btn ghost sm" href={`/api/v1/invoices/${i.id}/pdf`} target="_blank" rel="noreferrer">Tải PDF</a>
+          <button type="button" className="btn ghost sm" onClick={() => { onClose(); nav(`/legal-docs?type=bien-ban-dieu-chinh&invoiceId=${i.id}`) }}>
+            Biên bản ĐC / Hủy / TT
+          </button>
           {i.tctCode && (
             <button type="button" className="btn ghost sm" onClick={() => { onClose(); nav(`/lookup?code=${encodeURIComponent(i.tctCode)}`) }}>
               <Icon name="qr" size={14} /> Tra cứu CQT

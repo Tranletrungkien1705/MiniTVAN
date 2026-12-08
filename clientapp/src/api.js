@@ -289,7 +289,7 @@ export const api = {
   histRegisters: (f) => apiFetch('/hist-register-services' + qs(f)).then(extractList),
   createHistRegister: (b, server = false) => apiFetch(server ? '/hist-register-services/esign-server' : '/hist-register-services/esign', { method: 'POST', body: b }),
 
-  // Reports & Export (Excel ClosedXML + PDF QuestPDF)
+  // Reports & Export (Excel ClosedXML + PDF PdfSharpCore Unicode)
   reportUsage: (f) => apiFetch('/reports/invoice-usage' + qs(f)).then(extractList),
   reportSummary01: (f) => apiFetch('/report/invoice-summary-01' + qs(f)).then(extractList),
   reportDashboardSummary: (f) => apiFetch('/dashboard/summary' + qs(f)),
@@ -302,7 +302,7 @@ export const api = {
   // Dashboard Analytics & Wave 9 Enterprise Modules
   dashboardAnalytics: () => apiFetch('/dashboard/analytics'),
 
-  // CKFinder Media Assets (connector, popup, popups, standalone)
+  // Media Assets Library (Logos, Templates, Certificates, Attachments)
   mediaAssets: (f) => apiFetch('/media-assets' + qs(f)),
   mediaCreate: (b) => apiFetch('/media-assets', { method: 'POST', body: b }),
   mediaUpdate: (fileCode, b) => apiFetch(`/media-assets/${encodeURIComponent(fileCode)}`, { method: 'PUT', body: b }),
@@ -336,6 +336,90 @@ export const api = {
   masterCatalogCreate: (key, body) => apiFetch(`/master-catalog/${encodeURIComponent(key)}`, { method: 'POST', body }),
   masterCatalogUpdate: (key, id, body) => apiFetch(`/master-catalog/${encodeURIComponent(key)}/${id}`, { method: 'PUT', body }),
   masterCatalogDelete: (key, id) => apiFetch(`/master-catalog/${encodeURIComponent(key)}/${id}`, { method: 'DELETE' }),
+
+  // Biên bản & Quyết định Pháp lý TT78/NĐ123/NĐ70 (PDF PdfSharpCore + Word .docx OOXML)
+  legalDocPreview: (params = {}) => apiFetch('/legal-docs/preview' + qs(params)),
+  legalDocDownload: (docType, format, { invoiceId = null, inline = false, ...params } = {}) => {
+    const ext = format === 'docx' ? 'docx' : 'pdf'
+    const query = qs({ ...params, inline: inline ? 'true' : '' })
+    const path = docType === 'quyet-dinh-su-dung-hddt'
+      ? `/legal-docs/quyet-dinh-su-dung-hddt.${ext}${query}`
+      : `/legal-docs/${docType}/${invoiceId}.${ext}${query}`
+    return downloadBlobFromApi(path, {
+      filename: `${docType}${invoiceId ? `-${invoiceId}` : ''}.${ext}`,
+      openInNewTab: ext === 'pdf' && inline
+    })
+  },
+
+  // Cấp phát Network ToolGenNetWork (14 controller)
+  npOverview: () => apiFetch('/network-provisioning/overview'),
+  npNetworks: (p = {}) => apiFetch('/network-provisioning/networks' + qs(p)).then(extractList),
+  npCreateNetwork: (b) => apiFetch('/network-provisioning/networks', { method: 'POST', body: b }),
+  npUpdateNetwork: (id, b) => apiFetch(`/network-provisioning/networks/${id}`, { method: 'PUT', body: b }),
+  npDeleteNetwork: (id) => apiFetch(`/network-provisioning/networks/${id}`, { method: 'DELETE' }),
+  npOrgInNetwork: (p = {}) => apiFetch('/network-provisioning/org-in-network' + qs(p)).then(extractList),
+  npCreateOrgInNetwork: (b) => apiFetch('/network-provisioning/org-in-network', { method: 'POST', body: b }),
+  npDeleteOrgInNetwork: (id) => apiFetch(`/network-provisioning/org-in-network/${id}`, { method: 'DELETE' }),
+  npGenNetwork: (b) => apiFetch('/network-provisioning/gen-network', { method: 'POST', body: b }),
+  npJobs: (p = {}) => apiFetch('/network-provisioning/jobs' + qs(p)).then(extractList),
+  npSequences: () => apiFetch('/network-provisioning/sequences').then(extractList),
+  npNextSeq: (seqKey) => apiFetch('/network-provisioning/sequences/next', { method: 'POST', body: { seqKey } }),
+  npLicenses: (p = {}) => apiFetch('/network-provisioning/licenses' + qs(p)),
+  npAllocateLicense: (b) => apiFetch('/network-provisioning/licenses/allocate', { method: 'POST', body: b }),
+  npActivateMst: (mst) => apiFetch('/network-provisioning/mst-activate', { method: 'POST', body: { mst } }),
+  npSolutions: (p = {}) => apiFetch('/network-provisioning/solutions' + qs(p)).then(extractList),
+  npCreateSolution: (b) => apiFetch('/network-provisioning/solutions', { method: 'POST', body: b }),
+  npUpdateSolution: (id, b) => apiFetch(`/network-provisioning/solutions/${id}`, { method: 'PUT', body: b }),
+  npDeleteSolution: (id) => apiFetch(`/network-provisioning/solutions/${id}`, { method: 'DELETE' }),
+  npSysObjects: (p = {}) => apiFetch('/network-provisioning/sys-objects' + qs(p)).then(extractList),
+  npObjectInModules: (p = {}) => apiFetch('/network-provisioning/sys-object-in-modules' + qs(p)).then(extractList),
+  npUserInGroups: (p = {}) => apiFetch('/network-provisioning/sys-user-in-groups' + qs(p)).then(extractList),
+  npReportServerSync: (b = {}) => apiFetch('/network-provisioning/report-server/sync', { method: 'POST', body: b }),
+  npInosBizMeta: (category = '') => apiFetch('/network-provisioning/inos/biz-meta' + qs({ category })).then(extractList),
+  npPaymentMethods: (p = {}) => apiFetch('/network-provisioning/payment-methods' + qs(p)).then(extractList),
+  npCreatePaymentMethod: (b) => apiFetch('/network-provisioning/payment-methods', { method: 'POST', body: b }),
+  npDeletePaymentMethod: (id) => apiFetch(`/network-provisioning/payment-methods/${id}`, { method: 'DELETE' }),
+  npGovIdTypes: () => apiFetch('/network-provisioning/gov-id-types').then(extractList),
+
+  // 17 Controller TVAN & Đối tác mở rộng
+  extCksList: (p = {}) => apiFetch('/tvan-extended/mst-org-cks' + qs(p)).then(extractList),
+  extCksCreate: (b) => apiFetch('/tvan-extended/mst-org-cks', { method: 'POST', body: b }),
+  extCksUpdate: (id, b) => apiFetch(`/tvan-extended/mst-org-cks/${id}`, { method: 'PUT', body: b }),
+  extCksDelete: (id) => apiFetch(`/tvan-extended/mst-org-cks/${id}`, { method: 'DELETE' }),
+  extLogNktn: (p = {}) => apiFetch('/tvan-extended/log-nktn' + qs(p)).then(extractList),
+  extLogNktnCreate: (b) => apiFetch('/tvan-extended/log-nktn', { method: 'POST', body: b }),
+  extTvanInteg: (p = {}) => apiFetch('/tvan-extended/mst-tvan-integ' + qs(p)).then(extractList),
+  extTvanIntegCreate: (b) => apiFetch('/tvan-extended/mst-tvan-integ', { method: 'POST', body: b }),
+  extTvanIntegUpdate: (id, b) => apiFetch(`/tvan-extended/mst-tvan-integ/${id}`, { method: 'PUT', body: b }),
+  extTvanIntegDelete: (id) => apiFetch(`/tvan-extended/mst-tvan-integ/${id}`, { method: 'DELETE' }),
+  extOrganizations: (p = {}) => apiFetch('/tvan-extended/mst-organizations' + qs(p)).then(extractList),
+  extOrganizationCreate: (b) => apiFetch('/tvan-extended/mst-organizations', { method: 'POST', body: b }),
+  extOrganizationDelete: (id) => apiFetch(`/tvan-extended/mst-organizations/${id}`, { method: 'DELETE' }),
+  extTcgp: (p = {}) => apiFetch('/tvan-extended/mst-organization-tcgp' + qs(p)).then(extractList),
+  extTctn: (p = {}) => apiFetch('/tvan-extended/mst-organization-tctn' + qs(p)).then(extractList),
+  extTypeCodes: (p = {}) => apiFetch('/tvan-extended/mst-type-codes' + qs(p)).then(extractList),
+  extMsgTemplates: (p = {}) => apiFetch('/tvan-extended/mst-message-templates' + qs(p)).then(extractList),
+  extMsgTemplateCreate: (b) => apiFetch('/tvan-extended/mst-message-templates', { method: 'POST', body: b }),
+  extMsgTemplateDelete: (id) => apiFetch(`/tvan-extended/mst-message-templates/${id}`, { method: 'DELETE' }),
+  extDynamicCommas: () => apiFetch('/tvan-extended/mst-dynamic-comma').then(extractList),
+  extDynamicCommaSave: (b) => apiFetch('/tvan-extended/mst-dynamic-comma', { method: 'POST', body: b }),
+  extSortColumns: (p = {}) => apiFetch('/tvan-extended/mst-sort-columns' + qs(p)).then(extractList),
+  extSortColumnCreate: (b) => apiFetch('/tvan-extended/mst-sort-columns', { method: 'POST', body: b }),
+  extSortColumnDelete: (id) => apiFetch(`/tvan-extended/mst-sort-columns/${id}`, { method: 'DELETE' }),
+  extTempSortColumns: (p = {}) => apiFetch('/tvan-extended/temp-invoice-sort-columns' + qs(p)).then(extractList),
+  extColumnConfigs: (p = {}) => apiFetch('/tvan-extended/mst-column-configs' + qs(p)).then(extractList),
+  extOrders: (p = {}) => apiFetch('/tvan-extended/mst-orders' + qs(p)).then(extractList),
+  extOrderCreate: (b) => apiFetch('/tvan-extended/mst-orders', { method: 'POST', body: b }),
+  extOrderDelete: (id) => apiFetch(`/tvan-extended/mst-orders/${id}`, { method: 'DELETE' }),
+  extEfySend: (b = {}) => apiFetch('/tvan-extended/os-efy/send', { method: 'POST', body: b }),
+  extEfyReceive: (b = {}) => apiFetch('/tvan-extended/os-efy/receive', { method: 'POST', body: b }),
+  extEfyLookup: (b = {}) => apiFetch('/tvan-extended/os-efy/lookup', { method: 'POST', body: b }),
+  extHiloSend: (b = {}) => apiFetch('/tvan-extended/os-hilo/send', { method: 'POST', body: b }),
+  extAccountingSync: (b = {}) => apiFetch('/tvan-extended/os-accounting/sync', { method: 'POST', body: b }),
+  extEltsSync: (b = {}) => apiFetch('/tvan-extended/elts/sync-manual', { method: 'POST', body: b }),
+  extExternalLogs: (p = {}) => apiFetch('/tvan-extended/external-logs' + qs(p)).then(extractList),
+  extHubEvents: () => apiFetch('/tvan-extended/invoice-hub/events'),
+  extHubBroadcast: (b = {}) => apiFetch('/tvan-extended/invoice-hub/broadcast', { method: 'POST', body: b }),
 
   // Generic CRUD
   list: (path, params) => apiFetch(path + qs(params)).then(extractList),

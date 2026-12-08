@@ -907,6 +907,7 @@ public static partial class Seeder
         await SeedTurboBWave5Async(db);
         await SeedWave9Async(db);
         await SeedMasterCatalogAsync(db);
+        await SeedExtendedAsync(db);
 
         if (!await db.TvanTransmissionQueue.AnyAsync())
         {

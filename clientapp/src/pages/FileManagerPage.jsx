@@ -1,5 +1,5 @@
 /**
- * FileManagerPage.jsx — Kho Tài nguyên & Hình ảnh Thương hiệu (CKFinder Enterprise).
+ * FileManagerPage.jsx — Kho Tài nguyên & Hình ảnh Thương hiệu Doanh nghiệp.
  * Hỗ trợ quản lý thư mục Logos, Templates, Certificates, Attachments,
  * xem trước thông tin tệp, sao chép URL nhúng vào mẫu hóa đơn và tải lên/xóa tệp.
  */
@@ -189,7 +189,7 @@ export default function FileManagerPage() {
 }
 
 /**
- * Modal đăng ký / tải lên tệp tài nguyên mới vào kho CKFinder.
+ * Modal đăng ký / tải lên tệp tài nguyên mới vào Kho lưu trữ.
  */
 function UploadMediaModal({ defaultFolder, onClose, onSaved }) {
   const [f, setF] = useState({

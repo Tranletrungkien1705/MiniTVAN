@@ -4817,7 +4817,7 @@ public class TvanService(AppDbContext db) : ITvanService
 
     private static string? NullIfBlank(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 
-    private static string BuildAmountInWords(decimal amount)
+    public static string BuildAmountInWords(decimal amount)
     {
         var n = (long)Math.Round(Math.Abs(amount), 0, MidpointRounding.AwayFromZero);
         if (n == 0) return "Không đồng";
@@ -5863,83 +5863,64 @@ public class TvanService(AppDbContext db) : ITvanService
 
     public byte[] BuildInvoicePdfBytes(InvoiceRenderModel model)
     {
-        static string PdfEsc(string? input)
-        {
-            if (string.IsNullOrEmpty(input)) return "";
-            var sb = new System.Text.StringBuilder(input.Length);
-            foreach (var ch in input)
-            {
-                char c = ch <= 127 ? ch : '?';
-                if (c is '\\' or '(' or ')') sb.Append('\\');
-                sb.Append(c);
-            }
-            return sb.ToString();
-        }
-        static string ToAscii(string? s)
-        {
-            if (string.IsNullOrEmpty(s)) return "";
-            var norm = s.Normalize(System.Text.NormalizationForm.FormD);
-            var sb = new System.Text.StringBuilder(norm.Length);
-            foreach (var c in norm)
-            {
-                if (System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) == System.Globalization.UnicodeCategory.NonSpacingMark) continue;
-                sb.Append(c switch { 'đ' => 'd', 'Đ' => 'D', _ => c <= 127 ? c : ' ' });
-            }
-            return sb.ToString();
-        }
-
         var inv = model.Invoice;
-        var lines = new List<string>
-        {
-            "HOA DON DIEN TU - BAN THE HIEN (TT78/TT32)",
-            $"Mau so: {inv.FormNo ?? "1"} | Ky hieu: {inv.Symbol} | So HD: {inv.No}",
-            $"Ma tra cuu: {inv.InvoiceCode} | Ma CQT: {inv.TctCode ?? "Chua cap"}",
-            $"Ngay lap: {inv.IssuedDate:yyyy-MM-dd} | Trang thai: {inv.Status}",
-            $"Don vi ban: {ToAscii(model.Seller?.Name)} (MST: {model.Seller?.Mst})",
-            $"Nguoi mua: {ToAscii(inv.BuyerName)} (MST: {inv.BuyerMst ?? "-"})",
-            $"Dia chi: {ToAscii(inv.BuyerAddress)}",
-            "------------------------------------------------------------"
-        };
-        foreach (var d in inv.Details.OrderBy(x => x.Idx).Take(15))
-            lines.Add($"{d.Stt}. {ToAscii(d.SpecName)} | SL:{d.Qty:0.##} x {d.UnitPrice:N0} = {d.ValInvoice:N0} (VAT {d.VatRate:0}%)");
-        lines.Add("------------------------------------------------------------");
-        lines.Add($"KCT: {model.ValGoodsNotTaxable:N0} | 0%: {model.ValGoodsNotChargeTax:N0} | 5%: {model.ValGoodsVat5:N0} (Thue {model.ValVat5:N0}) | 10%: {model.ValGoodsVat10:N0} (Thue {model.ValVat10:N0})");
-        lines.Add($"Tong chua thue: {model.TotalWithoutTax:N0} | Tong thue: {model.TotalTax:N0} | Tong thanh toan: {model.TotalPayment:N0} {inv.CurrencyCode}");
-        lines.Add($"Bang chu: {ToAscii(model.AmountInWords)}");
-        lines.Add($"Ky so: {inv.SerialNumberCa ?? "-"} | Ngay ky: {(inv.SignedDate?.ToString("yyyy-MM-dd") ?? "-")}");
+        var seller = model.Seller;
+        var noStr = string.IsNullOrWhiteSpace(inv.No) ? "Chưa cấp số" : inv.No;
+        using var pdf = new PdfSharpWriter(
+            "HÓA ĐƠN GIÁ TRỊ GIA TĂNG (BẢN THỂ HIỆN TT78/2021)",
+            $"Mẫu số: {inv.FormNo ?? "1"} · Ký hiệu: {inv.Symbol} · Số HĐ: {noStr}",
+            $"Mã tra cứu: {inv.InvoiceCode}\nMã CQT: {inv.TctCode ?? "Chưa cấp"}",
+            $"MiniTVAN · Hóa đơn {inv.Symbol}-{noStr} · Ký số: {inv.SerialNumberCa ?? "—"}",
+            landscape: false);
 
-        var content = new System.Text.StringBuilder();
-        content.AppendLine("BT");
-        content.AppendLine("/F1 10 Tf");
-        int y = 780;
-        foreach (var ln in lines)
-        {
-            content.AppendLine($"1 0 0 1 40 {y} Tm ({PdfEsc(ln)}) Tj");
-            y -= 16;
-            if (y < 40) break;
-        }
-        content.AppendLine("ET");
-        var streamBytes = System.Text.Encoding.ASCII.GetBytes(content.ToString());
+        pdf.AddKpiRow(
+        [
+            ("Ngày lập", inv.IssuedDate.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture), $"Trạng thái: {inv.Status}"),
+            ("Tiền chưa thuế", $"{model.TotalWithoutTax:N0} đ", $"KCT: {model.ValGoodsNotTaxable:N0} | 0%: {model.ValGoodsNotChargeTax:N0}"),
+            ("Thuế GTGT", $"{model.TotalTax:N0} đ", $"5%: {model.ValVat5:N0} | 8%: {model.ValVat8:N0} | 10%: {model.ValVat10:N0}"),
+            ("Tổng thanh toán", $"{model.TotalPayment:N0} {inv.CurrencyCode}", "Chuẩn TT78 2.1.0")
+        ]);
 
-        var pdf = new System.IO.MemoryStream();
-        void W(string s) { var b = System.Text.Encoding.ASCII.GetBytes(s); pdf.Write(b, 0, b.Length); }
-        var offsets = new List<long> { 0 };
-        W("%PDF-1.4\n");
-        void Obj(int num, string body) { offsets.Add(pdf.Position); W($"{num} 0 obj\n{body}\nendobj\n"); }
-        Obj(1, "<< /Type /Catalog /Pages 2 0 R >>");
-        Obj(2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
-        Obj(3, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>");
-        offsets.Add(pdf.Position);
-        W($"4 0 obj\n<< /Length {streamBytes.Length} >>\nstream\n");
-        pdf.Write(streamBytes, 0, streamBytes.Length);
-        W("\nendstream\nendobj\n");
-        Obj(5, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
-        long xrefPos = pdf.Position;
-        W($"xref\n0 {offsets.Count}\n");
-        W("0000000000 65535 f \n");
-        for (int i = 1; i < offsets.Count; i++) W($"{offsets[i]:D10} 00000 n \n");
-        W($"trailer\n<< /Size {offsets.Count} /Root 1 0 R >>\nstartxref\n{xrefPos}\n%%EOF\n");
-        return pdf.ToArray();
+        pdf.AddSectionHeading("I. THÔNG TIN NGƯỜI BÁN & NGƯỜI MUA");
+        pdf.AddLabeledParagraph("Đơn vị bán hàng:", $"{seller?.Name ?? "—"} (MST: {seller?.Mst ?? "—"})");
+        if (!string.IsNullOrWhiteSpace(seller?.Address))
+            pdf.AddLabeledParagraph("Địa chỉ người bán:", seller.Address);
+        pdf.AddLabeledParagraph("Họ tên / Đơn vị mua:", $"{inv.BuyerName} (MST: {inv.BuyerMst ?? "—"})");
+        if (!string.IsNullOrWhiteSpace(inv.BuyerAddress))
+            pdf.AddLabeledParagraph("Địa chỉ người mua:", inv.BuyerAddress);
+        pdf.AddLabeledParagraph("Hình thức thanh toán:", $"{inv.PaymentMethodCode} · Loại tiền: {inv.CurrencyCode}");
+        pdf.AddVerticalGap(4);
+
+        pdf.AddSectionHeading("II. CHI TIẾT HÀNG HÓA, DỊCH VỤ");
+        var detailRows = inv.Details.OrderBy(x => x.Idx).Select((d, i) => (IReadOnlyList<string>)new[]
+        {
+            (i + 1).ToString(CultureInfo.InvariantCulture),
+            d.SpecName,
+            d.UnitName ?? "—",
+            d.Qty.ToString("0.##", CultureInfo.InvariantCulture),
+            d.UnitPrice.ToString("N0", CultureInfo.InvariantCulture),
+            d.ValInvoice.ToString("N0", CultureInfo.InvariantCulture),
+            $"{d.VatRate:0}%",
+            d.ValTax.ToString("N0", CultureInfo.InvariantCulture),
+            d.ValAfterTax.ToString("N0", CultureInfo.InvariantCulture)
+        }).ToList();
+
+        pdf.AddTable(
+            ["STT", "Tên hàng hóa, dịch vụ", "ĐVT", "SL", "Đơn giá", "Thành tiền", "Thuế", "Tiền thuế", "Tổng cộng"],
+            [0.4, 2.5, 0.7, 0.6, 1.0, 1.1, 0.6, 1.0, 1.15],
+            detailRows,
+            rightAlign: [false, false, false, true, true, true, true, true, true],
+            centerAlign: [true, false, true, false, false, false, false, false, false],
+            emptyText: "Hóa đơn tổng hợp không có dòng chi tiết.");
+
+        pdf.AddLabeledParagraph("Tổng tiền viết bằng chữ:", model.AmountInWords);
+        pdf.AddLabeledParagraph("Chứng thư số người bán:", $"{inv.SerialNumberCa ?? "—"} · Ngày ký: {(inv.SignedDate?.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture) ?? "—")}");
+        pdf.AddVerticalGap(6);
+        pdf.AddSignatureColumns(
+            "NGƯỜI MUA HÀNG", "(Ký, ghi rõ họ tên)", inv.CustomerNntBuyerName ?? inv.BuyerName,
+            "NGƯỜI BÁN HÀNG", "(Ký điện tử hợp lệ)", seller?.Name ?? "Đơn vị phát hành");
+
+        return pdf.Finish();
     }
 
     public async Task<(bool ok, string msg, DmsCheckCertResult? cert)> DmsCheckCertificateInfoAsync(string mst, string? orgId = null)

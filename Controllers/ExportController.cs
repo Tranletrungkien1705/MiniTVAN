@@ -4,7 +4,7 @@ using MiniTVAN.Services;
 namespace MiniTVAN.Controllers;
 
 /// <summary>
-/// API xuất báo cáo Excel (.xlsx qua ClosedXML) và PDF (.pdf qua QuestPDF) cho MiniTVAN.
+/// API xuất báo cáo Excel (.xlsx qua ClosedXML) và PDF (.pdf qua PdfSharpCore 1.3.65) cho MiniTVAN.
 /// </summary>
 [ApiController]
 [Route("api/v1/export")]
