@@ -422,4 +422,45 @@ public class TurboBWave4Tests
             Assert.Equal("MO29", savedUser.MoOrganCode);
         }
     }
+
+    [Fact]
+    public async Task GlobalAdminAccounts_SeededIdempotently_WithSysAdminAndSaltKeyHash()
+    {
+        var (db, _, _, _, conn) = await NewSvcsAsync();
+        using (conn)
+        {
+            var expectedAdmins = new[] { "kientlt59@mmail.com", "tltkien1705@gmail.com", "vun75584@gmail.com" };
+            foreach (var email in expectedAdmins)
+            {
+                var u = await db.SysUserAccounts.FirstOrDefaultAsync(x => x.UserCode == email);
+                Assert.NotNull(u);
+                Assert.Equal("1", u!.FlagSysAdmin);
+                Assert.Equal("1", u.FlagActive);
+
+                var parts = u.UserPasswordHash.Split(':', 2);
+                Assert.Equal(2, parts.Length);
+                Assert.Equal(16, Convert.FromBase64String(parts[0]).Length);
+                Assert.Equal(32, Convert.FromBase64String(parts[1]).Length);
+
+                var roles = await TvanActorAuth.ResolveRolesForUserAsync(db, u);
+                Assert.Contains("Admin", roles);
+                Assert.True(await db.SysUserInGroups.AnyAsync(g => g.GroupCode == "GRP_ADMIN" && g.UserCode == email));
+            }
+
+            // Simulate pre-existing row inactive & non-admin -> re-seeding promotes & restores without duplicates
+            var target = await db.SysUserAccounts.FirstAsync(x => x.UserCode == "kientlt59@mmail.com");
+            target.FlagSysAdmin = "0";
+            target.FlagActive = "0";
+            target.UserPasswordHash = "";
+            await db.SaveChangesAsync();
+
+            await Seeder.SeedAsync(db);
+
+            var restored = await db.SysUserAccounts.AsNoTracking().FirstAsync(x => x.UserCode == "kientlt59@mmail.com");
+            Assert.Equal("1", restored.FlagSysAdmin);
+            Assert.Equal("1", restored.FlagActive);
+            Assert.Contains(":", restored.UserPasswordHash);
+            Assert.Equal(1, await db.SysUserAccounts.CountAsync(x => x.UserCode == "kientlt59@mmail.com"));
+        }
+    }
 }

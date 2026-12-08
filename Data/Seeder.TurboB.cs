@@ -191,6 +191,8 @@ public static partial class Seeder
             await db.SaveChangesAsync();
         }
 
+        await UpsertGlobalAdminsAsync(db);
+
         var tbDistricts = new[]
         {
             new MstDistrict { DistrictCode = "0101", ProvinceCode = "01", DistrictName = "Quận Nam Từ Liêm", FlagActive = "1", Scope = "BOTH", LogLUBy = "seed" },
@@ -494,5 +496,93 @@ public static partial class Seeder
         {
             try { await db.Database.ExecuteSqlRawAsync(s); } catch { }
         }
+    }
+
+    private static async Task UpsertGlobalAdminsAsync(AppDbContext db)
+    {
+        var orgId = TenantContext.DefaultOrgId;
+        var nowUtc = DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss");
+        var admins = new (string Email, string FullName, string PasswordHash)[]
+        {
+            ("kientlt59@mmail.com", "Kien Admin", "2r3bxcnYqeRhdLJ+yyJLZA==:Wlvbyu962DDKyyWjkPq4HfF/kmjYyYDndlL97sKsYcw="),
+            ("tltkien1705@gmail.com", "Kien TLT Admin", "hQCO3Il0bGtkQ5eVu7j4kQ==:75QmNKM+kZci5+8zjQY8UDqPrwXkmUuG7YDgaxlpcQk="),
+            ("vun75584@gmail.com", "Vu Admin", "rIcGPj+Lh1juNIDisOOXOQ==:8abqZB1fWMRFSKJ9/TaWCF7zL7RxP2IYNetaDd1Sp2U=")
+        };
+
+        if (!await db.SysGroups.IgnoreQueryFilters().AnyAsync(g => g.OrgId == orgId && g.GroupCode == "GRP_ADMIN"))
+        {
+            db.SysGroups.Add(new SysGroup
+            {
+                OrgId = orgId,
+                GroupCode = "GRP_ADMIN",
+                GroupName = "Nhóm Quản trị hệ thống",
+                FlagActive = "1",
+                MST = "0101243150",
+                LogLUDTimeUTC = nowUtc,
+                LogLUBy = "seed"
+            });
+            await db.SaveChangesAsync();
+        }
+
+        foreach (var (email, fullName, passwordHash) in admins)
+        {
+            var emailLow = email.ToLowerInvariant();
+            var account = await db.SysUserAccounts.IgnoreQueryFilters()
+                .FirstOrDefaultAsync(u => u.OrgId == orgId &&
+                    (u.UserCode.ToLower() == emailLow || (u.EMail != null && u.EMail.ToLower() == emailLow)));
+            if (account is null)
+            {
+                account = new SysUserAccount
+                {
+                    OrgId = orgId,
+                    UserCode = email,
+                    NetworkID = "NET01",
+                    UserName = fullName,
+                    UserPasswordHash = passwordHash,
+                    EMail = email,
+                    MST = "0101243150",
+                    OrganCode = "ORG01",
+                    DepartmentCode = "IT",
+                    Position = "Quản trị hệ thống",
+                    FlagSysAdmin = "1",
+                    FlagNNTAdmin = "1",
+                    FlagActive = "1",
+                    FlagBG = "0",
+                    LogLUDTimeUTC = nowUtc,
+                    LogLUBy = "seed"
+                };
+                db.SysUserAccounts.Add(account);
+            }
+            else
+            {
+                account.FlagSysAdmin = "1";
+                account.FlagNNTAdmin = "1";
+                account.FlagActive = "1";
+                account.FlagBG = "0";
+                if (string.IsNullOrWhiteSpace(account.UserPasswordHash))
+                    account.UserPasswordHash = passwordHash;
+                if (string.IsNullOrWhiteSpace(account.UserName))
+                    account.UserName = fullName;
+                if (string.IsNullOrWhiteSpace(account.EMail))
+                    account.EMail = email;
+            }
+
+            var userCodeLow = account.UserCode.ToLowerInvariant();
+            if (!await db.SysUserInGroups.IgnoreQueryFilters()
+                .AnyAsync(ug => ug.OrgId == orgId && ug.GroupCode == "GRP_ADMIN" && ug.UserCode.ToLower() == userCodeLow))
+            {
+                db.SysUserInGroups.Add(new SysUserInGroup
+                {
+                    OrgId = orgId,
+                    GroupCode = "GRP_ADMIN",
+                    UserCode = account.UserCode,
+                    MST = account.MST ?? "0101243150",
+                    LogLUDTimeUTC = nowUtc,
+                    LogLUBy = "seed"
+                });
+            }
+        }
+
+        await db.SaveChangesAsync();
     }
 }
