@@ -429,7 +429,7 @@ public class TurboBWave4Tests
         var (db, _, _, _, conn) = await NewSvcsAsync();
         using (conn)
         {
-            var expectedAdmins = new[] { "kientlt59@mmail.com", "tltkien1705@gmail.com", "vun75584@gmail.com" };
+            var expectedAdmins = new[] { "kientlt59@mmail.com", "kientlt59@gmail.com", "tltkien1705@gmail.com", "vun75584@gmail.com" };
             foreach (var email in expectedAdmins)
             {
                 var u = await db.SysUserAccounts.FirstOrDefaultAsync(x => x.UserCode == email);

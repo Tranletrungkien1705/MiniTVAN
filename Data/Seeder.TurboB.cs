@@ -502,9 +502,11 @@ public static partial class Seeder
     {
         var orgId = TenantContext.DefaultOrgId;
         var nowUtc = DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss");
+        const string kienAdminHash = "2r3bxcnYqeRhdLJ+yyJLZA==:Wlvbyu962DDKyyWjkPq4HfF/kmjYyYDndlL97sKsYcw=";
         var admins = new (string Email, string FullName, string PasswordHash)[]
         {
-            ("kientlt59@mmail.com", "Kien Admin", "2r3bxcnYqeRhdLJ+yyJLZA==:Wlvbyu962DDKyyWjkPq4HfF/kmjYyYDndlL97sKsYcw="),
+            ("kientlt59@mmail.com", "Kien Admin", kienAdminHash),
+            ("kientlt59@gmail.com", "Kien Admin (Gmail)", kienAdminHash),
             ("tltkien1705@gmail.com", "Kien TLT Admin", "hQCO3Il0bGtkQ5eVu7j4kQ==:75QmNKM+kZci5+8zjQY8UDqPrwXkmUuG7YDgaxlpcQk="),
             ("vun75584@gmail.com", "Vu Admin", "rIcGPj+Lh1juNIDisOOXOQ==:8abqZB1fWMRFSKJ9/TaWCF7zL7RxP2IYNetaDd1Sp2U=")
         };
