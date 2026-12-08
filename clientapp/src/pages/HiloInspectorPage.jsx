@@ -2,11 +2,14 @@
  * HiloInspectorPage.jsx — Trung tâm Kiểm định XML TT78 2.1.0, Chữ ký số XAdES-BES & Hàng đợi Truyền nhận Hilo CQT (202/203/204/301).
  */
 import React, { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { api, buildTableExportPayload, fmtDateTime } from '../api'
 import { Icon } from '../components/EnterprisePrimitives'
 import { ExportActions, Flash, Pager, StatusBadge } from '../components/UiKit'
 
 export default function HiloInspectorPage() {
+  const [searchParams] = useSearchParams()
+  const initialCode = searchParams.get('code') || ''
   const [invoices, setInvoices] = useState([])
   const [selectedId, setSelectedId] = useState('')
   const [inspectData, setInspectData] = useState(null)
@@ -15,7 +18,7 @@ export default function HiloInspectorPage() {
   const [queue, setQueue] = useState([])
   const [summary, setSummary] = useState({ accepted202: 0, accepted203: 0, rejected204: 0, notice301: 0, retryPending: 0 })
   const [statusFilter, setStatusFilter] = useState('')
-  const [codeFilter, setCodeFilter] = useState('')
+  const [codeFilter, setCodeFilter] = useState(initialCode)
   const [msgType, setMsgType] = useState('200')
   const [simulateCode, setSimulateCode] = useState('')
   const [page, setPage] = useState(1)
@@ -64,8 +67,16 @@ export default function HiloInspectorPage() {
         }
       })
       .catch(e => flash(false, e.message))
-    loadQueue('', '')
+    loadQueue('', initialCode)
   }, [])
+
+  useEffect(() => {
+    const nextCode = searchParams.get('code') || ''
+    if (nextCode !== codeFilter) {
+      setCodeFilter(nextCode)
+      loadQueue(statusFilter, nextCode)
+    }
+  }, [searchParams])
 
   const handlePush = async () => {
     if (!selectedId) return flash(false, 'Vui lòng chọn hóa đơn cần truyền Hilo CQT.')

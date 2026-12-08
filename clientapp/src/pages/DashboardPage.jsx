@@ -3,11 +3,12 @@
  * Hiển thị KPI điều hành, Biểu đồ cột phát hành theo tháng/NNT, Biểu đồ Donut trạng thái CQT,
  * và Luồng nhật ký truyền nhận dữ liệu Tổng cục Thuế theo thời gian thực.
  */
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, fmtDateTime, fmtMoney, fmtNum } from '../api'
 import { EnterpriseBarChart, EnterpriseDonutChart, Icon } from '../components/EnterprisePrimitives'
 import { ExportActions, Flash, Modal, StatusBadge } from '../components/UiKit'
+import { VinaWorkflowMap } from '../vinacore-ui/index.js'
 
 /**
  * Trang tổng quan điều hành TVAN.
@@ -18,6 +19,7 @@ export default function DashboardPage() {
   const [summary, setSummary] = useState(null)
   const [lic, setLic] = useState(null)
   const [analytics, setAnalytics] = useState(null)
+  const [hiloSummary, setHiloSummary] = useState(null)
   const [recentInvoices, setRecentInvoices] = useState([])
   const [barMode, setBarMode] = useState('monthly')
   const [loading, setLoading] = useState(true)
@@ -27,17 +29,19 @@ export default function DashboardPage() {
   const load = async () => {
     setLoading(true); setErr('')
     try {
-      const [d, s, l, a, invs] = await Promise.all([
+      const [d, s, l, a, invs, hilo] = await Promise.all([
         api.dashboard(),
         api.dashboardSummary().catch(() => null),
         api.dashboardLicense().catch(() => null),
         api.dashboardAnalytics().catch(() => null),
         api.invoicesSearch({ page: 1, pageSize: 8 }).catch(() => ({ items: [] })),
+        api.hiloQueue({}).catch(() => null),
       ])
       setDash(d)
       setSummary(s)
       setLic(l)
       setAnalytics(a)
+      setHiloSummary(hilo?.summary || null)
       setRecentInvoices(invs.items || [])
     } catch (e) {
       setErr(e.message)
@@ -63,6 +67,105 @@ export default function DashboardPage() {
 
   const recentMsgs = analytics?.recentMessages || []
 
+  const workflowSteps = useMemo(() => {
+    const quotaRemain = lic?.totalQtyRemain ?? lic?.license?.qty
+    const pendingNnt = Math.max(0, (dash?.nnts ?? 0) - (dash?.registered ?? 0))
+    const draftCount = st.draft ?? 0
+    const hiloTotal = hiloSummary
+      ? (hiloSummary.accepted202 ?? 0) + (hiloSummary.accepted203 ?? 0) + (hiloSummary.rejected204 ?? 0)
+      : (dash?.sent ?? 0)
+    const err204Count = (hiloSummary?.rejected204 ?? dash?.rejected ?? 0) + (hiloSummary?.notice301 ?? 0)
+    const retryCount = hiloSummary?.retryPending ?? dash?.rejected ?? 0
+
+    return [
+      {
+        id: 'tvan-b1',
+        stepNo: 1,
+        phase: 'input',
+        title: 'Khai báo Tổ chức TCGP/TCTN & MST',
+        subtitle: 'Quản lý danh sách NNT, chữ ký số & đăng ký TCT',
+        role: 'Quản trị',
+        count: dash ? dash.nnts : '…',
+        pendingCount: dash ? pendingNnt : undefined,
+        status: pendingNnt > 0 ? 'warn' : undefined,
+        countLabel: dash ? 'NNT' : '',
+        to: '/nnts',
+      },
+      {
+        id: 'tvan-b2',
+        stepNo: 2,
+        phase: 'input',
+        title: 'Cấp phép Quota & Dải số',
+        subtitle: 'Cấp phát quỹ số hóa đơn, gói bản quyền & VNPay',
+        role: 'Vận hành',
+        count: lic ? (quotaRemain ?? 0) : '…',
+        status: quotaRemain !== undefined && quotaRemain <= 50 ? 'warn' : undefined,
+        countLabel: lic ? 'quỹ số' : '',
+        to: '/register-service',
+      },
+      {
+        id: 'tvan-b3',
+        stepNo: 3,
+        phase: 'process',
+        title: 'Tiếp nhận XML TT78/NĐ70',
+        subtitle: 'Tiếp nhận hóa đơn 1VAT / NVAT & ký lô phát hành',
+        role: 'Kế toán',
+        count: dash ? dash.invoices : '…',
+        pendingCount: dash ? draftCount : undefined,
+        status: draftCount > 0 ? 'warn' : undefined,
+        countLabel: dash ? 'HĐ' : '',
+        to: '/invoices',
+      },
+      {
+        id: 'tvan-b4',
+        stepNo: 4,
+        phase: 'approve',
+        title: 'Kiểm định 12 tiêu chí & Ký số',
+        subtitle: 'Kiểm tra XML TT78 2.1.0 & xác thực chữ ký XAdES-BES',
+        role: 'Kiểm soát',
+        count: dash ? hiloTotal : '…',
+        countLabel: dash ? 'kiểm định' : '',
+        to: '/hilo-inspector',
+      },
+      {
+        id: 'tvan-b5',
+        stepNo: 5,
+        phase: 'process',
+        title: 'Truyền nhận CQT (100→102→103) & Hàng đợi Outbox',
+        subtitle: 'Theo dõi thông điệp TD400 & nhật ký truyền Tổng cục Thuế',
+        role: 'TCTN',
+        count: dash ? (dash.accepted ?? 0) : '…',
+        pendingCount: dash ? (dash.sent ?? 0) : undefined,
+        countLabel: dash ? 'đã cấp' : '',
+        to: '/catalog/log-truyen-nhan',
+      },
+      {
+        id: 'tvan-b6',
+        stepNo: 6,
+        phase: 'finance',
+        title: 'Xử lý Phản hồi 202/204 & 04/SS',
+        subtitle: 'Retry thông điệp lỗi 204 & lập biên bản điều chỉnh/hủy',
+        role: 'Thuế',
+        count: dash ? err204Count : '…',
+        pendingCount: dash ? retryCount : undefined,
+        status: retryCount > 0 ? 'danger' : undefined,
+        countLabel: dash ? '204/04SS' : '',
+        to: '/hilo-inspector?code=204',
+      },
+      {
+        id: 'tvan-b7',
+        stepNo: 7,
+        phase: 'done',
+        title: 'BC-26/AC, BK-01/GTGT & Nhật ký CQT',
+        subtitle: 'Xuất báo cáo sử dụng hóa đơn, bảng kê GTGT & CSV',
+        role: 'Quản lý',
+        count: 4,
+        countLabel: 'báo cáo',
+        to: '/reports',
+      },
+    ]
+  }, [dash, lic, st.draft, hiloSummary])
+
   return (
     <div>
       <div className="card" style={{ padding: '16px 20px' }}>
@@ -82,6 +185,14 @@ export default function DashboardPage() {
           </div>
         </div>
       </div>
+
+      <VinaWorkflowMap
+        title="Bản đồ Luồng Nghiệp vụ Cổng Truyền nhận Thuế TVAN (7 Bước)"
+        subtitle="Theo dõi luồng từ khai báo NNT, cấp Quota, kiểm định 12 tiêu chí XML TT78, truyền CQT (100→102→103) đến xử lý 202/204 và BC-26/AC."
+        steps={workflowSteps}
+        activeStepId="tvan-b3"
+        onSelectStep={(step) => step?.to && nav(step.to)}
+      />
 
       {err && <Flash msg={{ ok: false, text: err }} onClose={() => setErr('')} />}
 
