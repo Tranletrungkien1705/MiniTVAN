@@ -1,60 +1,64 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { api, buildTableExportPayload } from '../api'
-import { ExportActions, Flash } from '../components/UiKit'
+import { ExportActions, Flash, Pager } from '../components/UiKit'
+import { TVAN_SCREENS_MANIFEST } from '../data/screensManifest'
 
 export default function ScreensDirectoryPage() {
-  const [manifest, setManifest] = useState([])
   const [q, setQ] = useState('')
   const [folder, setFolder] = useState('')
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(15)
   const [err, setErr] = useState('')
 
-  useEffect(() => {
-    fetch('/screens/manifest.json')
-      .then(r => r.json())
-      .then(d => setManifest(Array.isArray(d?.items) ? d.items : []))
-      .catch(e => setErr('Không tải được manifest 124 màn hình: ' + e.message))
-  }, [])
-
   const folders = useMemo(() => {
-    const s = new Set(manifest.map(x => x.folder))
+    const s = new Set(TVAN_SCREENS_MANIFEST.map(x => x.folder))
     return Array.from(s).sort()
-  }, [manifest])
+  }, [])
 
   const filtered = useMemo(() => {
     const kw = q.trim().toLowerCase()
-    return manifest.filter(x => {
+    return TVAN_SCREENS_MANIFEST.filter(x => {
       if (folder && x.folder !== folder) return false
       if (!kw) return true
       return (
         x.title.toLowerCase().includes(kw) ||
         x.sourceFile.toLowerCase().includes(kw) ||
         x.sourcePath.toLowerCase().includes(kw) ||
-        x.folder.toLowerCase().includes(kw)
+        x.folder.toLowerCase().includes(kw) ||
+        x.reactRoute.toLowerCase().includes(kw)
       )
     })
-  }, [manifest, q, folder])
+  }, [q, folder])
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize))
+  const safePage = Math.min(page, totalPages)
+  const pagedRows = useMemo(() => {
+    const start = (safePage - 1) * pageSize
+    return filtered.slice(start, start + pageSize)
+  }, [filtered, safePage, pageSize])
 
   const exportPayload = () => buildTableExportPayload(
-    'Danh mục 124 Màn hình Chuyển đổi 1:1 2018.5.TVAN',
+    'Danh mục 124 Màn hình Chuyển đổi 1:1 (100% Native React)',
     filtered,
     [
       { key: 'index', label: 'STT' },
       { key: 'folder', label: 'Phân hệ / Thư mục' },
       { key: 'title', label: 'Tên màn hình' },
       { key: 'provenance', label: 'Nguồn gốc 1:1' },
-      { key: 'url', label: 'Đường dẫn HTML' },
+      { key: 'reactRoute', label: 'Route React SPA' },
       { key: 'apiEndpoint', label: 'API kết nối' },
     ],
-    `Tổng ${filtered.length} / ${manifest.length} màn hình`,
-    'minitvan-124-man-hinh-1-1'
+    `Tổng ${filtered.length} / ${TVAN_SCREENS_MANIFEST.length} màn hình`,
+    'minitvan-124-man-hinh-react'
   )
 
   return (
     <div className="card">
       <div className="card-header">
         <div>
-          <h2 className="card-title">Kho 124 Màn hình Chuyển đổi 1:1 (wwwroot/screens)</h2>
-          <div className="muted">Đầy đủ 124 màn hình tương tác kết nối trực tiếp API thực MiniTVAN, hỗ trợ xuất Excel (.xlsx) &amp; In/Tải PDF</div>
+          <h2 className="card-title">Bản đồ 124 Màn hình Nghiệp vụ (100% Pure React SPA)</h2>
+          <div className="muted">Toàn bộ 124 màn hình đối chiếu 1:1 điều hướng trực tiếp sang React SPA native routes — phân trang 15/25/50 &amp; xuất Excel/PDF</div>
         </div>
         <div className="row">
           <ExportActions
@@ -63,9 +67,9 @@ export default function ScreensDirectoryPage() {
             onPdf={() => api.exportTablePdf(exportPayload(), { inline: true })}
             onError={m => setErr(m)}
           />
-          <a href="/screens/index.html" target="_blank" rel="noopener noreferrer" className="btn sm">
-            Mở Cổng 124 Màn hình
-          </a>
+          <Link to="/hilo-inspector" className="btn sm">
+            Kiểm định XML TT78 / Hilo
+          </Link>
         </div>
       </div>
 
@@ -73,17 +77,25 @@ export default function ScreensDirectoryPage() {
 
       <div className="filter-bar">
         <div className="f-item" style={{ minWidth: 230 }}>
-          <label>Thư mục nguồn ({folders.length})</label>
-          <select value={folder} onChange={e => setFolder(e.target.value)} style={{ height: 34, borderRadius: 6, border: '1px solid var(--border)', padding: '0 8px' }}>
-            <option value="">-- Tất cả ({manifest.length}) --</option>
+          <label>Phân hệ nguồn ({folders.length})</label>
+          <select
+            value={folder}
+            onChange={e => { setFolder(e.target.value); setPage(1) }}
+            style={{ height: 34, borderRadius: 6, border: '1px solid var(--border)', padding: '0 8px' }}
+          >
+            <option value="">-- Tất cả ({TVAN_SCREENS_MANIFEST.length}) --</option>
             {folders.map(f => (
               <option key={f} value={f}>{f}</option>
             ))}
           </select>
         </div>
         <div className="f-item" style={{ flex: 1, minWidth: 240 }}>
-          <label>Tìm kiếm tên màn hình / file .cshtml / .aspx</label>
-          <input value={q} onChange={e => setQ(e.target.value)} placeholder="VD: 1VAT, CKS, TD400, HoaDonCho, connector..." />
+          <label>Tìm kiếm màn hình / route React / API</label>
+          <input
+            value={q}
+            onChange={e => { setQ(e.target.value); setPage(1) }}
+            placeholder="VD: 1VAT, CKS, TD400, HoaDonCho, /invoices..."
+          />
         </div>
       </div>
 
@@ -92,31 +104,48 @@ export default function ScreensDirectoryPage() {
           <thead>
             <tr>
               <th>#</th>
-              <th>Thư mục</th>
+              <th>Phân hệ</th>
               <th>Màn hình</th>
               <th>Nguồn gốc 1:1</th>
+              <th>Route React</th>
               <th>API kết nối</th>
               <th>Thao tác</th>
             </tr>
           </thead>
           <tbody>
-            {filtered.map(item => (
-              <tr key={item.url}>
+            {pagedRows.length === 0 && (
+              <tr>
+                <td colSpan={7} className="center muted" style={{ padding: 20 }}>
+                  Không tìm thấy màn hình phù hợp.
+                </td>
+              </tr>
+            )}
+            {pagedRows.map(item => (
+              <tr key={item.index}>
                 <td className="mono">{item.index}</td>
                 <td className="mono">{item.folder}</td>
                 <td><b>{item.title}</b></td>
                 <td><span className="pill">{item.provenance}</span></td>
+                <td className="mono" style={{ fontSize: 12, color: 'var(--brand)' }}>{item.reactRoute}</td>
                 <td className="mono" style={{ fontSize: 11.5 }}>{item.apiEndpoint}</td>
                 <td>
-                  <a href={item.url} target="_blank" rel="noopener noreferrer" className="btn ghost xs">
-                    Mở màn hình ↗
-                  </a>
+                  <Link to={item.reactRoute} className="btn ghost xs">
+                    Mở màn hình →
+                  </Link>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+
+      <Pager
+        page={safePage}
+        pageSize={pageSize}
+        total={filtered.length}
+        onPage={setPage}
+        onPageSize={(nextSize) => { setPageSize(nextSize); setPage(1) }}
+      />
     </div>
   )
 }

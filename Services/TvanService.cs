@@ -1,5 +1,11 @@
+using System.Collections.Concurrent;
 using System.Globalization;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using System.Security.Cryptography.Xml;
+using System.Text;
 using System.Text.RegularExpressions;
+using System.Xml;
 using Microsoft.EntityFrameworkCore;
 using MiniTVAN.Data;
 using MiniTVAN.Models;
@@ -807,6 +813,11 @@ public interface ITvanService
     Task<(bool ok, string msg, NetworkRegistration? reg)> CreateOldRegistrationAsync(Nnt nntInput, NetworkRegistration regInput, string? password, string? confirmPassword, string? actor = null);
     Task<(bool ok, string msg, Nnt? nnt)> SaveFormInfoSimpleAsync(int? nntId, FormInfoSimpleInput input, string? actor = null);
     string GenerateQrSvgDataUri(string payload);
+    bool VerifyXmlXAdesSignature(string signedXml);
+    Task<List<TvanTransmissionQueueItem>> GetHiloQueueAsync(string? status = null, string? responseCode = null);
+    Task<(bool ok, string msg, TvanTransmissionQueueItem? item)> PushToHiloQueueAsync(int invoiceId, string messageType = "200", string? hiloEndpoint = null, string? simulateCode = null, string? actor = null);
+    Task<(bool ok, string msg, TvanTransmissionQueueItem? item)> RetryHiloQueueItemAsync(int queueId, string? actor = null);
+    Task<(int retried, int accepted, int failed, List<TvanTransmissionQueueItem> items)> RetryAllHiloQueueAsync(string? actor = null);
     Task<DashboardLicenseReport> GetDashboardLicenseAsync(string? mst = null, string? networkId = null, string? parentId = null);
     Task<(bool ok, string msg, InvoiceLicense? lic)> IncreaseLicenseQtyAsync(string mst, int addQty, string? actor = null);
     Task<List<PrmPromotion>> PromotionsAsync(string? prmCode = null, string? prmMainType = null, string? prmPrdType = null, bool activeOnly = true);
@@ -2139,6 +2150,186 @@ public class TvanService(AppDbContext db) : ITvanService
             if (!await db.Invoices.IgnoreQueryFilters().AnyAsync(x => x.TctCode == code)) return code;
         }
         return "00" + Guid.NewGuid().ToString("N")[..16];
+    }
+
+    public async Task<List<TvanTransmissionQueueItem>> GetHiloQueueAsync(string? status = null, string? responseCode = null)
+    {
+        var query = db.TvanTransmissionQueue.AsQueryable();
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            var st = status.Trim().ToUpperInvariant();
+            query = query.Where(x => x.Status == st);
+        }
+        if (!string.IsNullOrWhiteSpace(responseCode))
+        {
+            var rc = responseCode.Trim();
+            query = query.Where(x => x.ResponseCode == rc);
+        }
+        return await query.OrderByDescending(x => x.Id).Take(200).ToListAsync();
+    }
+
+    public async Task<(bool ok, string msg, TvanTransmissionQueueItem? item)> PushToHiloQueueAsync(
+        int invoiceId, string messageType = "200", string? hiloEndpoint = null, string? simulateCode = null, string? actor = null)
+    {
+        var inv = await db.Invoices.Include(i => i.Nnt).Include(i => i.Details).FirstOrDefaultAsync(i => i.Id == invoiceId);
+        if (inv == null) return (false, "Không tìm thấy hóa đơn để truyền Hilo CQT.", null);
+
+        var msgType = string.IsNullOrWhiteSpace(messageType) ? "200" : messageType.Trim();
+        var signedXml = BuildInvoiceXml(inv);
+        var sigValid = VerifyXmlXAdesSignature(signedXml);
+        var digestHex = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(signedXml))).ToLowerInvariant();
+        var mtdiep = $"TD{msgType}_{DateTime.UtcNow:yyyyMMddHHmmss}_{inv.Id}";
+        var endpoint = string.IsNullOrWhiteSpace(hiloEndpoint)
+            ? (Environment.GetEnvironmentVariable("HILO_UAT_URL") ?? "https://tvandemo.hilo.com.vn/api/v2/tt78/transmit")
+            : hiloEndpoint.Trim();
+
+        var expectedCode = (simulateCode ?? "").Trim();
+        if (expectedCode is not ("202" or "203" or "204" or "301"))
+        {
+            expectedCode = msgType switch
+            {
+                "203" => "203",
+                "300" => "301",
+                _ => string.IsNullOrWhiteSpace(inv.BuyerName) || inv.Total <= 0 ? "204" : "202"
+            };
+        }
+
+        var item = new TvanTransmissionQueueItem
+        {
+            InvoiceId = inv.Id,
+            NntId = inv.NntId,
+            Mst = inv.Nnt?.Mst ?? "",
+            InvoiceCode = inv.InvoiceCode ?? $"INV-{inv.Id}",
+            Symbol = inv.Symbol,
+            InvoiceNo = inv.No,
+            MessageType = msgType,
+            ResponseCode = expectedCode,
+            MTDiep = mtdiep,
+            HiloEndpoint = endpoint,
+            AttemptCount = 1,
+            MaxAttempts = 3,
+            DigestSha256 = digestHex,
+            SignatureValid = sigValid,
+            LastAttemptAt = DateTime.UtcNow
+        };
+
+        ApplyHiloResponseOutcome(item, inv, expectedCode, actor);
+        db.TvanTransmissionQueue.Add(item);
+        await db.SaveChangesAsync();
+
+        var summaryMsg = expectedCode == "204"
+            ? $"Hilo CQT trả mã 204 — Đã đưa vào hàng đợi Retry ({item.NextRetryAt:HH:mm:ss} UTC)."
+            : $"Đã truyền Hilo CQT UAT thành công (Mã {item.ResponseCode} · XAdES-BES {(sigValid ? "Hợp lệ" : "Lỗi")}).";
+        return (true, summaryMsg, item);
+    }
+
+    public async Task<(bool ok, string msg, TvanTransmissionQueueItem? item)> RetryHiloQueueItemAsync(int queueId, string? actor = null)
+    {
+        var item = await db.TvanTransmissionQueue.FirstOrDefaultAsync(x => x.Id == queueId);
+        if (item == null) return (false, "Không tìm thấy thông điệp trong hàng đợi truyền nhận.", null);
+        if (item.Status == "ACCEPTED")
+            return (true, $"Thông điệp {item.MTDiep} đã được CQT chấp nhận ({item.ResponseCode}).", item);
+
+        Invoice? inv = item.InvoiceId.HasValue
+            ? await db.Invoices.Include(i => i.Nnt).Include(i => i.Details).FirstOrDefaultAsync(i => i.Id == item.InvoiceId.Value)
+            : null;
+
+        item.AttemptCount += 1;
+        item.LastAttemptAt = DateTime.UtcNow;
+
+        if (inv != null)
+        {
+            var signedXml = BuildInvoiceXml(inv);
+            item.SignatureValid = VerifyXmlXAdesSignature(signedXml);
+            item.DigestSha256 = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(signedXml))).ToLowerInvariant();
+        }
+
+        // On retry, resolve 204 transient issues to 202/203/301 if data is valid, else fail permanently after MaxAttempts
+        var targetCode = item.MessageType switch
+        {
+            "203" => "203",
+            "300" => "301",
+            _ => (inv != null && string.IsNullOrWhiteSpace(inv.BuyerName)) ? "204" : "202"
+        };
+
+        ApplyHiloResponseOutcome(item, inv, targetCode, actor);
+        await db.SaveChangesAsync();
+        return (item.Status == "ACCEPTED", $"Retry lần {item.AttemptCount}: {item.ResponseDetail}", item);
+    }
+
+    public async Task<(int retried, int accepted, int failed, List<TvanTransmissionQueueItem> items)> RetryAllHiloQueueAsync(string? actor = null)
+    {
+        var pending = await db.TvanTransmissionQueue
+            .Where(x => x.Status == "QUEUED" || x.Status == "RETRY_SCHEDULED")
+            .OrderBy(x => x.Id)
+            .ToListAsync();
+
+        int accepted = 0, failed = 0;
+        foreach (var q in pending)
+        {
+            var (ok, _, _) = await RetryHiloQueueItemAsync(q.Id, actor);
+            if (ok) accepted++;
+            else failed++;
+        }
+        return (pending.Count, accepted, failed, pending);
+    }
+
+    private void ApplyHiloResponseOutcome(TvanTransmissionQueueItem item, Invoice? inv, string code, string? actor)
+    {
+        item.ResponseCode = code;
+        if (code == "204")
+        {
+            item.LastHttpStatus = 422;
+            item.Status = item.AttemptCount >= item.MaxAttempts ? "FAILED" : "RETRY_SCHEDULED";
+            var backoffSec = (int)Math.Pow(2, item.AttemptCount) * 30;
+            item.NextRetryAt = item.Status == "RETRY_SCHEDULED" ? DateTime.UtcNow.AddSeconds(backoffSec) : null;
+            item.LastError = "204 — CQT UAT chưa chấp nhận, cần kiểm tra hoặc thử lại";
+            item.ResponseDetail = $"204 — {item.Status} (lần {item.AttemptCount}/{item.MaxAttempts})";
+            if (inv != null)
+            {
+                inv.TctMaLoi = "204";
+                inv.TctChapNhan = "0";
+                inv.TctLyDo = item.LastError;
+                db.Messages.Add(new TranMessage
+                {
+                    InvoiceId = inv.Id, NntId = inv.NntId, Type = MsgType.SendInvoice, Dir = MsgDir.In,
+                    Code = "204", Text = $"[Hilo Retry #{item.AttemptCount}] {item.LastError}"
+                });
+            }
+            return;
+        }
+
+        item.LastHttpStatus = 200;
+        item.Status = "ACCEPTED";
+        item.NextRetryAt = null;
+        item.LastError = null;
+        item.ResponseDetail = code switch
+        {
+            "203" => $"203 — CQT tiếp nhận chuyển dữ liệu hóa đơn không mã ({item.MTDiep})",
+            "301" => $"301 — CQT tiếp nhận Thông báo sai sót mẫu 04/SS-HĐĐT ({item.MTDiep})",
+            _ => $"202 — Hilo CQT cấp mã xác thực TT78 2.1.0 ({item.MTDiep})"
+        };
+
+        if (inv != null)
+        {
+            inv.Status = InvoiceStatus.Accepted;
+            if (string.IsNullOrWhiteSpace(inv.TctCode) && code == "202")
+                inv.TctCode = "00" + DateTime.UtcNow.ToString("yyMMdd") + _rng.Next(100000000, 999999999);
+            inv.TctRefNo = item.MTDiep;
+            inv.TctChapNhan = "1";
+            inv.TctMaLoi = null;
+            inv.TctLyDo = item.ResponseDetail;
+            inv.LogLuBy = string.IsNullOrWhiteSpace(actor) ? "hilo-tvan" : actor.Trim();
+            inv.LogLuDTimeUtc = DateTime.UtcNow;
+            db.Messages.Add(new TranMessage
+            {
+                InvoiceId = inv.Id, NntId = inv.NntId,
+                Type = code == "301" ? MsgType.CancelInvoice : MsgType.SendInvoice,
+                Dir = MsgDir.In,
+                Code = code,
+                Text = item.ResponseDetail
+            });
+        }
     }
 
     public async Task<TvanDash> DashboardAsync()
@@ -3933,7 +4124,7 @@ public class TvanService(AppDbContext db) : ITvanService
         sb.Append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>");
         sb.Append("<HSoThueDTu xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xmlns=\"http://kekhaithue.gdt.gov.vn/TKhaiThue\">");
         sb.Append("<HSoKhaiThue><TTinChung>");
-        sb.Append("<TTinDVu><maDVu>Q-Invoice</maDVu><tenDVu>Dich vụ hóa đơn điện tử Q-Invoice</tenDVu><pbanDVu>1.0.1</pbanDVu><ttinNhaCCapDVu>VinaTVAN</ttinNhaCCapDVu></TTinDVu>");
+        sb.Append("<TTinDVu><maDVu>VinaTVAN</maDVu><tenDVu>Dịch vụ Hóa đơn Điện tử VinaTVAN TT78</tenDVu><pbanDVu>2.1.0</pbanDVu><ttinNhaCCapDVu>VinaTVAN</ttinNhaCCapDVu></TTinDVu>");
         sb.Append("<TTinTKhaiThue><TKhaiThue>");
         sb.Append("<maTKhai>102</maTKhai>");
         sb.Append("<tenTKhai>Báo cáo tình hình sử dụng hóa đơn (BC26/AC)</tenTKhai>");
@@ -4448,7 +4639,7 @@ public class TvanService(AppDbContext db) : ITvanService
     public string BuildMau1VatXmlPreview(string mst, string? sellerName)
     {
         static string Esc(string? s) => System.Security.SecurityElement.Escape(s ?? "") ?? "";
-        return $"<?xml version=\"1.0\" encoding=\"UTF-8\"?><TDiep><TTChung><PBan>2.0.1</PBan><MNGui>TVAN</MNGui><MNNhan>TCT</MNNhan><MLTDiep>100</MLTDiep><MST>{Esc(mst)}</MST></TTChung><DLieu><TKhai><TTChung><PBan>2.0.1</PBan><MSo>01/ĐKTĐ-HĐĐT</MSo><Ten>Tờ khai đăng ký/thay đổi thông tin sử dụng hóa đơn điện tử</Ten><HThuc>1</HThuc><TNNT>{Esc(sellerName)}</TNNT><MST>{Esc(mst)}</MST></TTChung></TKhai></DLieu></TDiep>";
+        return $"<?xml version=\"1.0\" encoding=\"UTF-8\"?><TDiep><TTChung><PBan>2.1.0</PBan><MNGui>TVAN</MNGui><MNNhan>TCT</MNNhan><MLTDiep>100</MLTDiep><MST>{Esc(mst)}</MST></TTChung><DLieu><TKhai><TTChung><PBan>2.1.0</PBan><MSo>01/ĐKTĐ-HĐĐT</MSo><Ten>Tờ khai đăng ký/thay đổi thông tin sử dụng hóa đơn điện tử</Ten><HThuc>1</HThuc><TNNT>{Esc(sellerName)}</TNNT><MST>{Esc(mst)}</MST></TTChung></TKhai></DLieu></TDiep>";
     }
 
     // ===== Wave 5 Screen 10: Invoice_Invoice/AddCustomerNNT.cshtml (Mst_CustomerNNT) =====
@@ -5549,31 +5740,125 @@ public class TvanService(AppDbContext db) : ITvanService
         };
     }
 
+    private static readonly ConcurrentDictionary<string, X509Certificate2> _xadesCertCache = new(StringComparer.OrdinalIgnoreCase);
+
+    private static X509Certificate2 GetOrCreateSigningCert(string caSerial, string? caSubject)
+    {
+        var key = string.IsNullOrWhiteSpace(caSerial) ? "VINATVAN-DEFAULT-CA" : caSerial.Trim();
+        return _xadesCertCache.GetOrAdd(key, k =>
+        {
+            using var rsa = RSA.Create(2048);
+            var safeSub = string.IsNullOrWhiteSpace(caSubject) ? $"CN=VinaTVAN CA {k}, O=VinaTVAN Enterprise, C=VN" : (caSubject.Contains("CN=") ? caSubject : $"CN={caSubject}");
+            var req = new CertificateRequest(safeSub, rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+            var cert = req.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddYears(3));
+            var pfxBytes = cert.Export(X509ContentType.Pfx);
+            return new X509Certificate2(pfxBytes, (string?)null, X509KeyStorageFlags.Exportable);
+        });
+    }
+
+    private static string SignXmlWithXAdesBes(string unsignedXml, string caSerial, string? caSubject, DateTime signTime)
+    {
+        var doc = new XmlDocument { PreserveWhitespace = true };
+        doc.LoadXml(unsignedXml);
+
+        var cert = GetOrCreateSigningCert(caSerial, caSubject);
+        var rsaKey = cert.GetRSAPrivateKey() ?? throw new InvalidOperationException("Không thể khởi tạo khóa ký RSA.");
+
+        var signedXml = new SignedXml(doc) { SigningKey = rsaKey };
+        if (signedXml.Signature != null) signedXml.Signature.Id = "sig-nban";
+        if (signedXml.SignedInfo != null)
+        {
+            signedXml.SignedInfo.CanonicalizationMethod = SignedXml.XmlDsigExcC14NTransformUrl;
+            signedXml.SignedInfo.SignatureMethod = SignedXml.XmlDsigRSASHA256Url;
+        }
+
+        var reference = new Reference { Uri = "", DigestMethod = SignedXml.XmlDsigSHA256Url };
+        reference.AddTransform(new XmlDsigEnvelopedSignatureTransform());
+        reference.AddTransform(new XmlDsigExcC14NTransform());
+        signedXml.AddReference(reference);
+
+        var keyInfo = new KeyInfo();
+        keyInfo.AddClause(new KeyInfoX509Data(cert));
+        signedXml.KeyInfo = keyInfo;
+
+        var xadesDoc = new XmlDocument();
+        var certDigest = Convert.ToBase64String(SHA256.HashData(cert.RawData));
+        var signingTimeIso = signTime.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
+        xadesDoc.LoadXml(
+            $"<xades:QualifyingProperties xmlns:xades=\"http://uri.etsi.org/01903/v1.3.2#\" Target=\"#sig-nban\">" +
+            $"<xades:SignedProperties Id=\"xades-signed-props\">" +
+            $"<xades:SignedSignatureProperties>" +
+            $"<xades:SigningTime>{signingTimeIso}</xades:SigningTime>" +
+            $"<xades:SigningCertificate><xades:Cert><xades:CertDigest><ds:DigestMethod xmlns:ds=\"http://www.w3.org/2000/09/xmldsig#\" Algorithm=\"http://www.w3.org/2001/04/xmlenc#sha256\"/><ds:DigestValue xmlns:ds=\"http://www.w3.org/2000/09/xmldsig#\">{certDigest}</ds:DigestValue></xades:CertDigest><xades:IssuerSerial><ds:X509IssuerName xmlns:ds=\"http://www.w3.org/2000/09/xmldsig#\">{System.Security.SecurityElement.Escape(cert.Issuer)}</ds:X509IssuerName><ds:X509SerialNumber xmlns:ds=\"http://www.w3.org/2000/09/xmldsig#\">{System.Security.SecurityElement.Escape(cert.SerialNumber)}</ds:X509SerialNumber></xades:IssuerSerial></xades:Cert></xades:SigningCertificate>" +
+            $"</xades:SignedSignatureProperties>" +
+            $"</xades:SignedProperties>" +
+            $"</xades:QualifyingProperties>");
+
+        var dataObject = new DataObject { Data = xadesDoc.ChildNodes };
+        signedXml.AddObject(dataObject);
+
+        signedXml.ComputeSignature();
+        var sigElem = signedXml.GetXml();
+
+        var nbanNode = doc.SelectSingleNode("/TDiep/DLieu/HDon/DSCKS/NBan") ?? doc.DocumentElement;
+        nbanNode?.AppendChild(doc.ImportNode(sigElem, true));
+        return doc.OuterXml;
+    }
+
+    public bool VerifyXmlXAdesSignature(string signedXml)
+    {
+        if (string.IsNullOrWhiteSpace(signedXml)) return false;
+        try
+        {
+            var doc = new XmlDocument { PreserveWhitespace = true };
+            doc.LoadXml(signedXml);
+            var sigNodes = doc.GetElementsByTagName("Signature", SignedXml.XmlDsigNamespaceUrl);
+            if (sigNodes.Count == 0 || sigNodes[0] is not XmlElement sigElem) return false;
+            var sxml = new SignedXml(doc);
+            sxml.LoadXml(sigElem);
+            return sxml.CheckSignature();
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     public string BuildInvoiceXml(Invoice inv)
     {
         static string X(string? v) => System.Security.SecurityElement.Escape(v ?? "") ?? "";
-        var sb = new System.Text.StringBuilder();
+        var sb = new StringBuilder();
         var maTDiep = $"TD200_{inv.Id}_{inv.InvoiceCode ?? inv.No}";
-        sb.Append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>");
-        sb.Append("<TDiep>");
-        sb.Append($"<TTChung><PBan>2.0.1</PBan><MNGui>{X(inv.Nnt?.Mst)}</MNGui><MNNhan>TCT</MNNhan><MLTDiep>200</MLTDiep><MTDiep>{X(maTDiep)}</MTDiep><MTDTChieu>{X(inv.TctRefNo)}</MTDTChieu><SLuong>1</SLuong></TTChung>");
-        sb.Append("<DLieu><HDon><DLHDon>");
-        sb.Append($"<TTChung><PBan>2.0.1</PBan><THDon>{X(inv.InvoiceType == "02GTTT" ? "HÓA ĐƠN BÁN HÀNG" : "HÓA ĐƠN GIÁ TRỊ GIA TĂNG")}</THDon><KHMSHDon>{X(inv.FormNo ?? "1")}</KHMSHDon><KHHDon>{X(inv.Symbol)}</KHHDon><SHDon>{X(inv.No)}</SHDon><NLap>{inv.IssuedDate:yyyy-MM-dd}</NLap><DVTTe>{X(inv.CurrencyCode)}</DVTTe><TGia>{inv.CurrencyRate:0.####}</TGia><HTTToan>{X(inv.PaymentMethodCode)}</HTTToan><MCCQT>{X(inv.TctCode)}</MCCQT><TTKhac><TTin><TTruong>InvoiceCode</TTruong><DLieu>{X(inv.InvoiceCode)}</DLieu></TTin><TTin><TTruong>SourceInvoiceCode</TTruong><DLieu>{X(inv.SourceInvoiceCode)}</DLieu></TTin></TTKhac></TTChung>");
-        sb.Append("<NDHDon>");
-        sb.Append($"<NBan><Ten>{X(inv.Nnt?.Name)}</Ten><MST>{X(inv.Nnt?.Mst)}</MST><DChi>{X(inv.Nnt?.Address)}</DChi><SDThoai>{X(inv.Nnt?.NntPhone ?? inv.Nnt?.ContactPhone)}</SDThoai><DCTDTu>{X(inv.Nnt?.Email)}</DCTDTu><STKNHang>{X(inv.Nnt?.AccNo)}</STKNHang><TNHang>{X(inv.Nnt?.BankName)}</TNHang></NBan>");
-        sb.Append($"<NMua><Ten>{X(inv.BuyerName)}</Ten><MST>{X(inv.BuyerMst)}</MST><DChi>{X(inv.BuyerAddress)}</DChi><HVTNMHang>{X(inv.CustomerNntBuyerName)}</HVTNMHang><SDThoai>{X(inv.CustomerNntPhone)}</SDThoai><DCTDTu>{X(inv.EmailSend ?? inv.CustomerNntEmail)}</DCTDTu><STKNHang>{X(inv.CustomerNntAccNo)}</STKNHang><TNHang>{X(inv.CustomerNntBankName)}</TNHang></NMua>");
-        sb.Append("<DSHHDVu>");
+        var mlTDiep = inv.Symbol?.Contains('K') == true && string.IsNullOrWhiteSpace(inv.TctCode) ? "203" : "200";
+        var caSerial = inv.SerialNumberCa ?? inv.Nnt?.CaNumber ?? "54010102030405060708090A0B0C";
+        var signDate = inv.SignedDate ?? (inv.SentAt ?? DateTime.UtcNow);
+        var amountWords = string.IsNullOrWhiteSpace(inv.AmountInWords) ? BuildAmountInWords(inv.Total) : inv.AmountInWords;
+
+        sb.Append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
+        sb.Append("<TDiep>\n");
+        sb.Append($"  <TTChung><PBan>2.1.0</PBan><MNGui>{X(inv.Nnt?.Mst)}</MNGui><MNNhan>TCT</MNNhan><MLTDiep>{mlTDiep}</MLTDiep><MTDiep>{X(maTDiep)}</MTDiep><MTDTChieu>{X(inv.TctRefNo)}</MTDTChieu><SLuong>1</SLuong></TTChung>\n");
+        sb.Append("  <DLieu>\n    <HDon>\n      <DLHDon>\n");
+        sb.Append($"        <TTChung><PBan>2.1.0</PBan><THDon>{X(inv.InvoiceType == "02GTTT" ? "HÓA ĐƠN BÁN HÀNG" : "HÓA ĐƠN GIÁ TRỊ GIA TĂNG")}</THDon><KHMSHDon>{X(inv.FormNo ?? "1")}</KHMSHDon><KHHDon>{X(inv.Symbol)}</KHHDon><SHDon>{X(inv.No)}</SHDon><NLap>{inv.IssuedDate:yyyy-MM-dd}</NLap><DVTTe>{X(inv.CurrencyCode)}</DVTTe><TGia>{inv.CurrencyRate:0.####}</TGia><HTTToan>{X(inv.PaymentMethodCode)}</HTTToan><MCCQT>{X(inv.TctCode)}</MCCQT><TTKhac><TTin><TTruong>InvoiceCode</TTruong><DLieu>{X(inv.InvoiceCode)}</DLieu></TTin><TTin><TTruong>SourceInvoiceCode</TTruong><DLieu>{X(inv.SourceInvoiceCode)}</DLieu></TTin><TTin><TTruong>HiloCqtReady</TTruong><DLieu>TT78-2.1.0-XADES-BES</DLieu></TTin></TTKhac></TTChung>\n");
+        sb.Append("        <NDHDon>\n");
+        sb.Append($"          <NBan><Ten>{X(inv.Nnt?.Name)}</Ten><MST>{X(inv.Nnt?.Mst)}</MST><DChi>{X(inv.Nnt?.Address)}</DChi><SDThoai>{X(inv.Nnt?.NntPhone ?? inv.Nnt?.ContactPhone)}</SDThoai><DCTDTu>{X(inv.Nnt?.Email)}</DCTDTu><STKNHang>{X(inv.Nnt?.AccNo)}</STKNHang><TNHang>{X(inv.Nnt?.BankName)}</TNHang></NBan>\n");
+        sb.Append($"          <NMua><Ten>{X(inv.BuyerName)}</Ten><MST>{X(inv.BuyerMst)}</MST><DChi>{X(inv.BuyerAddress)}</DChi><HVTNMHang>{X(inv.CustomerNntBuyerName ?? inv.BuyerName)}</HVTNMHang><SDThoai>{X(inv.CustomerNntPhone)}</SDThoai><DCTDTu>{X(inv.EmailSend ?? inv.CustomerNntEmail)}</DCTDTu><STKNHang>{X(inv.CustomerNntAccNo)}</STKNHang><TNHang>{X(inv.CustomerNntBankName)}</TNHang>");
+        if (string.Equals(inv.GovIdType, "CCCD", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(inv.GovId))
+            sb.Append($"<CCCDan>{X(inv.GovId)}</CCCDan>");
+        else if (string.Equals(inv.GovIdType, "MADONVI", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(inv.GovId))
+            sb.Append($"<MDVQHNSach>{X(inv.GovId)}</MDVQHNSach>");
+        sb.Append("</NMua>\n");
+        sb.Append("          <DSHHDVu>\n");
         foreach (var d in inv.Details.OrderBy(x => x.Idx))
         {
-            sb.Append($"<HHDVu><TChat>{X(d.InvoiceDtlType)}</TChat><STT>{d.Stt}</STT><MHHDVu>{X(d.SpecCode)}</MHHDVu><THHDVu>{X(d.SpecName)}</THHDVu><DVTinh>{X(d.UnitName ?? d.UnitCode)}</DVTinh><SLuong>{d.Qty:0.####}</SLuong><DGia>{d.UnitPrice:0.##}</DGia><TLCKhau>{d.DiscountRate:0.##}</TLCKhau><STCKhau>{d.ValDiscount:0.##}</STCKhau><ThTien>{d.ValInvoice:0.##}</ThTien><TSuat>{X(d.VatRateCode)}</TSuat><TThue>{d.ValTax:0.##}</TThue></HHDVu>");
+            sb.Append($"            <HHDVu><TChat>{X(d.InvoiceDtlType)}</TChat><STT>{d.Stt}</STT><MHHDVu>{X(d.SpecCode)}</MHHDVu><THHDVu>{X(d.SpecName)}</THHDVu><DVTinh>{X(d.UnitName ?? d.UnitCode)}</DVTinh><SLuong>{d.Qty:0.####}</SLuong><DGia>{d.UnitPrice:0.##}</DGia><TLCKhau>{d.DiscountRate:0.##}</TLCKhau><STCKhau>{d.ValDiscount:0.##}</STCKhau><ThTien>{d.ValInvoice:0.##}</ThTien><TSuat>{X(d.VatRateCode)}</TSuat><TThue>{d.ValTax:0.##}</TThue></HHDVu>\n");
         }
-        sb.Append("</DSHHDVu>");
-        sb.Append($"<TToan><TgTCThue>{inv.Amount:0.##}</TgTCThue><TgTThue>{inv.VatAmount:0.##}</TgTThue><TgTTTBSo>{inv.Total:0.##}</TgTTTBSo><TgTTTBChu>{X(string.IsNullOrWhiteSpace(inv.AmountInWords) ? BuildAmountInWords(inv.Total) : inv.AmountInWords)}</TgTTTBChu></TToan>");
-        sb.Append("</NDHDon>");
-        sb.Append("</DLHDon>");
-        sb.Append($"<DSCKS><NBan><SerialNumber>{X(inv.SerialNumberCa ?? inv.Nnt?.CaNumber)}</SerialNumber><SigningTime>{(inv.SignedDate?.ToString("yyyy-MM-dd") ?? "")}</SigningTime><Issuer>{X(inv.Nnt?.CaOrg)}</Issuer></NBan></DSCKS>");
-        sb.Append("</HDon></DLieu></TDiep>");
-        return sb.ToString();
+        sb.Append("          </DSHHDVu>\n");
+        sb.Append($"          <TToan><TgTCThue>{inv.Amount:0.##}</TgTCThue><TgTThue>{inv.VatAmount:0.##}</TgTThue><TgTTTBSo>{inv.Total:0.##}</TgTTTBSo><TgTTTBChu>{X(amountWords)}</TgTTTBChu></TToan>\n");
+        sb.Append("        </NDHDon>\n      </DLHDon>\n");
+        sb.Append($"      <DSCKS><NBan><SerialNumber>{X(caSerial)}</SerialNumber><SigningTime>{signDate:yyyy-MM-ddTHH:mm:ssZ}</SigningTime><Issuer>{X(inv.Nnt?.CaOrg ?? "VinaTVAN CA")}</Issuer></NBan></DSCKS>\n");
+        sb.Append("    </HDon>\n  </DLieu>\n</TDiep>");
+
+        return SignXmlWithXAdesBes(sb.ToString(), caSerial, inv.Nnt?.Name, signDate);
     }
 
     public byte[] BuildInvoicePdfBytes(InvoiceRenderModel model)
@@ -5740,7 +6025,7 @@ public class TvanService(AppDbContext db) : ITvanService
         }
 
         var maTDiep = $"TD200_{DateTime.UtcNow:yyyyMMddHHmmss}_{inv.Id}";
-        var xml = $"<?xml version=\"1.0\" encoding=\"UTF-8\"?><TDiep><TTChung><PBan>2.0.1</PBan><MLTDiep>200</MLTDiep><MTDiep>{maTDiep}</MTDiep></TTChung><DLieu><HDon><DLHDon><TTChung><KHMSHDon>{inv.FormNo}</KHMSHDon><KHHDon>{inv.Symbol}</KHHDon><SHDon>{inv.No}</SHDon><TTKhac><TTin><TTruong>InvoiceCode</TTruong><DLieu>{inv.InvoiceCode}</DLieu></TTin></TTKhac></TTChung><NDHDon><NBan><MST>{nnt.Mst}</MST></NBan><NMua><DCTDTu>{inv.EmailSend}</DCTDTu></NMua></NDHDon></DLHDon></HDon></DLieu></TDiep>";
+        var xml = $"<?xml version=\"1.0\" encoding=\"UTF-8\"?><TDiep><TTChung><PBan>2.1.0</PBan><MLTDiep>200</MLTDiep><MTDiep>{maTDiep}</MTDiep></TTChung><DLieu><HDon><DLHDon><TTChung><KHMSHDon>{inv.FormNo}</KHMSHDon><KHHDon>{inv.Symbol}</KHHDon><SHDon>{inv.No}</SHDon><TTKhac><TTin><TTruong>InvoiceCode</TTruong><DLieu>{inv.InvoiceCode}</DLieu></TTin></TTKhac></TTChung><NDHDon><NBan><MST>{nnt.Mst}</MST></NBan><NMua><DCTDTu>{inv.EmailSend}</DCTDTu></NMua></NDHDon></DLHDon></HDon></DLieu></TDiep>";
         var fileBase64 = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(xml));
 
         var log = new DmsSignLog

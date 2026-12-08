@@ -37,7 +37,10 @@ public sealed record InvoiceXmlInspectResult(
     string Xml,
     int PassedCount,
     int TotalChecks,
-    List<Tt78CheckItem> Checklist
+    List<Tt78CheckItem> Checklist,
+    bool SignatureValid = false,
+    string PBanVersion = "2.1.0",
+    string HiloUatEndpoint = "https://tvandemo.hilo.com.vn/api/v2/tt78/transmit"
 );
 
 public interface IExportService
@@ -835,10 +838,7 @@ public sealed class ExportService(AppDbContext db, ITvanService tvanSvc) : IExpo
 
         try
         {
-            doc = XDocument.Parse(rawXml);
-            formattedXml = doc.Declaration != null
-                ? doc.Declaration + Environment.NewLine + doc.ToString()
-                : doc.ToString();
+            doc = XDocument.Parse(rawXml, System.Xml.Linq.LoadOptions.PreserveWhitespace);
             wellFormed = true;
         }
         catch
@@ -846,9 +846,12 @@ public sealed class ExportService(AppDbContext db, ITvanService tvanSvc) : IExpo
             wellFormed = false;
         }
 
-        var checklist = BuildTt78Checklist(inv, doc, wellFormed);
+        var sigValid = wellFormed && tvanSvc.VerifyXmlXAdesSignature(rawXml);
+        var checklist = BuildTt78Checklist(inv, doc, wellFormed, sigValid);
         var passed = checklist.Count(c => c.Status == "PASS");
         var safeNo = string.IsNullOrWhiteSpace(inv.No) ? inv.Id.ToString(CultureInfo.InvariantCulture) : inv.No;
+        var pban = doc?.Root?.Element("TTChung")?.Element("PBan")?.Value?.Trim() ?? "2.1.0";
+        var hiloUrl = Environment.GetEnvironmentVariable("HILO_UAT_URL") ?? "https://tvandemo.hilo.com.vn/api/v2/tt78/transmit";
 
         return new InvoiceXmlInspectResult(
             inv.Id,
@@ -860,11 +863,14 @@ public sealed class ExportService(AppDbContext db, ITvanService tvanSvc) : IExpo
             formattedXml,
             passed,
             checklist.Count,
-            checklist
+            checklist,
+            sigValid,
+            pban,
+            hiloUrl
         );
     }
 
-    private static List<Tt78CheckItem> BuildTt78Checklist(Invoice inv, XDocument? doc, bool wellFormed)
+    private static List<Tt78CheckItem> BuildTt78Checklist(Invoice inv, XDocument? doc, bool wellFormed, bool signatureValid)
     {
         static string TagVal(XElement? parent, string name)
             => parent?.Element(name)?.Value?.Trim() ?? string.Empty;
@@ -885,7 +891,7 @@ public sealed class ExportService(AppDbContext db, ITvanService tvanSvc) : IExpo
         {
             new(
                 "XML_WELLFORMED",
-                "Cấu trúc XML TDiep hợp lệ",
+                "1. Cấu trúc XML TDiep hợp lệ",
                 wellFormed && root?.Name.LocalName == "TDiep" ? "PASS" : "FAIL",
                 root?.Name.LocalName ?? "Lỗi cú pháp",
                 wellFormed ? "XML chuẩn UTF-8, gốc <TDiep> hợp lệ." : "Không phân tích được cây XML."
@@ -896,17 +902,17 @@ public sealed class ExportService(AppDbContext db, ITvanService tvanSvc) : IExpo
         var pbanHD = TagVal(hdChung, "PBan");
         list.Add(new(
             "TT78_PBAN",
-            "PBan / Phiên bản chuẩn TT78",
-            pbanTD == "2.0.1" && pbanHD == "2.0.1" ? "PASS" : "WARN",
+            "2. PBan 2.1.0 (Thông tư 78 & QĐ 1306)",
+            pbanTD == "2.1.0" && pbanHD == "2.1.0" ? "PASS" : "FAIL",
             $"TDiep={pbanTD} | HDon={pbanHD}",
-            "Chuẩn Thông tư 78/2021/TT-BTC yêu cầu PBan 2.0.1."
+            "Chuẩn Thông tư 78 / QĐ 1306/QĐ-CT yêu cầu PBan 2.1.0."
         ));
 
         var khms = TagVal(hdChung, "KHMSHDon");
         var khh = TagVal(hdChung, "KHHDon");
         list.Add(new(
             "TT78_SYMBOL",
-            "KHMSHDon & KHHDon (Mẫu số / Ký hiệu)",
+            "3. KHMSHDon & KHHDon (Mẫu số / Ký hiệu)",
             !string.IsNullOrWhiteSpace(khms) && !string.IsNullOrWhiteSpace(khh) && khh.Length >= 6 ? "PASS" : "FAIL",
             $"{khms} / {khh}",
             "Mẫu số hóa đơn và Ký hiệu hóa đơn (VD: 1C26TAA)."
@@ -915,7 +921,7 @@ public sealed class ExportService(AppDbContext db, ITvanService tvanSvc) : IExpo
         var shdon = TagVal(hdChung, "SHDon");
         list.Add(new(
             "TT78_SHDON",
-            "SHDon (Số hóa đơn)",
+            "4. SHDon (Số hóa đơn liên tục)",
             !string.IsNullOrWhiteSpace(shdon) ? "PASS" : "WARN",
             string.IsNullOrWhiteSpace(shdon) ? "Chưa cấp số" : shdon,
             !string.IsNullOrWhiteSpace(shdon) ? "Đã cấp số hóa đơn liên tục." : "Hóa đơn nháp chưa thực hiện cấp số."
@@ -925,10 +931,10 @@ public sealed class ExportService(AppDbContext db, ITvanService tvanSvc) : IExpo
         var nlapOk = DateTime.TryParseExact(nlap, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _);
         list.Add(new(
             "TT78_NLAP",
-            "NLap (Ngày lập hóa đơn)",
+            "5. NLap (Ngày lập chuẩn ISO)",
             nlapOk ? "PASS" : "FAIL",
             string.IsNullOrWhiteSpace(nlap) ? "—" : nlap,
-            "Định dạng chuẩn ISO yyyy-MM-dd theo Quyết định 1450/QĐ-TCT."
+            "Định dạng chuẩn ISO yyyy-MM-dd theo Quyết định 1450 & 1306."
         ));
 
         var mstBan = TagVal(nBan, "MST");
@@ -936,7 +942,7 @@ public sealed class ExportService(AppDbContext db, ITvanService tvanSvc) : IExpo
         var mstBanOk = mstBan.Length is 10 or 13 or 14;
         list.Add(new(
             "TT78_NBAN",
-            "NBan (MST & Tên người bán)",
+            "6. NBan (MST & Tên người bán)",
             mstBanOk && !string.IsNullOrWhiteSpace(tenBan) ? "PASS" : "FAIL",
             $"{mstBan} — {tenBan}",
             "Mã số thuế người bán 10 hoặc 13-14 ký tự và đầy đủ tên đơn vị."
@@ -944,13 +950,14 @@ public sealed class ExportService(AppDbContext db, ITvanService tvanSvc) : IExpo
 
         var mstMua = TagVal(nMua, "MST");
         var tenMua = TagVal(nMua, "Ten");
+        var dchiMua = TagVal(nMua, "DChi");
         var nMuaOk = !string.IsNullOrWhiteSpace(tenMua) && (string.IsNullOrWhiteSpace(mstMua) || mstMua.Length is 10 or 13 or 14);
         list.Add(new(
             "TT78_NMUA",
-            "NMua (Tên & MST người mua)",
+            "7. NMua (Tên, MST/CCCD & Địa chỉ người mua)",
             nMuaOk ? "PASS" : "WARN",
-            string.IsNullOrWhiteSpace(mstMua) ? tenMua : $"{mstMua} — {tenMua}",
-            string.IsNullOrWhiteSpace(tenMua) ? "Thiếu tên đơn vị/người mua." : "Thông tin người mua hợp lệ."
+            string.IsNullOrWhiteSpace(mstMua) ? tenMua : $"{mstMua} — {tenMua} ({dchiMua})",
+            string.IsNullOrWhiteSpace(tenMua) ? "Thiếu tên đơn vị/người mua." : "Đầy đủ thẻ <NMua> chuẩn TT78."
         ));
 
         var tgTcThue = TagVal(tToan, "TgTCThue");
@@ -960,29 +967,56 @@ public sealed class ExportService(AppDbContext db, ITvanService tvanSvc) : IExpo
         var hasAmounts = netOk && totOk && totVal >= 0;
         list.Add(new(
             "TT78_ITEMS_AMOUNTS",
-            "DSHHDVu & TToan (Chi tiết & Tổng tiền)",
+            "8. DSHHDVu & TToan (Chi tiết & Tổng tiền)",
             hasAmounts && (items.Count > 0 || inv.Amount >= 0) ? "PASS" : "FAIL",
             $"{items.Count} dòng | Chưa thuế: {netVal:N0} | Thanh toán: {totVal:N0}",
             items.Count > 0 ? $"Có {items.Count} dòng hàng hóa/dịch vụ và tổng thanh toán khớp." : "Hóa đơn tổng hợp không có dòng chi tiết rời."
         ));
 
-        var serial = TagVal(cksBan, "SerialNumber");
-        var sigTime = TagVal(cksBan, "SigningTime");
+        var tgChu = TagVal(tToan, "TgTTTBChu");
+        var hasWords = !string.IsNullOrWhiteSpace(tgChu) && tgChu.Contains("đồng", StringComparison.OrdinalIgnoreCase);
         list.Add(new(
-            "TT78_DSCKS",
-            "DSCKS (Chữ ký số người bán)",
-            !string.IsNullOrWhiteSpace(serial) ? "PASS" : "WARN",
-            string.IsNullOrWhiteSpace(serial) ? "Chưa gắn serial CA" : $"{serial} ({(string.IsNullOrWhiteSpace(sigTime) ? "chưa ký" : sigTime)})",
-            !string.IsNullOrWhiteSpace(serial) ? "Đã gắn thông tin chứng thư số người bán." : "Chưa có chữ ký số điện tử trên hóa đơn."
+            "TT78_TGTTTBCHU",
+            "9. TgTTTBChu (Số tiền viết bằng chữ tiếng Việt)",
+            hasWords ? "PASS" : "FAIL",
+            string.IsNullOrWhiteSpace(tgChu) ? "Thiếu" : tgChu,
+            hasWords ? "Đọc số thành chữ tiếng Việt chuẩn có dấu." : "Thiếu hoặc sai định dạng thẻ <TgTTTBChu>."
+        ));
+
+        var serial = TagVal(cksBan, "SerialNumber");
+        XNamespace dsNs = "http://www.w3.org/2000/09/xmldsig#";
+        XNamespace xadesNs = "http://uri.etsi.org/01903/v1.3.2#";
+        var sigElem = cksBan?.Element(dsNs + "Signature");
+        var hasQualProps = sigElem?.Descendants(xadesNs + "QualifyingProperties").Any() == true;
+        var sigStatus = signatureValid && hasQualProps ? "PASS" : (sigElem != null ? "WARN" : "FAIL");
+        list.Add(new(
+            "TT78_XADES_BES",
+            "10. DSCKS XAdES-BES (<Signature> XMLDSig SHA-256)",
+            sigStatus,
+            signatureValid ? $"Hợp lệ · CA {serial}" : "Chưa xác thực chữ ký",
+            signatureValid && hasQualProps
+                ? "Chữ ký số RSA-SHA256 + <xades:QualifyingProperties> xác thực toàn vẹn (CheckSignature=true)."
+                : "Thiếu <Signature> XMLDSig hoặc sai digest."
         ));
 
         var mccqt = TagVal(hdChung, "MCCQT");
         list.Add(new(
             "TT78_MCCQT",
-            "MCCQT (Mã Cơ quan Thuế cấp 202)",
+            "11. MCCQT (Mã Cơ quan Thuế cấp 202/203)",
             !string.IsNullOrWhiteSpace(mccqt) ? "PASS" : (inv.Status == InvoiceStatus.Accepted ? "FAIL" : "WARN"),
             string.IsNullOrWhiteSpace(mccqt) ? "Chưa cấp mã CQT" : mccqt,
             !string.IsNullOrWhiteSpace(mccqt) ? "Đã được Tổng cục Thuế cấp mã xác thực." : "Hóa đơn chưa truyền nhận hoặc chưa được TCT cấp mã."
+        ));
+
+        var mlTdiep = TagVal(tdiepChung, "MLTDiep");
+        var mtDiep = TagVal(tdiepChung, "MTDiep");
+        var hiloOk = wellFormed && !string.IsNullOrWhiteSpace(mtDiep) && mlTdiep is "200" or "203" or "300" && signatureValid && pbanTD == "2.1.0";
+        list.Add(new(
+            "HILO_CQT_UAT",
+            "12. Chuẩn truyền Hilo CQT UAT (202/203/204/301)",
+            hiloOk ? "PASS" : "WARN",
+            $"MLTDiep={mlTdiep} | MTDiep={mtDiep}",
+            hiloOk ? "Sẵn sàng đẩy sang cổng Hilo CQT UAT và hàng đợi Retry." : "Cần hoàn thiện chữ ký XAdES-BES hoặc PBan 2.1.0 trước khi gửi Hilo."
         ));
 
         return list;

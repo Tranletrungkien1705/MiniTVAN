@@ -23,6 +23,7 @@ import EmailTemplatesPage from './pages/EmailTemplatesPage'
 import InvoiceTemplatesBuilderPage from './pages/InvoiceTemplatesBuilderPage'
 import MasterCatalogPage from './pages/MasterCatalogPage'
 import ScreensDirectoryPage from './pages/ScreensDirectoryPage'
+import HiloInspectorPage from './pages/HiloInspectorPage'
 
 const catalogById = Object.fromEntries(CATALOG_REGISTRY.map(m => [m.id, m]))
 
@@ -44,8 +45,9 @@ const MODULE_DEFS = [
     icon: 'dashboard',
     items: [
       { to: '/', label: 'Tổng quan Điều hành', icon: 'dashboard', end: true },
+      { to: '/hilo-inspector', label: 'XML TT78 2.1.0 & Hilo CQT', icon: 'shield' },
       { to: '/master-catalog', label: 'Danh mục Master TVAN', icon: 'layers', count: 23 },
-      { to: '/screens-directory', label: 'Kho 124 Màn hình 1:1', icon: 'grid', count: 124 },
+      { to: '/screens-directory', label: 'Bản đồ 124 Màn hình React', icon: 'grid', count: 124 },
       { to: '/lookup', label: 'Tra cứu Hóa đơn Mã CQT', icon: 'qr' },
       { to: '/register-service', label: 'Gói bản quyền, KM & VNPay', icon: 'finance' },
       catItem('promotions', 'layers'),
@@ -80,7 +82,7 @@ const MODULE_DEFS = [
       { to: '/master-catalog/sys-access', label: 'Sys_Access — Phân quyền', icon: 'key' },
       { to: '/master-catalog/sys-module', label: 'Sys_Modules — Phân hệ', icon: 'settings' },
       { to: '/master-catalog/map-user-notify', label: 'Map_UserInNotifyType — TB User', icon: 'mail' },
-      { to: '/screens-directory', label: 'Kho 124 Màn hình 1:1 (HTML)', icon: 'grid', count: 124 },
+      { to: '/screens-directory', label: 'Bản đồ 124 Màn hình React', icon: 'grid', count: 124 },
     ],
   },
   {
@@ -103,6 +105,7 @@ const MODULE_DEFS = [
     title: 'Truyền nhận TVAN',
     icon: 'shield',
     items: [
+      { to: '/hilo-inspector', label: 'Hilo CQT & Queue 202/203/204/301', icon: 'shield' },
       catItem('input-invoices', 'order'),
       catItem('dms-invoices', 'warehouse'),
       catItem('invoice-gth', 'layers'),
@@ -320,7 +323,7 @@ function Shell({ user, onLogout }) {
               <span className="mono" style={{ fontSize: 11 }}>{user?.mst || '0101243150'}</span>
             </div>
             <div className="vtvan-sidebar-foot-row">
-              <a href="/Lookup" target="_blank" rel="noopener noreferrer">Tra cứu công khai</a>
+              <Link to="/lookup">Tra cứu công khai</Link>
               <button type="button" className="link-btn" onClick={onLogout}>Đăng xuất</button>
             </div>
           </div>
@@ -344,6 +347,9 @@ function Shell({ user, onLogout }) {
                 onExcel={() => api.exportTvanExcel()}
                 onPdf={() => api.exportTvanPdf('', { inline: true })}
               />
+              <NavLink to="/hilo-inspector" className="btn ghost sm" title="Kiểm định XML TT78 2.1.0, chữ ký XAdES-BES & hàng đợi Hilo CQT">
+                <Icon name="shield" size={14} /> XML TT78 / Hilo
+              </NavLink>
               <NavLink to="/lookup" className="btn ghost sm">Tra cứu CQT</NavLink>
               <NavLink to="/invoices" className="btn sm">+ Lập Hóa đơn</NavLink>
             </div>
@@ -382,13 +388,29 @@ export default function App() {
   }
 
   if (!user) {
-    return <LoginPage onLoginSuccess={u => setUser(u)} />
+    return (
+      <Routes>
+        <Route
+          path="/lookup"
+          element={
+            <div style={{ maxWidth: 1120, margin: '28px auto', padding: '0 20px' }}>
+              <div style={{ marginBottom: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <Link to="/" className="btn ghost sm">← Về trang đăng nhập VinaTVAN</Link>
+              </div>
+              <LookupPage />
+            </div>
+          }
+        />
+        <Route path="*" element={<LoginPage onLoginSuccess={u => setUser(u)} />} />
+      </Routes>
+    )
   }
 
   return (
     <Routes>
       <Route element={<Shell user={user} onLogout={handleLogout} />}>
         <Route path="/" element={<DashboardPage />} />
+        <Route path="/hilo-inspector" element={<HiloInspectorPage />} />
         <Route path="/invoices" element={<InvoicesPage />} />
         <Route path="/nnts" element={<NntsPage />} />
         <Route path="/temp-invoices" element={<TempInvoicesPage />} />

@@ -136,7 +136,7 @@ public class ApiV1Controller(ITvanService svc, ICache cache, ITenantContext tena
         var existing = await svc.GetNntAsync(id);
         if (existing == null) return NotFound(new { error = "ERR_NNT_NOT_FOUND: Không tìm thấy NNT." });
         var list = await svc.GetNntCksAsync(id);
-        return Ok(list.Select(c => new { c.Id, c.NntId, c.CaNumber, c.CaOrg, c.Subject, c.CaEffDTimeUtcStart, c.CaEffDTimeUtcEnd, c.CtsPath, c.CtsPwd, c.FlagActive, c.CreatedAt, c.UpdatedAt }));
+        return Ok(list.Select(c => new { c.Id, c.NntId, c.CaNumber, c.CaOrg, c.Subject, c.CaEffDTimeUtcStart, c.CaEffDTimeUtcEnd, c.CtsPath, hasPassword = !string.IsNullOrWhiteSpace(c.CtsPwd), c.FlagActive, c.CreatedAt, c.UpdatedAt }));
     }
 
     [HttpPost("nnts/{id:int}/cks")]
@@ -154,7 +154,7 @@ public class ApiV1Controller(ITvanService svc, ICache cache, ITenantContext tena
             FlagActive = r.FlagActive ?? "1"
         });
         if (!ok && msg.Contains("ERR_NNT_NOT_FOUND")) return NotFound(new { ok = false, error = msg });
-        return ok ? Ok(new { ok, msg, cks = new { cks!.Id, cks.NntId, cks.CaNumber, cks.CaOrg, cks.Subject, cks.CaEffDTimeUtcStart, cks.CaEffDTimeUtcEnd, cks.CtsPath, cks.CtsPwd, cks.FlagActive } }) : BadRequest(new { ok, error = msg });
+        return ok ? Ok(new { ok, msg, cks = new { cks!.Id, cks.NntId, cks.CaNumber, cks.CaOrg, cks.Subject, cks.CaEffDTimeUtcStart, cks.CaEffDTimeUtcEnd, cks.CtsPath, hasPassword = !string.IsNullOrWhiteSpace(cks.CtsPwd), cks.FlagActive } }) : BadRequest(new { ok, error = msg });
     }
 
     [HttpPut("nnts/{id:int}/cks/{cksId:int}")]
@@ -171,7 +171,7 @@ public class ApiV1Controller(ITvanService svc, ICache cache, ITenantContext tena
             CtsPwd = r.CtsPwd,
             FlagActive = r.FlagActive ?? ""
         });
-        return ok ? Ok(new { ok, msg, cks = new { cks!.Id, cks.NntId, cks.CaNumber, cks.CaOrg, cks.Subject, cks.CaEffDTimeUtcStart, cks.CaEffDTimeUtcEnd, cks.CtsPath, cks.CtsPwd, cks.FlagActive } }) : NotFound(new { ok, error = msg });
+        return ok ? Ok(new { ok, msg, cks = new { cks!.Id, cks.NntId, cks.CaNumber, cks.CaOrg, cks.Subject, cks.CaEffDTimeUtcStart, cks.CaEffDTimeUtcEnd, cks.CtsPath, hasPassword = !string.IsNullOrWhiteSpace(cks.CtsPwd), cks.FlagActive } }) : NotFound(new { ok, error = msg });
     }
 
     [HttpDelete("nnts/{id:int}/cks/{cksId:int}")]
@@ -2211,6 +2211,76 @@ public class ApiV1Controller(ITvanService svc, ICache cache, ITenantContext tena
         items = p.Items.Select(i => new { i.Id, i.Idx, i.MapIdx, i.Qty, i.UpDc, i.UpRateDc, i.UpDcMax, i.ValOrdDc, i.ValOrdRateDc, i.ValOrdDcMax, i.CurrencyCode, i.ExchangeRate, i.FlagOverwriteUpSell, i.SetCountOrd, i.FlagActive }),
         specs = p.Specs.Select(s => new { s.Id, s.Idx, s.MapIdx, s.RefCode, s.RefType, s.URefCode, s.URefName, s.UUnitCode, s.UVatRateCode, s.UVatRate, s.ProductImagePath, s.FlagActive })
     };
+
+    // ===== Hilo CQT UAT Inspector & Message 202/203/204/301 Transmission Retry Queue =====
+    [HttpGet("tvan/hilo-queue")]
+    public async Task<IActionResult> GetHiloQueue([FromQuery] string? status = null, [FromQuery] string? responseCode = null)
+    {
+        var items = await svc.GetHiloQueueAsync(status, responseCode);
+        return Ok(new
+        {
+            ok = true,
+            total = items.Count,
+            summary = new
+            {
+                accepted202 = items.Count(x => x.ResponseCode == "202" && x.Status == "ACCEPTED"),
+                accepted203 = items.Count(x => x.ResponseCode == "203" && x.Status == "ACCEPTED"),
+                rejected204 = items.Count(x => x.ResponseCode == "204"),
+                notice301 = items.Count(x => x.ResponseCode == "301"),
+                retryPending = items.Count(x => x.Status is "QUEUED" or "RETRY_SCHEDULED")
+            },
+            items
+        });
+    }
+
+    [HttpPost("tvan/hilo-queue/push")]
+    public async Task<IActionResult> PushToHiloQueue([FromBody] HiloQueuePushReq r)
+    {
+        var actor = User?.Identity?.Name ?? Request.Headers["X-User"].FirstOrDefault() ?? "hilo-ops";
+        var (ok, msg, item) = await svc.PushToHiloQueueAsync(r.InvoiceId, r.MessageType ?? "200", r.HiloEndpoint, r.SimulateCode, actor);
+        return ok ? Ok(new { ok, msg, item }) : BadRequest(new { ok = false, error = msg });
+    }
+
+    [HttpPost("tvan/hilo-queue/{id:int}/retry")]
+    public async Task<IActionResult> RetryHiloQueueItem(int id)
+    {
+        var actor = User?.Identity?.Name ?? Request.Headers["X-User"].FirstOrDefault() ?? "hilo-ops";
+        var (ok, msg, item) = await svc.RetryHiloQueueItemAsync(id, actor);
+        if (item == null) return NotFound(new { ok = false, error = msg });
+        return Ok(new { ok, msg, item });
+    }
+
+    [HttpPost("tvan/hilo-queue/retry-all")]
+    public async Task<IActionResult> RetryAllHiloQueue()
+    {
+        var actor = User?.Identity?.Name ?? Request.Headers["X-User"].FirstOrDefault() ?? "hilo-ops";
+        var (retried, accepted, failed, items) = await svc.RetryAllHiloQueueAsync(actor);
+        return Ok(new { ok = true, retried, accepted, failed, items, msg = $"Đã thử lại {retried} thông điệp: {accepted} thành công, {failed} chờ xử lý." });
+    }
+
+    [HttpPost("invoices/{id:int}/hilo-uat-validate")]
+    public async Task<IActionResult> ValidateInvoiceForHiloUat(int id, [FromServices] IExportService exportSvc)
+    {
+        var inspect = await exportSvc.InspectInvoiceXmlAsync(id);
+        if (inspect == null) return NotFound(new { ok = false, error = "Không tìm thấy hóa đơn." });
+        var ready = inspect.XmlWellFormed && inspect.SignatureValid && inspect.PBanVersion == "2.1.0";
+        return Ok(new
+        {
+            ok = true,
+            readyForHilo = ready,
+            inspect.InvoiceId,
+            inspect.InvoiceCode,
+            inspect.Symbol,
+            inspect.No,
+            inspect.PBanVersion,
+            inspect.SignatureValid,
+            inspect.HiloUatEndpoint,
+            inspect.PassedCount,
+            inspect.TotalChecks,
+            inspect.Checklist,
+            inspect.Xml
+        });
+    }
 }
 
 public record DashDto(int Nnts, int Registered, int Invoices, int Sent, int Accepted, int Rejected, decimal AcceptedValue);
@@ -2874,4 +2944,12 @@ public class InvoicePartialUpdateReq
     public string? TctMaLoi { get; set; }
     public string? TctLyDo { get; set; }
     public string? TctCachXuLy { get; set; }
+}
+
+public class HiloQueuePushReq
+{
+    public int InvoiceId { get; set; }
+    public string? MessageType { get; set; }
+    public string? HiloEndpoint { get; set; }
+    public string? SimulateCode { get; set; }
 }

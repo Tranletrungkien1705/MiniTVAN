@@ -2,6 +2,7 @@
  * LoginPage.jsx — Màn hình đăng nhập Cổng Hóa đơn Điện tử VinaTVAN.
  */
 import React, { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { api } from '../api'
 import { Icon } from '../components/EnterprisePrimitives'
 import { Flash } from '../components/UiKit'
@@ -12,7 +13,7 @@ import { Flash } from '../components/UiKit'
  */
 export default function LoginPage({ onLoginSuccess }) {
   const [userCodeLogin, setUserCodeLogin] = useState('admin@dongdo.vn')
-  const [passwordLogin, setPasswordLogin] = useState('123456')
+  const [passwordLogin, setPasswordLogin] = useState('')
   const [rememberMe, setRememberMe] = useState(true)
   const [loading, setLoading] = useState(false)
   const [msg, setMsg] = useState(null)
@@ -68,7 +69,7 @@ export default function LoginPage({ onLoginSuccess }) {
               name="passwordLogin"
               value={passwordLogin}
               onChange={e => setPasswordLogin(e.target.value)}
-              placeholder="••••••"
+              placeholder="Nhập mật khẩu đăng nhập..."
               required
             />
           </div>
@@ -86,7 +87,7 @@ export default function LoginPage({ onLoginSuccess }) {
         </form>
 
         <div style={{ marginTop: 16, paddingTop: 12, borderTop: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
-          <a href="/Lookup" style={{ color: 'var(--brand)', textDecoration: 'none', fontWeight: 600 }}>Tra cứu Hóa đơn CQT</a>
+          <Link to="/lookup" style={{ color: 'var(--brand)', textDecoration: 'none', fontWeight: 600 }}>Tra cứu Hóa đơn CQT</Link>
           <a href="https://minisso.onrender.com/customer" style={{ color: 'var(--muted)', textDecoration: 'none', fontWeight: 500 }}>Cổng Khách hàng</a>
         </div>
       </div>

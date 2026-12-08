@@ -322,7 +322,7 @@ function InvoiceCreateModal({ initialVatMode = 'NVAT', onClose, onSaved }) {
         setForm(f => ({ ...f, sellerMst: reg.mst, sellerName: reg.name }))
         loadCksForNnt(reg)
       }
-    }).catch(() => {})
+    }).catch(ex => setErr(ex?.message || 'Không tải được danh sách NNT.'))
     api.tempInvoices().then(r => {
       const tpl = (r.items || []).find(t => t.status === 'ISSUED') || (r.items || [])[0]
       if (tpl) {
@@ -334,7 +334,7 @@ function InvoiceCreateModal({ initialVatMode = 'NVAT', onClose, onSaved }) {
           invoiceType: tpl.invoiceType || f.invoiceType,
         }))
       }
-    }).catch(() => {})
+    }).catch(ex => setErr(ex?.message || 'Không tải được danh sách mẫu hóa đơn.'))
   }, [])
 
   const setLine = (idx, patch) => setLines(prev => prev.map((l, i) => i === idx ? { ...l, ...patch } : l))
@@ -409,7 +409,8 @@ function InvoiceCreateModal({ initialVatMode = 'NVAT', onClose, onSaved }) {
         createdId = sr.items?.[0]?.id || null
       }
       if (issueNow && createdId) {
-        await api.invoiceProvideNo(createdId).catch(() => {})
+        const prov = await api.invoiceProvideNo(createdId)
+        if (!prov?.ok && prov?.error) throw new Error(prov.error)
         const signed = await api.invoiceSign(createdId, {
           signedDate: todayIso(),
           serialNumberCa: selectedCa.trim() || undefined,
@@ -1329,16 +1330,32 @@ function InvoiceXmlTt78Modal({ invoiceId, onClose }) {
   const [err, setErr] = useState('')
   const [copied, setCopied] = useState(false)
   const [downloading, setDownloading] = useState(false)
+  const [pushingHilo, setPushingHilo] = useState(false)
+  const [hiloMsg, setHiloMsg] = useState(null)
 
   useEffect(() => {
     let alive = true
-    setLoading(true); setErr(''); setData(null)
+    setLoading(true); setErr(''); setData(null); setHiloMsg(null)
     api.invoiceXmlInspect(invoiceId)
       .then(res => { if (alive) setData(res) })
       .catch(e => { if (alive) setErr(e.message) })
       .finally(() => { if (alive) setLoading(false) })
     return () => { alive = false }
   }, [invoiceId])
+
+  const handlePushHilo = async () => {
+    setPushingHilo(true); setErr(''); setHiloMsg(null)
+    try {
+      const r = await api.hiloPush({ invoiceId, messageType: '200' })
+      setHiloMsg({ ok: true, text: r.msg || 'Đã đẩy Hilo CQT UAT thành công!' })
+      const fresh = await api.invoiceXmlInspect(invoiceId)
+      setData(fresh)
+    } catch (e) {
+      setErr(e.message)
+    } finally {
+      setPushingHilo(false)
+    }
+  }
 
   const handleCopy = async () => {
     if (!data?.xml) return
@@ -1376,6 +1393,9 @@ function InvoiceXmlTt78Modal({ invoiceId, onClose }) {
           <button type="button" className="btn ghost sm" disabled={!data?.xml} onClick={handleCopy}>
             {copied ? 'Đã sao chép XML' : 'Sao chép XML'}
           </button>
+          <button type="button" className="btn ghost sm" disabled={loading || pushingHilo} onClick={handlePushHilo}>
+            {pushingHilo ? 'Đang gửi Hilo...' : 'Đẩy Hilo CQT UAT'}
+          </button>
           <button type="button" className="btn sm" disabled={loading || downloading} onClick={handleDownloadXml}>
             {downloading ? 'Đang tải...' : 'Tải XML (.xml)'}
           </button>
@@ -1384,16 +1404,20 @@ function InvoiceXmlTt78Modal({ invoiceId, onClose }) {
       }
     >
       {err && <Flash msg={{ ok: false, text: err }} onClose={() => setErr('')} />}
-      {loading && <div className="muted" style={{ padding: 16 }}>Đang phân tích XML hóa đơn theo chuẩn TT78/2021/TT-BTC...</div>}
+      {hiloMsg && <Flash msg={hiloMsg} onClose={() => setHiloMsg(null)} />}
+      {loading && <div className="muted" style={{ padding: 16 }}>Đang phân tích XML hóa đơn theo chuẩn TT78 2.1.0 &amp; XAdES-BES...</div>}
       {data && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div className="row" style={{ justifyContent: 'space-between', background: '#f8fafc', padding: '10px 14px', borderRadius: 8, border: '1px solid var(--border)' }}>
-            <div className="row">
+          <div className="row" style={{ justifyContent: 'space-between', background: '#f8fafc', padding: '10px 14px', borderRadius: 8, border: '1px solid var(--border)', flexWrap: 'wrap', gap: 8 }}>
+            <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
               <span className={`badge ${data.xmlWellFormed ? 'success' : 'danger'}`}>
-                {data.xmlWellFormed ? 'XML Hợp lệ (UTF-8)' : 'XML Lỗi cú pháp'}
+                {data.xmlWellFormed ? `XML Hợp lệ · PBan ${data.pBanVersion || '2.1.0'}` : 'XML Lỗi cú pháp'}
+              </span>
+              <span className={`badge ${data.signatureValid ? 'success' : 'danger'}`}>
+                {data.signatureValid ? 'XAdES-BES <Signature> Hợp lệ' : 'Chữ ký chưa xác thực'}
               </span>
               <span className="pill">
-                Kiểm tra TT78: <b>{data.passedCount}/{data.totalChecks}</b> tiêu chí đạt
+                Kiểm tra TT78 / Hilo: <b>{data.passedCount}/{data.totalChecks}</b> tiêu chí đạt
               </span>
               <span className="mono muted" style={{ fontSize: 12 }}>{data.fileName}</span>
             </div>

@@ -57,12 +57,27 @@ export function Modal({ title, onClose, size = '', top = false, footer, children
   )
 }
 
-export function Pager({ page, pageSize, total, onPage }) {
-  const pages = Math.max(1, Math.ceil((total || 0) / (pageSize || 15)))
+export function Pager({ page, pageSize, total, onPage, onPageSize }) {
+  const ps = pageSize || 15
+  const pages = Math.max(1, Math.ceil((total || 0) / ps))
   return (
     <div className="pager">
       <span>Tổng <b>{total}</b> bản ghi · Trang <b>{page}/{pages}</b></span>
-      <div className="row">
+      <div className="row" style={{ gap: 8 }}>
+        {onPageSize && (
+          <label className="row" style={{ margin: 0, gap: 6, fontSize: 12.5, fontWeight: 500, color: 'var(--text-muted)' }}>
+            <span>Hiển thị</span>
+            <select
+              value={ps}
+              onChange={e => onPageSize(Number(e.target.value))}
+              style={{ height: 30, borderRadius: 6, border: '1px solid var(--border)', padding: '0 6px', fontSize: 12.5 }}
+            >
+              <option value={15}>15 / trang</option>
+              <option value={25}>25 / trang</option>
+              <option value={50}>50 / trang</option>
+            </select>
+          </label>
+        )}
         <button type="button" className="btn sm gray" disabled={page <= 1} onClick={() => onPage(page - 1)}>← Trước</button>
         <button type="button" className="btn sm gray" disabled={page >= pages} onClick={() => onPage(page + 1)}>Sau →</button>
       </div>

@@ -37,6 +37,7 @@ public partial class AppDbContext : DbContext
     public DbSet<PrmPromotionPrm> PrmPromotionPrms => Set<PrmPromotionPrm>();
     public DbSet<PrmPromotionPrmSpec> PrmPromotionPrmSpecs => Set<PrmPromotionPrmSpec>();
     public DbSet<TranMessage> Messages => Set<TranMessage>();
+    public DbSet<TvanTransmissionQueueItem> TvanTransmissionQueue => Set<TvanTransmissionQueueItem>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -287,6 +288,12 @@ public partial class AppDbContext : DbContext
         {
             e.Property(x => x.UVatRate).HasPrecision(9, 2);
             e.HasIndex(x => new { x.OrgId, x.PrmCodeSys, x.Idx });
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<TvanTransmissionQueueItem>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.MTDiep });
+            e.HasIndex(x => new { x.OrgId, x.Status, x.ResponseCode });
             e.HasQueryFilter(x => x.OrgId == _orgId);
         });
         OnModelCreatingTurboB(b);

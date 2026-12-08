@@ -907,6 +907,56 @@ public static partial class Seeder
         await SeedTurboBWave5Async(db);
         await SeedWave9Async(db);
         await SeedMasterCatalogAsync(db);
+
+        if (!await db.TvanTransmissionQueue.AnyAsync())
+        {
+            var firstInv = await db.Invoices.OrderBy(i => i.Id).FirstOrDefaultAsync();
+            var secondInv = await db.Invoices.OrderBy(i => i.Id).Skip(1).FirstOrDefaultAsync();
+            db.TvanTransmissionQueue.AddRange(
+                new TvanTransmissionQueueItem
+                {
+                    InvoiceId = firstInv?.Id, NntId = firstInv?.NntId, Mst = "0101243150",
+                    InvoiceCode = firstInv?.InvoiceCode ?? "INV202600001", Symbol = firstInv?.Symbol ?? "1C26TAA", InvoiceNo = firstInv?.No ?? "00000001",
+                    MessageType = "200", ResponseCode = "202", MTDiep = "TD200_20261208_0001",
+                    Status = "ACCEPTED", AttemptCount = 1, LastHttpStatus = 200, SignatureValid = true,
+                    DigestSha256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                    ResponseDetail = "202 — Hilo CQT UAT chấp nhận & cấp mã xác thực TT78 PBan 2.1.0",
+                    LastAttemptAt = DateTime.UtcNow.AddHours(-3), CreatedAt = DateTime.UtcNow.AddHours(-3)
+                },
+                new TvanTransmissionQueueItem
+                {
+                    InvoiceId = secondInv?.Id ?? firstInv?.Id, NntId = secondInv?.NntId ?? firstInv?.NntId, Mst = "0101243150",
+                    InvoiceCode = secondInv?.InvoiceCode ?? "INV202600002", Symbol = secondInv?.Symbol ?? "1K26TAA", InvoiceNo = secondInv?.No ?? "00000012",
+                    MessageType = "203", ResponseCode = "203", MTDiep = "TD203_20261208_0002",
+                    Status = "ACCEPTED", AttemptCount = 1, LastHttpStatus = 200, SignatureValid = true,
+                    DigestSha256 = "8b7df143d91c716ecfa5fc1730022f6b421b05cedee8fd52b1fc65a96030ad52",
+                    ResponseDetail = "203 — Hilo CQT tiếp nhận chuyển dữ liệu hóa đơn không mã",
+                    LastAttemptAt = DateTime.UtcNow.AddHours(-2), CreatedAt = DateTime.UtcNow.AddHours(-2)
+                },
+                new TvanTransmissionQueueItem
+                {
+                    InvoiceId = firstInv?.Id, NntId = firstInv?.NntId, Mst = "0101243150",
+                    InvoiceCode = "INV202600009", Symbol = "1C26TAA", InvoiceNo = "00000009",
+                    MessageType = "200", ResponseCode = "204", MTDiep = "TD200_20261208_0009",
+                    Status = "RETRY_SCHEDULED", AttemptCount = 1, LastHttpStatus = 422, SignatureValid = true,
+                    DigestSha256 = "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a",
+                    LastError = "204 — CQT UAT báo timeout kết nối hoặc cần rà soát MST người mua",
+                    ResponseDetail = "204 — Chờ Retry tự động lần 2/3",
+                    NextRetryAt = DateTime.UtcNow.AddMinutes(2), LastAttemptAt = DateTime.UtcNow.AddMinutes(-15), CreatedAt = DateTime.UtcNow.AddMinutes(-15)
+                },
+                new TvanTransmissionQueueItem
+                {
+                    InvoiceId = firstInv?.Id, NntId = firstInv?.NntId, Mst = "0101243150",
+                    InvoiceCode = firstInv?.InvoiceCode ?? "INV202600001", Symbol = firstInv?.Symbol ?? "1C26TAA", InvoiceNo = firstInv?.No ?? "00000001",
+                    MessageType = "300", ResponseCode = "301", MTDiep = "TD300_20261208_04SS",
+                    Status = "ACCEPTED", AttemptCount = 1, LastHttpStatus = 200, SignatureValid = true,
+                    DigestSha256 = "2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae",
+                    ResponseDetail = "301 — CQT tiếp nhận Thông báo sai sót mẫu 04/SS-HĐĐT",
+                    LastAttemptAt = DateTime.UtcNow.AddMinutes(-45), CreatedAt = DateTime.UtcNow.AddMinutes(-45)
+                }
+            );
+            await db.SaveChangesAsync();
+        }
     }
 
     // Bẫy #28: EnsureCreated() là NO-OP khi file SQLite cũ đã tồn tại → tự thêm bảng/cột idempotent
@@ -1786,6 +1836,35 @@ public static partial class Seeder
             ("LogLuDTimeUtc", "TEXT NULL"),
             ("LogLuBy", "TEXT NULL")
         });
+
+#pragma warning disable EF1002
+        await db.Database.ExecuteSqlRawAsync(@"
+            CREATE TABLE IF NOT EXISTS ""TvanTransmissionQueue"" (
+                ""Id"" INTEGER PRIMARY KEY AUTOINCREMENT,
+                ""OrgId"" TEXT NOT NULL,
+                ""InvoiceId"" INTEGER NULL,
+                ""NntId"" INTEGER NULL,
+                ""Mst"" TEXT NOT NULL DEFAULT '',
+                ""InvoiceCode"" TEXT NOT NULL DEFAULT '',
+                ""Symbol"" TEXT NOT NULL DEFAULT '',
+                ""InvoiceNo"" TEXT NOT NULL DEFAULT '',
+                ""MessageType"" TEXT NOT NULL DEFAULT '200',
+                ""ResponseCode"" TEXT NOT NULL DEFAULT '202',
+                ""MTDiep"" TEXT NOT NULL DEFAULT '',
+                ""HiloEndpoint"" TEXT NOT NULL DEFAULT '',
+                ""Status"" TEXT NOT NULL DEFAULT 'QUEUED',
+                ""AttemptCount"" INTEGER NOT NULL DEFAULT 0,
+                ""MaxAttempts"" INTEGER NOT NULL DEFAULT 3,
+                ""LastHttpStatus"" INTEGER NOT NULL DEFAULT 200,
+                ""DigestSha256"" TEXT NULL,
+                ""SignatureValid"" INTEGER NOT NULL DEFAULT 1,
+                ""LastError"" TEXT NULL,
+                ""ResponseDetail"" TEXT NULL,
+                ""NextRetryAt"" TEXT NULL,
+                ""LastAttemptAt"" TEXT NULL,
+                ""CreatedAt"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );");
+#pragma warning restore EF1002
     }
 
     private static async Task EnsureSqliteColumnsAsync(AppDbContext db, string table, (string col, string def)[] cols)
@@ -1922,6 +2001,7 @@ public static partial class Seeder
         sql.Add("ALTER TABLE minitvan.\"PrmPromotions\" ADD COLUMN IF NOT EXISTS \"LogLuBy\" text NULL");
         sql.Add("CREATE TABLE IF NOT EXISTS minitvan.\"PrmPromotionPrms\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"PrmPromotionId\" int NOT NULL, \"PrmCodeSys\" text NOT NULL DEFAULT '', \"Idx\" int NOT NULL DEFAULT 1, \"MapIdx\" int NOT NULL DEFAULT 1, \"Qty\" numeric(18,4) NOT NULL DEFAULT 1, \"UpDc\" numeric(18,2) NULL, \"UpRateDc\" numeric(9,2) NULL, \"UpDcMax\" numeric(18,2) NULL, \"ValOrdDc\" numeric(18,2) NULL, \"ValOrdRateDc\" numeric(9,2) NULL, \"ValOrdDcMax\" numeric(18,2) NULL, \"CurrencyCode\" text NOT NULL DEFAULT 'VND', \"ExchangeRate\" numeric(18,4) NOT NULL DEFAULT 1, \"FlagOverwriteUpSell\" text NOT NULL DEFAULT '0', \"SetCountOrd\" numeric(18,2) NOT NULL DEFAULT 1, \"FlagActive\" text NOT NULL DEFAULT '1\")");
         sql.Add("CREATE TABLE IF NOT EXISTS minitvan.\"PrmPromotionPrmSpecs\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"PrmPromotionId\" int NOT NULL, \"PrmCodeSys\" text NOT NULL DEFAULT '', \"Idx\" int NOT NULL DEFAULT 1, \"MapIdx\" int NOT NULL DEFAULT 1, \"RefCode\" text NOT NULL DEFAULT '', \"RefType\" text NOT NULL DEFAULT 'PRODUCT', \"URefCode\" text NULL, \"URefName\" text NULL, \"UUnitCode\" text NULL, \"UVatRateCode\" text NULL, \"UVatRate\" numeric(9,2) NULL, \"ProductImagePath\" text NULL, \"FlagActive\" text NOT NULL DEFAULT '1\")");
+        sql.Add("CREATE TABLE IF NOT EXISTS minitvan.\"TvanTransmissionQueue\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"InvoiceId\" int NULL, \"NntId\" int NULL, \"Mst\" text NOT NULL DEFAULT '', \"InvoiceCode\" text NOT NULL DEFAULT '', \"Symbol\" text NOT NULL DEFAULT '', \"InvoiceNo\" text NOT NULL DEFAULT '', \"MessageType\" text NOT NULL DEFAULT '200', \"ResponseCode\" text NOT NULL DEFAULT '202', \"MTDiep\" text NOT NULL DEFAULT '', \"HiloEndpoint\" text NOT NULL DEFAULT '', \"Status\" text NOT NULL DEFAULT 'QUEUED', \"AttemptCount\" int NOT NULL DEFAULT 0, \"MaxAttempts\" int NOT NULL DEFAULT 3, \"LastHttpStatus\" int NOT NULL DEFAULT 200, \"DigestSha256\" text NULL, \"SignatureValid\" boolean NOT NULL DEFAULT true, \"LastError\" text NULL, \"ResponseDetail\" text NULL, \"NextRetryAt\" timestamp NULL, \"LastAttemptAt\" timestamp NULL, \"CreatedAt\" timestamp NOT NULL DEFAULT now())");
 
         foreach (var s in sql) try { await db.Database.ExecuteSqlRawAsync(s); } catch { }
     }

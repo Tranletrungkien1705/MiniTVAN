@@ -379,33 +379,42 @@ public class TurboBWave4Tests
             Assert.Contains("FUNC", msgSave);
             Assert.True(await db.SysObjectInModules.AnyAsync(x => x.ModuleCode == "MOD_W4_TEST" && x.ObjectCode == "FUNC_W4_RESOLVE"));
 
-            // MVC 29-field mapping on SysUserIndexController
-            var userCtrl = new SysUserIndexController(w3, tb, new TvanService(db))
+            // Pure React SPA API 29-field mapping on ApiV1TurboBController
+            var userCtrl = new ApiV1TurboBController(tb)
             {
-                ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
-                TempData = new TempDataDictionary(new DefaultHttpContext(), new DummyTempDataProvider())
+                ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
             };
-            await userCtrl.Create(new SysUserCreateFormReq
-            {
-                UserCode = "mvc29@dongdo.vn",
-                UserName = "MVC 29 Fields",
-                Password = "Pass@123",
-                NetworkID = "NET01",
-                OrganCode = "ORG29",
-                Position = "Dev",
-                UUID = "uuid-29",
-                FlagBG = "0",
-                ACAvatar = "avatar.png",
-                ACEmail = "ac29@dongdo.vn",
-                ACName = "AC 29",
-                ACPhone = "0900000029",
-                MoOrganCode = "MO29",
-                MoOrganName = "MO Name 29",
-                MdeptDepartmentCode = "DEP29",
-                MdeptDepartmentName = "Dep Name 29",
-                MnntOrgID = "0101243150",
-                CustomerCodeSys = "CUST29"
-            });
+            var createRes = await userCtrl.CreateSysUser(new ApiV1TurboBController.SysUserCreateReq(
+                UserCode: "mvc29@dongdo.vn",
+                Password: "Pass@123",
+                NetworkID: "NET01",
+                UserName: "MVC 29 Fields",
+                PhoneNo: null,
+                EMail: null,
+                MST: null,
+                OrganCode: "ORG29",
+                DepartmentCode: null,
+                Position: "Dev",
+                UUID: "uuid-29",
+                FlagDLAdmin: "0",
+                FlagSysAdmin: "0",
+                FlagNNTAdmin: "0",
+                FlagActive: "1",
+                FlagBG: "0",
+                ACId: null,
+                ACAvatar: "avatar.png",
+                ACEmail: "ac29@dongdo.vn",
+                ACLanguage: null,
+                ACName: "AC 29",
+                ACPhone: "0900000029",
+                ACTimeZone: null,
+                MoOrganCode: "MO29",
+                MoOrganName: "MO Name 29",
+                MdeptDepartmentCode: "DEP29",
+                MdeptDepartmentName: "Dep Name 29",
+                MnntOrgID: "0101243150",
+                CustomerCodeSys: "CUST29"));
+            Assert.IsType<OkObjectResult>(createRes);
             var savedUser = await tb.GetSysUserByCodeAsync("mvc29@dongdo.vn");
             Assert.NotNull(savedUser);
             Assert.Equal("ORG29", savedUser!.OrganCode);

@@ -1173,3 +1173,35 @@ public class DmsSignLog : IOrgOwned
     public string? CreateBy { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
+
+/// <summary>
+/// Hàng đợi truyền nhận & thử lại thông điệp CQT / Hilo UAT (202/203/204/301) chuẩn TT78 2.1.0.
+/// </summary>
+public class TvanTransmissionQueueItem : IOrgOwned
+{
+    public int Id { get; set; }
+    public Guid OrgId { get; set; }
+    public int? InvoiceId { get; set; }
+    public int? NntId { get; set; }
+    public string Mst { get; set; } = "";
+    public string InvoiceCode { get; set; } = "";
+    public string Symbol { get; set; } = "";
+    public string InvoiceNo { get; set; } = "";
+    /// <summary>Loại thông điệp gửi: 200 (Có mã), 203 (Không mã chuyển dữ liệu), 300 (TB 04/SS-HĐĐT).</summary>
+    public string MessageType { get; set; } = "200";
+    /// <summary>Mã kết quả phản hồi CQT/Hilo: 202, 203, 204, 301.</summary>
+    public string ResponseCode { get; set; } = "202";
+    public string MTDiep { get; set; } = "";
+    public string HiloEndpoint { get; set; } = "https://tvandemo.hilo.com.vn/api/v2/tt78/transmit";
+    public string Status { get; set; } = "QUEUED"; // QUEUED | RETRY_SCHEDULED | ACCEPTED | FAILED
+    public int AttemptCount { get; set; }
+    public int MaxAttempts { get; set; } = 3;
+    public int LastHttpStatus { get; set; } = 200;
+    public string? DigestSha256 { get; set; }
+    public bool SignatureValid { get; set; } = true;
+    public string? LastError { get; set; }
+    public string? ResponseDetail { get; set; }
+    public DateTime? NextRetryAt { get; set; }
+    public DateTime? LastAttemptAt { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}

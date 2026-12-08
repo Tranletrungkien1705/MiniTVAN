@@ -56,9 +56,7 @@ export default function LookupPage() {
           <h2 className="card-title">Tra cứu Hóa đơn Điện tử TT78 (Mã CQT)</h2>
           <div className="muted">Kiểm tra xác thực mã cơ quan thuế cấp, chữ ký số và tải XML/PDF gốc</div>
         </div>
-        <a href="/Lookup" target="_blank" rel="noopener noreferrer" className="btn ghost sm">
-          <Icon name="external" size={14} /> Mở cổng tra cứu công khai
-        </a>
+        <span className="pill">Cổng Tra cứu Công khai TT78 2.1.0</span>
       </div>
 
       <form onSubmit={doLookup} className="filter-bar">

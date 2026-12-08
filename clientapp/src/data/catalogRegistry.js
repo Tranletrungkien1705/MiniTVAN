@@ -457,7 +457,7 @@ export const CATALOG_REGISTRY = [
     fields: [
       { name: 'userCode', label: 'Tài khoản (UserCode)', required: true },
       { name: 'userName', label: 'Họ và tên', required: true },
-      { name: 'password', label: 'Mật khẩu (khi tạo mới)', defaultVal: '123456' },
+      { name: 'password', label: 'Mật khẩu (khi tạo mới)', defaultVal: '' },
       { name: 'eMail', label: 'Email' },
       { name: 'phoneNo', label: 'Số điện thoại' },
       { name: 'mst', label: 'MST đơn vị', defaultVal: '0101243150' },

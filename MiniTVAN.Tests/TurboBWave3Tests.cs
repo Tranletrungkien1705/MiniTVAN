@@ -112,19 +112,17 @@ public class TurboBWave3Tests
             Assert.False(badEmpty);
             Assert.Contains(TurboBWave2Errors.MapUserInNotifyTypeInvalid, msgEmpty);
 
-            // Giả lập form HTML đang lọc q=operator, bỏ check toàn bộ (pairs = null)
-            var ctrl = new MapUserInNotifyTypeController(w2)
+            // React UI đang lọc q=operator, bỏ check các quyền của operator qua API
+            var ctrl = new ApiV1TurboBWave2Controller(w2)
             {
-                ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
-                TempData = new TempDataDictionary(new DefaultHttpContext(), new DummyTempDataProvider())
+                ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
             };
-            var res = await ctrl.Save(
-                model: null,
-                pairs: null,
-                visiblePairs: new List<string> { "operator@dongdo.vn|INVOICE_ISSUE", "operator@dongdo.vn|SYSTEM_ALERT" },
-                q: "operator",
-                notifyType: null);
-            Assert.IsType<RedirectToActionResult>(res);
+            var res = await ctrl.SaveMapUserNotify(new List<MapUserNotifyInput>
+            {
+                new("operator@dongdo.vn", "INVOICE_ISSUE", "0"),
+                new("operator@dongdo.vn", "SYSTEM_ALERT", "0")
+            });
+            Assert.IsType<OkObjectResult>(res);
 
             var (_, _, maps) = await w2.GetMapUserInNotifyTypeAsync();
             var opCell = maps.First(m => m.UserCode == "operator@dongdo.vn" && m.NotifyType == "INVOICE_ISSUE");

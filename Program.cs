@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using MiniTVAN.Data;
 using MiniTVAN.Models;
@@ -15,9 +16,10 @@ builder.WebHost.UseUrls($"http://0.0.0.0:{Environment.GetEnvironmentVariable("PO
 
 var conn = Environment.GetEnvironmentVariable("CONNECTION_STRING")
     ?? builder.Configuration.GetConnectionString("DefaultConnection") ?? "Data Source=minitvan.db";
+var usePostgres = DbUtil.IsPostgres(conn);
 builder.Services.AddDbContext<AppDbContext>(o =>
 {
-    if (DbUtil.IsPostgres(conn)) o.UseNpgsql(DbUtil.ToNpgsql(conn));
+    if (usePostgres) o.UseNpgsql(DbUtil.ToNpgsql(conn));
     else o.UseSqlite(conn);
 });
 builder.Services.AddScoped<ITenantContext, TenantContext>();
@@ -34,11 +36,51 @@ builder.Services.AddScoped<IInvoiceCellTemplateService, InvoiceCellTemplateServi
 builder.Services.AddScoped<IInvoiceTempGroupBuilderService, InvoiceTempGroupBuilderService>();
 builder.Services.AddScoped<IExportService, ExportService>();
 builder.Services.AddFleetObs();   // Redis cache + Swagger + endpoints explorer
-builder.Services.AddControllersWithViews();
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownNetworks.Clear();
+    options.KnownProxies.Clear();
+});
+builder.Services.AddControllers();
 
 var app = builder.Build();
-using (var scope = app.Services.CreateScope())
+app.UseForwardedHeaders();
+
+static async Task InitializeDatabaseAsync(IServiceProvider services, Microsoft.Extensions.Logging.ILogger logger)
+{
+    using var scope = services.CreateScope();
     await Seeder.SeedAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>());
+    logger.LogInformation("Khởi tạo cơ sở dữ liệu MiniTVAN hoàn tất.");
+}
+
+if (usePostgres && !app.Environment.IsEnvironment("Testing"))
+{
+    app.Lifetime.ApplicationStarted.Register(() =>
+    {
+        _ = Task.Run(async () =>
+        {
+            for (var attempt = 1; attempt <= 2; attempt++)
+            {
+                try
+                {
+                    await InitializeDatabaseAsync(app.Services, app.Logger);
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    app.Logger.LogError(ex, "Lỗi khi seed dữ liệu PostgreSQL trên nền (lần {Attempt}/2).", attempt);
+                    if (attempt < 2)
+                        await Task.Delay(TimeSpan.FromSeconds(3));
+                }
+            }
+        });
+    });
+}
+else
+{
+    await InitializeDatabaseAsync(app.Services, app.Logger);
+}
 
 app.UseFleetObs();
 FleetObs.ReportLicense(Environment.GetEnvironmentVariable("SSO_AUTHORITY") ?? "https://minisso.onrender.com", "minitvan");   // correlation middleware + request logging + swagger
@@ -157,7 +199,7 @@ app.MapPost("/api/import/invoices", async (List<ImportInvDto> rows, AppDbContext
     return Results.Ok(new { added, skipped, total = added + skipped });
 });
 
-app.MapControllerRoute(name: "default", pattern: "{controller=Home}/{action=Index}/{id?}");
+app.MapControllers();
 app.MapFallbackToFile("index.html");
 app.Run();
 

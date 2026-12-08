@@ -201,16 +201,53 @@ public class ExportTests
             var inspect = await svc.InspectInvoiceXmlAsync(inv.Id);
             Assert.NotNull(inspect);
             Assert.True(inspect!.XmlWellFormed);
+            Assert.True(inspect.SignatureValid);
+            Assert.Equal("2.1.0", inspect.PBanVersion);
             Assert.Contains("<TDiep>", inspect.Xml);
-            Assert.Contains("<PBan>2.0.1</PBan>", inspect.Xml);
+            Assert.Contains("<PBan>2.1.0</PBan>", inspect.Xml);
             Assert.Contains("<KHMSHDon>", inspect.Xml);
             Assert.Contains("<DSHHDVu>", inspect.Xml);
-            Assert.True(inspect.TotalChecks >= 9);
-            Assert.True(inspect.PassedCount >= 6);
+            Assert.Contains("<TgTTTBChu>", inspect.Xml);
+            Assert.Contains("<NMua>", inspect.Xml);
+            Assert.Contains("<Signature", inspect.Xml);
+            Assert.Contains("QualifyingProperties", inspect.Xml);
+            Assert.Equal(12, inspect.TotalChecks);
+            Assert.True(inspect.PassedCount >= 10);
             Assert.Contains(inspect.Checklist, c => c.Code == "TT78_PBAN" && c.Status == "PASS");
+            Assert.Contains(inspect.Checklist, c => c.Code == "TT78_XADES_BES" && c.Status == "PASS");
             Assert.Contains(inspect.Checklist, c => c.Code == "TT78_SYMBOL" && c.Status == "PASS");
 
             Assert.IsType<NotFoundObjectResult>(await ctrl.InspectInvoiceXml(999999));
+        }
+    }
+
+    [Fact]
+    public async Task HiloQueue_Push204AndRetry_TransitionsToAcceptedAndSignsXades()
+    {
+        var (db, _, conn) = await NewCtxAsync();
+        using (conn)
+        {
+            var tvan = new TvanService(db);
+            var inv = await db.Invoices.OrderBy(i => i.Id).FirstAsync();
+
+            var queue = await tvan.GetHiloQueueAsync();
+            Assert.Contains(queue, q => q.ResponseCode == "202");
+            Assert.Contains(queue, q => q.ResponseCode == "203");
+            Assert.Contains(queue, q => q.ResponseCode == "204");
+            Assert.Contains(queue, q => q.ResponseCode == "301");
+
+            var (pushOk, _, pushed) = await tvan.PushToHiloQueueAsync(inv.Id, "200", simulateCode: "204", actor: "test");
+            Assert.True(pushOk);
+            Assert.NotNull(pushed);
+            Assert.Equal("RETRY_SCHEDULED", pushed!.Status);
+            Assert.True(pushed.SignatureValid);
+
+            var (retryOk, _, retried) = await tvan.RetryHiloQueueItemAsync(pushed.Id, "test");
+            Assert.True(retryOk);
+            Assert.NotNull(retried);
+            Assert.Equal("ACCEPTED", retried!.Status);
+            Assert.Equal("202", retried.ResponseCode);
+            Assert.Equal(2, retried.AttemptCount);
         }
     }
 }

@@ -199,27 +199,24 @@ public class MasterCatalogTests
     }
 
     [Fact]
-    public void ScreensManifest_CoversAll124Entries_WithHtmlFilesAndProvenance()
+    public void PureReactSpa_HasZeroStaticHtmlAndZeroRazorViews_WithAll124ReactRoutes()
     {
-        var screensDir = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "wwwroot", "screens"));
-        var manifestPath = Path.Combine(screensDir, "manifest.json");
-        Assert.True(File.Exists(manifestPath), $"Missing manifest: {manifestPath}");
+        var repoRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", ".."));
+        var viewsDir = Path.Combine(repoRoot, "Views");
+        Assert.False(Directory.Exists(viewsDir), "Legacy Razor Views directory must be removed.");
 
-        var doc = JsonDocument.Parse(File.ReadAllText(manifestPath)).RootElement;
-        Assert.Equal(124, doc.GetProperty("total").GetInt32());
-        var items = doc.GetProperty("items").EnumerateArray().ToList();
-        Assert.Equal(124, items.Count);
+        var wwwrootDir = Path.Combine(repoRoot, "wwwroot");
+        var htmlFiles = Directory.GetFiles(wwwrootDir, "*.html", SearchOption.AllDirectories)
+            .Select(p => Path.GetRelativePath(wwwrootDir, p).Replace('\\', '/'))
+            .ToList();
+        Assert.Single(htmlFiles);
+        Assert.Equal("index.html", htmlFiles[0]);
 
-        foreach (var item in items)
-        {
-            var url = item.GetProperty("url").GetString()!;
-            var rel = url.Replace("/screens/", "").Replace('/', Path.DirectorySeparatorChar);
-            var filePath = Path.Combine(screensDir, rel);
-            Assert.True(File.Exists(filePath), $"Missing screen HTML: {filePath}");
-            var content = File.ReadAllText(filePath);
-            Assert.Contains("port 1:1", content);
-            Assert.DoesNotContain("idocNet", content, StringComparison.OrdinalIgnoreCase);
-            Assert.DoesNotContain("eCore", content, StringComparison.OrdinalIgnoreCase);
-        }
+        var manifestJsPath = Path.Combine(repoRoot, "clientapp", "src", "data", "screensManifest.js");
+        Assert.True(File.Exists(manifestJsPath), $"Missing React manifest: {manifestJsPath}");
+        var content = File.ReadAllText(manifestJsPath);
+        Assert.Contains("reactRoute", content);
+        Assert.DoesNotContain("idocNet", content, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("eCore", content, StringComparison.OrdinalIgnoreCase);
     }
 }

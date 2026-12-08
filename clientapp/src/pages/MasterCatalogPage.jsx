@@ -14,6 +14,7 @@ export default function MasterCatalogPage() {
   const [rows, setRows] = useState([])
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(15)
   const [q, setQ] = useState('')
   const [loading, setLoading] = useState(false)
   const [msg, setMsg] = useState(null)
@@ -34,13 +35,15 @@ export default function MasterCatalogPage() {
       const r = await api.masterCatalogSummary()
       setSummary(r.items || [])
       setSummaryMeta({ totalCatalogs: r.totalCatalogs || 23, totalRecords: r.totalRecords || 0 })
-    } catch { /* ignore */ }
+    } catch (e) {
+      flash(false, e?.message || 'Không tải được thống kê danh mục Master.')
+    }
   }
 
-  const loadList = async (k = activeKey, p = page, kw = q) => {
+  const loadList = async (k = activeKey, p = page, kw = q, ps = pageSize) => {
     setLoading(true)
     try {
-      const r = await api.masterCatalogList(k, { q: kw, page: p, pageSize: 15 })
+      const r = await api.masterCatalogList(k, { q: kw, page: p, pageSize: ps })
       setMeta({
         key: r.key,
         title: r.title,
@@ -67,12 +70,12 @@ export default function MasterCatalogPage() {
     setQ('')
     setDetailRow(null)
     setEditModal(null)
-    loadList(activeKey, 1, '')
+    loadList(activeKey, 1, '', pageSize)
   }, [activeKey])
 
   useEffect(() => {
-    loadList(activeKey, page, q)
-  }, [page])
+    loadList(activeKey, page, q, pageSize)
+  }, [page, pageSize])
 
   const columns = useMemo(() => meta?.columns || [], [meta])
   const fields = useMemo(() => meta?.fields || [], [meta])
@@ -106,7 +109,7 @@ export default function MasterCatalogPage() {
       const r = await api.masterCatalogDelete(activeKey, row.id)
       flash(true, r.msg || `Đã xóa bản ghi #${row.id}.`)
       setDetailRow(null)
-      loadList(activeKey, page, q)
+      loadList(activeKey, page, q, pageSize)
       loadSummary()
     } catch (e) {
       flash(false, e.message)
@@ -195,12 +198,12 @@ export default function MasterCatalogPage() {
             <input
               value={q}
               onChange={e => setQ(e.target.value)}
-              onKeyDown={e => e.key === 'Enter' && (setPage(1), loadList(activeKey, 1, q))}
+              onKeyDown={e => e.key === 'Enter' && (setPage(1), loadList(activeKey, 1, q, pageSize))}
               placeholder="Nhập mã, tên, MST hoặc từ khóa bất kỳ..."
             />
           </div>
-          <button type="button" className="btn sm" onClick={() => { setPage(1); loadList(activeKey, 1, q) }}>Tìm kiếm</button>
-          <button type="button" className="btn gray sm" onClick={() => { setQ(''); setPage(1); loadList(activeKey, 1, '') }}>Làm mới</button>
+          <button type="button" className="btn sm" onClick={() => { setPage(1); loadList(activeKey, 1, q, pageSize) }}>Tìm kiếm</button>
+          <button type="button" className="btn gray sm" onClick={() => { setQ(''); setPage(1); loadList(activeKey, 1, '', pageSize) }}>Làm mới</button>
         </div>
 
         <div className="table-wrap">
@@ -248,7 +251,13 @@ export default function MasterCatalogPage() {
           </table>
         </div>
 
-        <Pager page={page} pageSize={15} total={total} onPage={setPage} />
+        <Pager
+          page={page}
+          pageSize={pageSize}
+          total={total}
+          onPage={setPage}
+          onPageSize={(nextSize) => { setPageSize(nextSize); setPage(1) }}
+        />
       </div>
 
       {detailRow && (
@@ -291,7 +300,7 @@ export default function MasterCatalogPage() {
           onSaved={(text) => {
             setEditModal(null)
             flash(true, text)
-            loadList(activeKey, page, q)
+            loadList(activeKey, page, q, pageSize)
             loadSummary()
           }}
         />
