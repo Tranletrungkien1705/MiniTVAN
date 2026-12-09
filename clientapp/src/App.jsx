@@ -10,7 +10,6 @@ import { CATALOG_REGISTRY } from './data/catalogRegistry'
 import { CommandPalette, Icon } from './components/EnterprisePrimitives'
 import { Modal } from './components/UiKit'
 import { VinaCopilotDrawer, VinaPageExportProvider, useVinaPageExportContext } from './vinacore-ui/index.js'
-import LoginPage from './pages/LoginPage'
 import DashboardPage from './pages/DashboardPage'
 import InvoicesPage from './pages/InvoicesPage'
 import NntsPage from './pages/NntsPage'
@@ -359,6 +358,16 @@ const MODULE_DEFS = [
   },
 ]
 
+const SSO_REGISTER_URL = 'https://minisso.onrender.com/register'
+
+/** Chỉ các màn hình dạng bảng/báo cáo/chứng từ mới được hiển thị thanh Xuất Excel / PDF. */
+const EXPORT_ROUTE_PREFIXES = [
+  '/invoices', '/nnts', '/temp-invoices', '/reports', '/master-catalog', '/catalog', '/legal-docs',
+]
+function isExportRoute(pathname) {
+  return EXPORT_ROUTE_PREFIXES.some(p => pathname === p || pathname.startsWith(`${p}/`))
+}
+
 function matchItem(item, pathname) {
   if (item.end) return pathname === item.to
   return pathname === item.to || (item.to !== '/' && pathname.startsWith(item.to))
@@ -375,19 +384,13 @@ function Shell({ user, ssoInfo, onLogout }) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [sessionModalOpen, setSessionModalOpen] = useState(false)
   const [exportBusy, setExportBusy] = useState('')
-  const [collapsed, setCollapsed] = useState(() => {
-    try { return localStorage.getItem('minitvan_sidebar_collapsed') === '1' } catch { return false }
-  })
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const loc = useLocation()
   const navigate = useNavigate()
 
   useEffect(() => {
     setMobileNavOpen(false)
   }, [loc.pathname])
-
-  useEffect(() => {
-    try { localStorage.setItem('minitvan_sidebar_collapsed', collapsed ? '1' : '0') } catch {}
-  }, [collapsed])
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -412,10 +415,20 @@ function Shell({ user, ssoInfo, onLogout }) {
     return { activeModule: MODULE_DEFS[0], activeItem: MODULE_DEFS[0].items[0] }
   }, [loc.pathname])
 
+  const activeTierKey = useMemo(() => {
+    const tiers = activeModule.tiers || []
+    const hit = tiers.find(t => t.items.some(it => matchItem(it, loc.pathname))) || tiers[0]
+    return hit?.key
+  }, [activeModule, loc.pathname])
+
   const [openModules, setOpenModules] = useState(() => ({ [activeModule.key]: true }))
+  const [openTiers, setOpenTiers] = useState(() => (activeTierKey ? { [activeTierKey]: true } : {}))
   useEffect(() => {
     setOpenModules(prev => (prev[activeModule.key] ? prev : { ...prev, [activeModule.key]: true }))
-  }, [activeModule.key])
+    if (activeTierKey) {
+      setOpenTiers(prev => (prev[activeTierKey] ? prev : { ...prev, [activeTierKey]: true }))
+    }
+  }, [activeModule.key, activeTierKey])
 
   const paletteItems = useMemo(() => {
     const list = []
@@ -468,17 +481,22 @@ function Shell({ user, ssoInfo, onLogout }) {
     setOpenModules(prev => ({ ...prev, [key]: !prev[key] }))
   }
 
-  const runTopExport = async (kind) => {
+  const toggleTier = (key) => {
+    setOpenTiers(prev => ({ ...prev, [key]: !prev[key] }))
+  }
+
+  // Chỉ hiện nút xuất khi màn hình thuộc allowlist VÀ đã đăng ký handler xuất.
+  const exportAllowed = isExportRoute(loc.pathname)
+  const excelHandler = exportAllowed ? (exportConfig?.onExportExcel || exportConfig?.onExcel) : null
+  const pdfHandler = exportAllowed ? (exportConfig?.onExportPdf || exportConfig?.onPdf) : null
+
+  const runPageExport = async (kind) => {
     if (exportBusy) return
+    const fn = kind === 'excel' ? excelHandler : pdfHandler
+    if (!fn) return
     setExportBusy(kind)
     try {
-      if (kind === 'excel') {
-        if (exportConfig?.onExcel) await exportConfig.onExcel()
-        else await api.exportTvanExcel()
-      } else {
-        if (exportConfig?.onPdf) await exportConfig.onPdf()
-        else await api.exportTvanPdf('', { inline: true })
-      }
+      await fn()
     } finally {
       setExportBusy('')
     }
@@ -501,6 +519,15 @@ function Shell({ user, ssoInfo, onLogout }) {
         >
           ☰
         </button>
+        <button
+          type="button"
+          className="vtvan-top-btn vtvan-desktop-toggle"
+          onClick={() => setSidebarCollapsed(c => !c)}
+          title={sidebarCollapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
+          aria-label={sidebarCollapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
+        >
+          {sidebarCollapsed ? '☰' : '⇄'}
+        </button>
         <Link to="/" className="vtvan-brand" title="Trang chủ VinaTVAN" onClick={() => setMobileNavOpen(false)}>
           <div className="vtvan-brand-mark">V</div>
           <div>
@@ -514,49 +541,11 @@ function Shell({ user, ssoInfo, onLogout }) {
         </div>
 
         <div className="vtvan-top-right">
-          <button
-            type="button"
-            className="vtvan-top-btn export"
-            disabled={exportBusy !== ''}
-            onClick={() => runTopExport('excel')}
-            title={exportConfig?.label ? `Xuất Excel (.xlsx): ${exportConfig.label}` : 'Xuất Excel (.xlsx) màn hình hiện tại'}
-          >
-            <Icon name="order" size={14} />
-            <span>{exportBusy === 'excel' ? 'Đang xuất...' : 'Xuất Excel (.xlsx)'}</span>
-          </button>
-          <button
-            type="button"
-            className="vtvan-top-btn export"
-            disabled={exportBusy !== ''}
-            onClick={() => runTopExport('pdf')}
-            title={exportConfig?.label ? `In / Tải PDF: ${exportConfig.label}` : 'In / Tải PDF màn hình hiện tại'}
-          >
-            <Icon name="printer" size={14} />
-            <span>{exportBusy === 'pdf' ? 'Đang xuất...' : 'In / Tải PDF'}</span>
-          </button>
-          <NavLink
-            to="/hilo-inspector"
-            className="vtvan-top-btn"
-            title="Kiểm định XML TT78 2.1.0, chữ ký XAdES-BES & hàng đợi Hilo CQT"
-          >
-            <Icon name="shield" size={14} />
-            <span>XML TT78 / Hilo</span>
-          </NavLink>
           <button type="button" className="vtvan-top-btn" onClick={() => setCmdOpen(true)} title="Tìm nhanh chức năng (Ctrl+K)">
             <Icon name="search" size={14} />
             <span>Tìm nhanh</span>
             <span className="vtvan-kbd">Ctrl+K</span>
           </button>
-          <a
-            className="vtvan-top-btn"
-            href={portalHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            title="Cổng ứng dụng VinaCore Cloud"
-          >
-            <Icon name="external" size={14} />
-            <span>Portal</span>
-          </a>
           <button
             type="button"
             className="vtvan-top-btn"
@@ -565,6 +554,10 @@ function Shell({ user, ssoInfo, onLogout }) {
           >
             <Icon name="users" size={14} />
             <span>[{tenantBadge}] {displayName}</span>
+          </button>
+          <button type="button" className="vtvan-top-btn" onClick={onLogout} title="Đăng xuất MiniSSO">
+            <Icon name="logout" size={14} />
+            <span>Đăng xuất</span>
           </button>
         </div>
       </header>
@@ -577,19 +570,10 @@ function Shell({ user, ssoInfo, onLogout }) {
             aria-hidden="true"
           />
         )}
-        <aside className={`vtvan-sidebar ${collapsed ? 'collapsed' : ''} ${mobileNavOpen ? 'mobile-open' : ''}`} aria-label="Menu điều hướng chính">
+        <aside className={`vtvan-sidebar ${sidebarCollapsed ? 'collapsed' : ''} ${mobileNavOpen ? 'mobile-open' : ''}`} aria-label="Menu điều hướng chính">
           <div className="vtvan-sidebar-head">
             <span className="vtvan-sidebar-title" title={activeModule.title}>VinaTVAN Menu</span>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <button
-                type="button"
-                className="vtvan-collapse-btn"
-                onClick={() => setCollapsed(c => !c)}
-                title={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
-                aria-label={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
-              >
-                <Icon name={collapsed ? 'chevronRight' : 'chevronLeft'} size={15} />
-              </button>
               <button
                 type="button"
                 className="vc-sidebar-close"
@@ -631,17 +615,24 @@ function Shell({ user, ssoInfo, onLogout }) {
                       <Icon name={mod.icon || 'layers'} size={15} />
                       <span>{mod.title}</span>
                     </span>
-                    <Icon name={isOpen ? 'chevronLeft' : 'chevronRight'} size={13} />
+                    <span className="vtvan-acc-chev" aria-hidden="true">{isOpen ? '▾' : '▸'}</span>
                   </button>
-                  {isOpen && (!collapsed || isActiveMod) && (
+                  {isOpen && (
                     <div className="vtvan-mod-items">
-                      {mod.tiers.map(tier => (
+                      {mod.tiers.map(tier => {
+                        const tierOpen = Boolean(openTiers[tier.key] || q)
+                        return (
                         <React.Fragment key={tier.key}>
-                          <div className="vtvan-subsec">
-                            <span>{tier.title}</span>
+                          <button
+                            type="button"
+                            className="vtvan-subsec"
+                            onClick={() => toggleTier(tier.key)}
+                            aria-expanded={tierOpen}
+                          >
+                            <span>{tierOpen ? '▾' : '▸'} {tier.title}</span>
                             <span>{tier.items.length}</span>
-                          </div>
-                          {tier.items.map(it => (
+                          </button>
+                          {tierOpen && tier.items.map(it => (
                             <NavLink
                               key={`${tier.key}-${it.to}`}
                               to={it.to}
@@ -656,7 +647,8 @@ function Shell({ user, ssoInfo, onLogout }) {
                             </NavLink>
                           ))}
                         </React.Fragment>
-                      ))}
+                        )
+                      })}
                     </div>
                   )}
                 </div>
@@ -691,6 +683,30 @@ function Shell({ user, ssoInfo, onLogout }) {
               {exportConfig?.label && <span className="muted">({exportConfig.label})</span>}
             </div>
             <div className="row">
+              {excelHandler && (
+                <button
+                  type="button"
+                  className="btn ghost sm"
+                  disabled={exportBusy !== ''}
+                  onClick={() => runPageExport('excel')}
+                  title={exportConfig?.label ? `Xuất Excel (.xlsx): ${exportConfig.label}` : 'Xuất Excel (.xlsx) màn hình hiện tại'}
+                >
+                  <Icon name="order" size={13} />
+                  <span>{exportBusy === 'excel' ? 'Đang xuất...' : 'Xuất Excel (.xlsx)'}</span>
+                </button>
+              )}
+              {pdfHandler && (
+                <button
+                  type="button"
+                  className="btn ghost sm"
+                  disabled={exportBusy !== ''}
+                  onClick={() => runPageExport('pdf')}
+                  title={exportConfig?.label ? `In / Tải PDF: ${exportConfig.label}` : 'In / Tải PDF màn hình hiện tại'}
+                >
+                  <Icon name="printer" size={13} />
+                  <span>{exportBusy === 'pdf' ? 'Đang xuất...' : 'In / Tải PDF'}</span>
+                </button>
+              )}
               <span className="pill" title="Đơn vị & Tenant đang làm việc">
                 <Icon name="building" size={13} />
                 <b>[{tenantBadge}] {displayName}</b> · MST {user?.mst || '0101243150'}
@@ -766,6 +782,35 @@ export default function App() {
     } catch { return null }
   })
   const [ssoInfo, setSsoInfo] = useState(null)
+  const [session, setSession] = useState({ checked: false, authenticated: false, ssoLoginUrl: '' })
+  const [ssoError, setSsoError] = useState('')
+  const appLoc = useLocation()
+  const isPublicRoute = appLoc.pathname === '/lookup'
+
+  const startSsoLogin = () => {
+    const base = session?.ssoLoginUrl || '/api/auth/sso/login'
+    window.location.assign(`${base}?returnTo=${encodeURIComponent(window.location.pathname + window.location.search)}`)
+  }
+
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search)
+      const err = params.get('sso_error')
+      if (err) {
+        setSsoError(err)
+        params.delete('sso_error')
+        const qs = params.toString()
+        window.history.replaceState(null, '', window.location.pathname + (qs ? `?${qs}` : '') + window.location.hash)
+      }
+    } catch {}
+  }, [])
+
+  useEffect(() => {
+    if (!isPublicRoute && session.checked && !session.authenticated && !ssoError) {
+      const base = session.ssoLoginUrl || '/api/auth/sso/login'
+      window.location.assign(`${base}?returnTo=${encodeURIComponent(window.location.pathname + window.location.search)}`)
+    }
+  }, [isPublicRoute, session, ssoError])
 
   useEffect(() => {
     let active = true
@@ -774,6 +819,11 @@ export default function App() {
       const sso = ssoRes.status === 'fulfilled' ? ssoRes.value : null
       const me = meRes.status === 'fulfilled' ? meRes.value : null
       if (sso) setSsoInfo(sso)
+      setSession({
+        checked: true,
+        authenticated: Boolean(sso?.authenticated || me?.authenticated),
+        ssoLoginUrl: sso?.ssoLoginUrl || sso?.loginUrl || '',
+      })
 
       if (sso?.authenticated) {
         setUser(prev => {
@@ -812,32 +862,63 @@ export default function App() {
     return () => { active = false }
   }, [])
 
-  const handleLogout = () => {
-    Promise.allSettled([api.accountLogout(), api.ssoLogout()]).catch(() => {})
+  const handleLogout = async () => {
+    let data = null
+    try {
+      const [, ssoRes] = await Promise.allSettled([api.accountLogout(), api.ssoLogout()])
+      data = ssoRes.status === 'fulfilled' ? ssoRes.value : null
+    } catch {}
     try { localStorage.removeItem('tvan_user') } catch {}
     setUser(null)
+    if (data?.ssoLogoutUrl) window.location.assign(data.ssoLogoutUrl)
+    else setSession(s => ({ ...s, authenticated: false }))
+  }
+
+  if (isPublicRoute && !session.authenticated) {
+    return (
+      <VinaPageExportProvider>
+        <div style={{ maxWidth: 1120, margin: '28px auto', padding: '0 20px' }}>
+          <div style={{ marginBottom: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Link to="/" className="btn ghost sm">← Về trang đăng nhập VinaTVAN</Link>
+          </div>
+          <LookupPage />
+        </div>
+      </VinaPageExportProvider>
+    )
+  }
+
+  if (!session.checked || (!session.authenticated && !ssoError)) {
+    return (
+      <div style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', background: '#0f172a', color: '#e2e8f0', padding: 20, textAlign: 'center' }}>
+        <div style={{ fontSize: 15, fontWeight: 600 }}>Đang đồng bộ phiên đăng nhập tập trung MiniSSO...</div>
+      </div>
+    )
+  }
+
+  if (!session.authenticated) {
+    return (
+      <div style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', background: '#0f172a', padding: 20 }}>
+        <div className="login-card" style={{ textAlign: 'center' }}>
+          <h2 style={{ margin: '0 0 8px' }}>VinaTVAN</h2>
+          <p className="muted" style={{ margin: '0 0 16px' }}>
+            Đăng nhập tập trung qua MiniSSO không thành công ({ssoError}). Vui lòng thử lại.
+          </p>
+          <button type="button" className="btn" style={{ width: '100%' }} onClick={startSsoLogin}>
+            Đăng nhập tập trung qua MiniSSO
+          </button>
+          <div style={{ marginTop: 12 }}>
+            <a href={SSO_REGISTER_URL} target="_blank" rel="noopener noreferrer">Đăng ký tài khoản mới</a>
+          </div>
+        </div>
+      </div>
+    )
   }
 
   return (
     <VinaPageExportProvider>
-      {!user ? (
+      {(
         <Routes>
-          <Route
-            path="/lookup"
-            element={
-              <div style={{ maxWidth: 1120, margin: '28px auto', padding: '0 20px' }}>
-                <div style={{ marginBottom: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <Link to="/" className="btn ghost sm">← Về trang đăng nhập VinaTVAN</Link>
-                </div>
-                <LookupPage />
-              </div>
-            }
-          />
-          <Route path="*" element={<LoginPage onLoginSuccess={u => setUser(u)} ssoInfo={ssoInfo} />} />
-        </Routes>
-      ) : (
-        <Routes>
-          <Route element={<Shell user={user} ssoInfo={ssoInfo} onLogout={handleLogout} />}>
+          <Route element={<Shell user={user || {}} ssoInfo={ssoInfo} onLogout={handleLogout} />}>
             <Route path="/" element={<DashboardPage />} />
             <Route path="/hilo-inspector" element={<HiloInspectorPage />} />
             <Route path="/invoices" element={<InvoicesPage />} />
