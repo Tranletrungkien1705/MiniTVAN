@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { api, fmtDate, fmtMoney } from '../api'
+import { api, buildTableExportPayload, fmtDate, fmtMoney } from '../api'
 import { Icon } from '../components/EnterprisePrimitives'
 import { Flash, StatusBadge } from '../components/UiKit'
+import { useVinaPageExport } from '../vinacore-ui/index.js'
 
 export default function LookupPage() {
   const nav = useNavigate()
@@ -48,6 +49,34 @@ export default function LookupPage() {
       doLookup(null, qCode)
     }
   }, [searchParams])
+
+  const buildLookupExport = () => {
+    const rows = res ? [res] : (list.length > 0 ? list : samples)
+    return buildTableExportPayload(
+      'Kết quả Tra cứu Hóa đơn Điện tử Mã CQT (TT78)',
+      rows,
+      [
+        { key: 'tctCode', label: 'Mã CQT' },
+        { key: 'symbol', label: 'Ký hiệu' },
+        { key: 'no', label: 'Số HĐ' },
+        { key: 'sellerMst', label: 'MST Người bán' },
+        { key: 'buyerName', label: 'Người mua' },
+        { key: 'buyerMst', label: 'MST Người mua' },
+        { key: 'amount', label: 'Tiền hàng' },
+        { key: 'vat', label: 'Thuế VAT' },
+        { key: 'total', label: 'Tổng thanh toán' },
+        { key: 'status', label: 'Trạng thái' },
+      ],
+      code ? `Từ khóa tra cứu: ${code}` : 'Danh sách mẫu mã CQT hợp lệ',
+      'minitvan-tra-cuu-cqt'
+    )
+  }
+
+  useVinaPageExport({
+    label: 'Tra cứu Hóa đơn Mã CQT',
+    onExcel: () => api.exportTableExcel(buildLookupExport()).catch(e => setErr(e.message)),
+    onPdf: () => api.exportTablePdf(buildLookupExport(), { inline: true }).catch(e => setErr(e.message)),
+  }, [res, list, samples, code])
 
   return (
     <div className="card">

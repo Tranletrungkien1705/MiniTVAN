@@ -7,7 +7,8 @@ import React, { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { api, buildTableExportPayload, downloadCsvRows, fmtDate, fmtDateTime, fmtMoney, ISTATUS, todayIso } from '../api'
 import { Icon, WorkflowStepper } from '../components/EnterprisePrimitives'
-import { ExportActions, Flash, Modal, Pager, PickerField, PopupPickerModal, StatusBadge, getPropCI } from '../components/UiKit'
+import { Flash, Modal, Pager, PickerField, PopupPickerModal, StatusBadge, getPropCI } from '../components/UiKit'
+import { useVinaPageExport } from '../vinacore-ui/index.js'
 
 const VAT_OPTIONS = [
   { code: 'VAT10', label: '10%', rate: 10 },
@@ -107,6 +108,12 @@ export default function InvoicesPage() {
     fileName
   )
 
+  useVinaPageExport({
+    label: 'Hóa đơn Điện tử (1VAT / NVAT)',
+    onExcel: () => api.exportTableExcel(buildInvoicesExport()).catch(e => flash(false, e.message)),
+    onPdf: () => api.exportTablePdf(buildInvoicesExport(), { inline: true }).catch(e => flash(false, e.message)),
+  }, [rows, filter.mst])
+
   return (
     <div>
       <div className="card">
@@ -116,12 +123,6 @@ export default function InvoicesPage() {
             <div className="muted">Lập hóa đơn đa dòng tự tính thuế suất · Chọn CKS thực từ hồ sơ NNT · Ký số, phát hành CQT &amp; xử lý sai sót TT78</div>
           </div>
           <div className="row">
-            <ExportActions
-              disabled={rows.length === 0}
-              onExcel={() => api.exportTableExcel(buildInvoicesExport())}
-              onPdf={() => api.exportTablePdf(buildInvoicesExport(), { inline: true })}
-              onError={m => flash(false, m)}
-            />
             <button className="btn ghost sm" disabled={rows.length === 0} onClick={() => downloadCsvRows('hoa_don_dien_tu.csv', rows)}>
               Xuất CSV
             </button>

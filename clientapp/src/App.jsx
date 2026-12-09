@@ -1,15 +1,15 @@
 /**
- * App.jsx — Khung điều hướng 2 tầng cho VinaTVAN Enterprise.
- * - Top Navbar (56px, #1d4ed8): Thương hiệu VinaTVAN, 6 tab phân hệ chính, Ctrl+K & Portal.
- * - Sub-Sidebar trắng có thể thu gọn: CHỈ hiển thị 4–9 màn hình thuộc phân hệ đang chọn.
+ * App.jsx — Khung điều hướng 1 sidebar trái thu gọn + Mobile Drawer cho VinaTVAN Enterprise.
+ * - Top Navbar (56px, #1d4ed8): Ngữ cảnh trang, Xuất Excel (.xlsx) / In PDF theo màn hình, XML TT78 / Hilo, Ctrl+K, Portal & MiniSSO.
+ * - Sidebar trái thu gọn với đầy đủ 7 phân hệ nghiệp vụ & bộ lọc nhanh.
  */
 import React, { useEffect, useMemo, useState } from 'react'
 import { Link, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { api } from './api'
 import { CATALOG_REGISTRY } from './data/catalogRegistry'
 import { CommandPalette, Icon } from './components/EnterprisePrimitives'
-import { ExportActions, Flash, Modal } from './components/UiKit'
-import { VinaConsentCheckbox, VinaCopilotDrawer, submitVinaConsent } from './vinacore-ui/index.js'
+import { Modal } from './components/UiKit'
+import { VinaCopilotDrawer, VinaPageExportProvider, useVinaPageExportContext } from './vinacore-ui/index.js'
 import LoginPage from './pages/LoginPage'
 import DashboardPage from './pages/DashboardPage'
 import InvoicesPage from './pages/InvoicesPage'
@@ -365,20 +365,16 @@ function matchItem(item, pathname) {
 }
 
 /**
- * Khung giao diện 2 tầng VinaTVAN Enterprise: Topbar phân hệ + Sub-Sidebar thu gọn + Command Palette Ctrl+K.
- * @param {{ user: object, onLogout: () => void }} props
+ * Khung giao diện Enterprise 1 Sidebar trái + Topbar Xuất Excel/PDF theo ngữ cảnh màn hình + MiniSSO Session Modal.
+ * @param {{ user: object, ssoInfo: object|null, onLogout: () => void }} props
  */
-function Shell({ user, onLogout }) {
+function Shell({ user, ssoInfo, onLogout }) {
+  const { exportConfig } = useVinaPageExportContext()
   const [navQuery, setNavQuery] = useState('')
   const [cmdOpen, setCmdOpen] = useState(false)
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
-  const [showConsent, setShowConsent] = useState(false)
-  const [consentName, setConsentName] = useState(user?.userName || 'Kế toán / Vận hành TVAN')
-  const [consentEmail, setConsentEmail] = useState(user?.email || user?.userCode || 'admin@dongdo.vn')
-  const [consentTier1, setConsentTier1] = useState(true)
-  const [consentTier2, setConsentTier2] = useState(true)
-  const [consentBusy, setConsentBusy] = useState(false)
-  const [consentMsg, setConsentMsg] = useState(null)
+  const [sessionModalOpen, setSessionModalOpen] = useState(false)
+  const [exportBusy, setExportBusy] = useState('')
   const [collapsed, setCollapsed] = useState(() => {
     try { return localStorage.getItem('minitvan_sidebar_collapsed') === '1' } catch { return false }
   })
@@ -388,15 +384,6 @@ function Shell({ user, onLogout }) {
   useEffect(() => {
     setMobileNavOpen(false)
   }, [loc.pathname])
-
-  useEffect(() => {
-    if (showConsent) {
-      setConsentMsg(null)
-      setConsentName(user?.userName || user?.userCode || 'Kế toán / Vận hành TVAN')
-      const rawEmail = user?.email || user?.userCode || 'admin@dongdo.vn'
-      setConsentEmail(rawEmail.includes('@') ? rawEmail : `${rawEmail}@minitvan.local`)
-    }
-  }, [showConsent, user])
 
   useEffect(() => {
     try { localStorage.setItem('minitvan_sidebar_collapsed', collapsed ? '1' : '0') } catch {}
@@ -410,6 +397,7 @@ function Shell({ user, onLogout }) {
       } else if (e.key === 'Escape') {
         setCmdOpen(false)
         setMobileNavOpen(false)
+        setSessionModalOpen(false)
       }
     }
     window.addEventListener('keydown', onKeyDown)
@@ -424,6 +412,11 @@ function Shell({ user, onLogout }) {
     return { activeModule: MODULE_DEFS[0], activeItem: MODULE_DEFS[0].items[0] }
   }, [loc.pathname])
 
+  const [openModules, setOpenModules] = useState(() => ({ [activeModule.key]: true }))
+  useEffect(() => {
+    setOpenModules(prev => (prev[activeModule.key] ? prev : { ...prev, [activeModule.key]: true }))
+  }, [activeModule.key])
+
   const paletteItems = useMemo(() => {
     const list = []
     for (const mod of MODULE_DEFS) {
@@ -435,21 +428,25 @@ function Shell({ user, onLogout }) {
   }, [])
 
   const q = navQuery.trim().toLowerCase()
-  const visibleTiers = useMemo(() => {
-    const rawTiers = activeModule.tiers || [{ key: activeModule.key, title: activeModule.title, items: activeModule.items }]
-    return rawTiers
-      .map(tier => ({
-        ...tier,
-        items: !q
-          ? tier.items
-          : tier.items.filter(it =>
-              it.label.toLowerCase().includes(q) ||
-              (it.sub || '').toLowerCase().includes(q) ||
-              it.to.toLowerCase().includes(q)
-            ),
-      }))
-      .filter(tier => tier.items.length > 0)
-  }, [activeModule, q])
+  const filteredModules = useMemo(() => {
+    return MODULE_DEFS.map(mod => {
+      const rawTiers = mod.tiers || [{ key: mod.key, title: mod.title, items: mod.items }]
+      const tiers = rawTiers
+        .map(tier => {
+          const tierMatch = q && tier.title.toLowerCase().includes(q)
+          const items = (!q || tierMatch)
+            ? tier.items
+            : tier.items.filter(it =>
+                it.label.toLowerCase().includes(q) ||
+                (it.sub || '').toLowerCase().includes(q) ||
+                it.to.toLowerCase().includes(q)
+              )
+          return { ...tier, items }
+        })
+        .filter(tier => tier.items.length > 0)
+      return { ...mod, tiers }
+    }).filter(mod => mod.tiers.length > 0)
+  }, [q])
 
   const isSidebarLinkActive = (to, routerActive) => {
     const curCode = new URLSearchParams(loc.search).get('code') || ''
@@ -467,35 +464,30 @@ function Shell({ user, onLogout }) {
     return true
   }
 
-  const handleSelectTopTab = (mod) => {
-    setNavQuery('')
-    setMobileNavOpen(false)
-    if (!mod.items.some(it => matchItem(it, loc.pathname))) {
-      navigate(mod.items[0].to)
+  const toggleModule = (key) => {
+    setOpenModules(prev => ({ ...prev, [key]: !prev[key] }))
+  }
+
+  const runTopExport = async (kind) => {
+    if (exportBusy) return
+    setExportBusy(kind)
+    try {
+      if (kind === 'excel') {
+        if (exportConfig?.onExcel) await exportConfig.onExcel()
+        else await api.exportTvanExcel()
+      } else {
+        if (exportConfig?.onPdf) await exportConfig.onPdf()
+        else await api.exportTvanPdf('', { inline: true })
+      }
+    } finally {
+      setExportBusy('')
     }
   }
 
-  const saveConsentModal = async (e) => {
-    e.preventDefault()
-    setConsentMsg(null)
-    setConsentBusy(true)
-    try {
-      const saved = await submitVinaConsent('', {
-        userId: user?.userCode || consentEmail.trim(),
-        email: consentEmail.trim(),
-        fullName: consentName.trim(),
-        role: (user?.roles || [])[0] || 'Vận hành TVAN',
-        systemCode: 'MiniTVAN',
-        consentProfileAndLogin: consentTier1,
-        consentPreferencesAndAiHistory: consentTier2,
-      })
-      setConsentMsg({ ok: true, text: `Đã lưu đồng thuận NĐ 13/2023 (phiên bản ${saved.policyVersion || '2026.1'}).` })
-    } catch (err) {
-      setConsentMsg({ ok: false, text: err.message })
-    } finally {
-      setConsentBusy(false)
-    }
-  }
+  const ssoAuthority = (ssoInfo?.authority || 'https://minisso.onrender.com').replace(/\/+$/, '')
+  const portalHref = ssoInfo?.portalUrl || `${ssoAuthority}/portal`
+  const tenantBadge = user?.tenant || 'default'
+  const displayName = user?.userName || user?.userCode || 'Người dùng'
 
   return (
     <div className="vtvan-shell">
@@ -517,25 +509,39 @@ function Shell({ user, onLogout }) {
           </div>
         </Link>
 
-        <nav className="vtvan-top-tabs" aria-label="Phân hệ chính">
-          {MODULE_DEFS.map(mod => {
-            const isActive = mod.key === activeModule.key
-            return (
-              <button
-                key={mod.key}
-                type="button"
-                data-module={mod.key}
-                className={`vtvan-top-tab ${isActive ? 'active' : ''}`}
-                onClick={() => handleSelectTopTab(mod)}
-              >
-                <Icon name={mod.icon} size={15} />
-                <span>{mod.title}</span>
-              </button>
-            )
-          })}
-        </nav>
+        <div className="vc-top-context" title={`${activeModule.title} / ${activeItem.label}`}>
+          {activeModule.title} / <b>{activeItem.label}</b>
+        </div>
 
         <div className="vtvan-top-right">
+          <button
+            type="button"
+            className="vtvan-top-btn export"
+            disabled={exportBusy !== ''}
+            onClick={() => runTopExport('excel')}
+            title={exportConfig?.label ? `Xuất Excel (.xlsx): ${exportConfig.label}` : 'Xuất Excel (.xlsx) màn hình hiện tại'}
+          >
+            <Icon name="order" size={14} />
+            <span>{exportBusy === 'excel' ? 'Đang xuất...' : 'Xuất Excel (.xlsx)'}</span>
+          </button>
+          <button
+            type="button"
+            className="vtvan-top-btn export"
+            disabled={exportBusy !== ''}
+            onClick={() => runTopExport('pdf')}
+            title={exportConfig?.label ? `In / Tải PDF: ${exportConfig.label}` : 'In / Tải PDF màn hình hiện tại'}
+          >
+            <Icon name="printer" size={14} />
+            <span>{exportBusy === 'pdf' ? 'Đang xuất...' : 'In / Tải PDF'}</span>
+          </button>
+          <NavLink
+            to="/hilo-inspector"
+            className="vtvan-top-btn"
+            title="Kiểm định XML TT78 2.1.0, chữ ký XAdES-BES & hàng đợi Hilo CQT"
+          >
+            <Icon name="shield" size={14} />
+            <span>XML TT78 / Hilo</span>
+          </NavLink>
           <button type="button" className="vtvan-top-btn" onClick={() => setCmdOpen(true)} title="Tìm nhanh chức năng (Ctrl+K)">
             <Icon name="search" size={14} />
             <span>Tìm nhanh</span>
@@ -543,7 +549,7 @@ function Shell({ user, onLogout }) {
           </button>
           <a
             className="vtvan-top-btn"
-            href="https://minisso.onrender.com/portal"
+            href={portalHref}
             target="_blank"
             rel="noopener noreferrer"
             title="Cổng ứng dụng VinaCore Cloud"
@@ -551,6 +557,15 @@ function Shell({ user, onLogout }) {
             <Icon name="external" size={14} />
             <span>Portal</span>
           </a>
+          <button
+            type="button"
+            className="vtvan-top-btn"
+            onClick={() => setSessionModalOpen(true)}
+            title="Thông tin phiên đăng nhập MiniSSO"
+          >
+            <Icon name="users" size={14} />
+            <span>[{tenantBadge}] {displayName}</span>
+          </button>
         </div>
       </header>
 
@@ -562,9 +577,9 @@ function Shell({ user, onLogout }) {
             aria-hidden="true"
           />
         )}
-        <aside className={`vtvan-sidebar ${collapsed ? 'collapsed' : ''} ${mobileNavOpen ? 'mobile-open' : ''}`} aria-label="Menu phân hệ">
+        <aside className={`vtvan-sidebar ${collapsed ? 'collapsed' : ''} ${mobileNavOpen ? 'mobile-open' : ''}`} aria-label="Menu điều hướng chính">
           <div className="vtvan-sidebar-head">
-            <span className="vtvan-sidebar-title" title={activeModule.title}>{activeModule.title}</span>
+            <span className="vtvan-sidebar-title" title={activeModule.title}>VinaTVAN Menu</span>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <button
                 type="button"
@@ -589,51 +604,77 @@ function Shell({ user, onLogout }) {
 
           <div className="vtvan-sidebar-search">
             <input
-              placeholder="Lọc trong phân hệ..."
+              placeholder="Tìm trong toàn bộ menu..."
               value={navQuery}
               onChange={e => setNavQuery(e.target.value)}
             />
           </div>
 
           <nav className="vtvan-subnav">
-            {visibleTiers.length === 0 && (
+            {filteredModules.length === 0 && (
               <div className="muted center" style={{ padding: '14px 8px', fontSize: 12 }}>
                 Không tìm thấy mục phù hợp.
               </div>
             )}
-            {visibleTiers.map(tier => (
-              <React.Fragment key={tier.key}>
-                <div className="vtvan-subsec">
-                  <span>{tier.title}</span>
-                  <span>{tier.items.length}</span>
-                </div>
-                {tier.items.map(it => (
-                  <NavLink
-                    key={`${tier.key}-${it.to}`}
-                    to={it.to}
-                    end={it.end}
-                    title={it.label}
-                    onClick={() => setMobileNavOpen(false)}
-                    className={({ isActive }) => `vtvan-sublink ${isSidebarLinkActive(it.to, isActive) ? 'active' : ''}`}
+            {filteredModules.map(mod => {
+              const isOpen = Boolean(openModules[mod.key] || q)
+              const isActiveMod = mod.key === activeModule.key
+              return (
+                <div key={mod.key} className="vtvan-mod-block">
+                  <button
+                    type="button"
+                    className={`vtvan-mod-toggle ${isActiveMod ? 'active' : ''}`}
+                    onClick={() => toggleModule(mod.key)}
+                    aria-expanded={isOpen}
                   >
-                    <Icon name={it.icon || activeModule.icon || 'order'} size={15} />
-                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.label}</span>
-                    {it.count !== undefined && <span className="nav-badge">{it.count}</span>}
-                  </NavLink>
-                ))}
-              </React.Fragment>
-            ))}
+                    <span className="vtvan-mod-toggle-left">
+                      <Icon name={mod.icon || 'layers'} size={15} />
+                      <span>{mod.title}</span>
+                    </span>
+                    <Icon name={isOpen ? 'chevronLeft' : 'chevronRight'} size={13} />
+                  </button>
+                  {isOpen && (!collapsed || isActiveMod) && (
+                    <div className="vtvan-mod-items">
+                      {mod.tiers.map(tier => (
+                        <React.Fragment key={tier.key}>
+                          <div className="vtvan-subsec">
+                            <span>{tier.title}</span>
+                            <span>{tier.items.length}</span>
+                          </div>
+                          {tier.items.map(it => (
+                            <NavLink
+                              key={`${tier.key}-${it.to}`}
+                              to={it.to}
+                              end={it.end}
+                              title={it.label}
+                              onClick={() => setMobileNavOpen(false)}
+                              className={({ isActive }) => `vtvan-sublink ${isSidebarLinkActive(it.to, isActive) ? 'active' : ''}`}
+                            >
+                              <Icon name={it.icon || mod.icon || 'order'} size={15} />
+                              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.label}</span>
+                              {it.count !== undefined && <span className="nav-badge">{it.count}</span>}
+                            </NavLink>
+                          ))}
+                        </React.Fragment>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )
+            })}
           </nav>
 
           <div className="vtvan-sidebar-foot">
             <div className="vtvan-sidebar-foot-row">
               <span style={{ fontWeight: 600, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {user?.userName || user?.userCode}
+                [{tenantBadge}] {displayName}
               </span>
               <span className="mono" style={{ fontSize: 11 }}>{user?.mst || '0101243150'}</span>
             </div>
             <div className="vtvan-sidebar-foot-row">
-              <button type="button" className="link-btn" onClick={() => { setShowConsent(true); setMobileNavOpen(false) }}>Quyền riêng tư NĐ 13/2023</button>
+              <button type="button" className="link-btn" onClick={() => { setSessionModalOpen(true); setMobileNavOpen(false) }}>
+                Tài khoản MiniSSO
+              </button>
               <button type="button" className="link-btn" onClick={onLogout}>Đăng xuất</button>
             </div>
           </div>
@@ -647,19 +688,13 @@ function Shell({ user, onLogout }) {
               <span>{activeModule.title}</span>
               <span>/</span>
               <strong>{activeItem.label}</strong>
+              {exportConfig?.label && <span className="muted">({exportConfig.label})</span>}
             </div>
             <div className="row">
-              <span className="pill" title="Đơn vị đang làm việc">
+              <span className="pill" title="Đơn vị & Tenant đang làm việc">
                 <Icon name="building" size={13} />
-                <b>{user?.userName || user?.userCode}</b> · MST {user?.mst || '0101243150'}
+                <b>[{tenantBadge}] {displayName}</b> · MST {user?.mst || '0101243150'}
               </span>
-              <ExportActions
-                onExcel={() => api.exportTvanExcel()}
-                onPdf={() => api.exportTvanPdf('', { inline: true })}
-              />
-              <NavLink to="/hilo-inspector" className="btn ghost sm" title="Kiểm định XML TT78 2.1.0, chữ ký XAdES-BES & hàng đợi Hilo CQT">
-                <Icon name="shield" size={14} /> XML TT78 / Hilo
-              </NavLink>
               <NavLink to="/lookup" className="btn ghost sm">Tra cứu CQT</NavLink>
               <NavLink to="/invoices" className="btn sm">+ Lập Hóa đơn</NavLink>
             </div>
@@ -678,33 +713,42 @@ function Shell({ user, onLogout }) {
         onNavigate={(path) => navigate(path)}
       />
 
-      {showConsent && (
+      {sessionModalOpen && (
         <Modal
-          title="Quyền riêng tư & Đồng thuận Dữ liệu (NĐ 13/2023)"
-          onClose={() => setShowConsent(false)}
+          title="Phiên đăng nhập tập trung MiniSSO"
+          onClose={() => setSessionModalOpen(false)}
           footer={
             <>
-              <button type="button" className="btn gray" onClick={() => setShowConsent(false)}>Đóng</button>
-              <button type="submit" form="vtvan-consent-form" className="btn" disabled={consentBusy || !consentTier1}>
-                {consentBusy ? 'Đang lưu...' : 'Lưu xác nhận'}
+              <button type="button" className="btn gray" onClick={() => setSessionModalOpen(false)}>Đóng</button>
+              <button
+                type="button"
+                className="btn danger"
+                onClick={() => { setSessionModalOpen(false); onLogout() }}
+              >
+                <Icon name="logout" size={14} /> Đăng xuất
               </button>
             </>
           }
         >
-          <form id="vtvan-consent-form" onSubmit={saveConsentModal}>
-            {consentMsg && <Flash msg={consentMsg} onClose={() => setConsentMsg(null)} />}
-            <div className="form-grid" style={{ marginBottom: 10 }}>
-              <div><label>Họ và tên *</label><input value={consentName} onChange={e => setConsentName(e.target.value)} required /></div>
-              <div><label>Email *</label><input type="email" value={consentEmail} onChange={e => setConsentEmail(e.target.value)} required /></div>
+          <div className="dl">
+            <div className="dl-item"><span className="k">Tenant</span><span className="v mono">{tenantBadge}</span></div>
+            <div className="dl-item"><span className="k">Người dùng</span><span className="v">{displayName}</span></div>
+            <div className="dl-item"><span className="k">Tài khoản / Email</span><span className="v">{user?.email || user?.userCode || '—'}</span></div>
+            <div className="dl-item"><span className="k">MST làm việc</span><span className="v mono">{user?.mst || '0101243150'}</span></div>
+            <div className="dl-item"><span className="k">Vai trò</span><span className="v">{(user?.roles || ['Vận hành TVAN']).join(', ')}</span></div>
+            <div className="dl-item">
+              <span className="k">Cơ chế xác thực</span>
+              <span className="v">{user?.sso ? 'MiniSSO OAuth2 / OIDC (vinacore-fleet-sso)' : 'Phiên cục bộ MiniTVAN'}</span>
             </div>
-            <VinaConsentCheckbox
-              consentProfileAndLogin={consentTier1}
-              consentPreferencesAndAiHistory={consentTier2}
-              onChangeTier1={setConsentTier1}
-              onChangeTier2={setConsentTier2}
-              showError={!consentTier1}
-            />
-          </form>
+          </div>
+          <div className="row" style={{ gap: 8, marginTop: 10 }}>
+            <a className="btn ghost sm" href={portalHref} target="_blank" rel="noopener noreferrer">
+              <Icon name="external" size={13} /> Mở Cổng ứng dụng VinaCore
+            </a>
+            <a className="btn ghost sm" href={`${ssoAuthority}/privacy-consent`} target="_blank" rel="noopener noreferrer">
+              Quản lý Quyền riêng tư trên MiniSSO
+            </a>
+          </div>
         </Modal>
       )}
     </div>
@@ -721,33 +765,61 @@ export default function App() {
       return raw ? JSON.parse(raw) : null
     } catch { return null }
   })
+  const [ssoInfo, setSsoInfo] = useState(null)
 
   useEffect(() => {
-    fetch('/api/v1/account/me', { credentials: 'include' })
-      .then(r => (r.ok ? r.json() : null))
-      .then(d => {
-        if (!d) return
-        if (d.authenticated) {
-          setUser(prev => ({
+    let active = true
+    Promise.allSettled([api.ssoSession(), api.accountMe()]).then(([ssoRes, meRes]) => {
+      if (!active) return
+      const sso = ssoRes.status === 'fulfilled' ? ssoRes.value : null
+      const me = meRes.status === 'fulfilled' ? meRes.value : null
+      if (sso) setSsoInfo(sso)
+
+      if (sso?.authenticated) {
+        setUser(prev => {
+          const next = {
             ...(prev || {}),
-            userCode: d.userCode,
-            userName: d.fullName || d.userCode,
-            email: d.email || prev?.email || d.userCode,
-            roles: d.roles || prev?.roles || ['Vận hành TVAN'],
-          }))
-        }
-      })
-      .catch(() => {})
+            userCode: sso.userCode || sso.email || prev?.userCode || 'sso-user',
+            userName: sso.fullName || sso.userCode || prev?.userName || 'SSO User',
+            email: sso.email || prev?.email || sso.userCode || '',
+            tenant: sso.tenant || 'default',
+            mst: prev?.mst || '0101243150',
+            roles: sso.roles?.length ? sso.roles : (prev?.roles || ['Vận hành TVAN']),
+            sso: true,
+          }
+          try { localStorage.setItem('tvan_user', JSON.stringify(next)) } catch {}
+          return next
+        })
+      } else if (me?.authenticated) {
+        setUser(prev => {
+          const next = {
+            ...(prev || {}),
+            userCode: me.userCode,
+            userName: me.fullName || me.userCode,
+            email: me.email || prev?.email || me.userCode,
+            tenant: prev?.tenant || 'default',
+            mst: prev?.mst || '0101243150',
+            roles: me.roles?.length ? me.roles : (prev?.roles || ['Vận hành TVAN']),
+          }
+          try { localStorage.setItem('tvan_user', JSON.stringify(next)) } catch {}
+          return next
+        })
+      } else if (sso && sso.authenticated === false && me && me.authenticated === false) {
+        try { localStorage.removeItem('tvan_user') } catch {}
+        setUser(null)
+      }
+    })
+    return () => { active = false }
   }, [])
 
   const handleLogout = () => {
-    fetch('/api/v1/account/logout', { method: 'POST', credentials: 'include' }).catch(() => {})
-    localStorage.removeItem('tvan_user')
+    Promise.allSettled([api.accountLogout(), api.ssoLogout()]).catch(() => {})
+    try { localStorage.removeItem('tvan_user') } catch {}
     setUser(null)
   }
 
   return (
-    <>
+    <VinaPageExportProvider>
       {!user ? (
         <Routes>
           <Route
@@ -761,11 +833,11 @@ export default function App() {
               </div>
             }
           />
-          <Route path="*" element={<LoginPage onLoginSuccess={u => setUser(u)} />} />
+          <Route path="*" element={<LoginPage onLoginSuccess={u => setUser(u)} ssoInfo={ssoInfo} />} />
         </Routes>
       ) : (
         <Routes>
-          <Route element={<Shell user={user} onLogout={handleLogout} />}>
+          <Route element={<Shell user={user} ssoInfo={ssoInfo} onLogout={handleLogout} />}>
             <Route path="/" element={<DashboardPage />} />
             <Route path="/hilo-inspector" element={<HiloInspectorPage />} />
             <Route path="/invoices" element={<InvoicesPage />} />
@@ -790,7 +862,7 @@ export default function App() {
       <VinaCopilotDrawer
         key={user?.userCode || 'guest'}
         botName="TvanCopilot"
-        roleLabel={user ? ((user.roles || []).join(', ') || 'Vận hành TVAN') : 'Guest (Đăng nhập để xem lỗi/retry)'}
+        roleLabel={user ? `[${user.tenant || 'default'}] ${(user.roles || []).join(', ') || 'Vận hành TVAN'}` : 'Guest (Đăng nhập để xem lỗi/retry)'}
         providerLabel="Gemini 3.5 Flash AI"
         welcomeMessage="Xin chào! Tôi là TvanCopilot — trợ lý Vận hành TVAN & Kế toán Thuế. Bạn có thể kiểm tra trạng thái truyền nhận Hilo CQT, liệt kê thông điệp lỗi 204, lấy link tải 4 mẫu văn bản pháp lý TT78 hoặc retry thông điệp lỗi (qua Thẻ Xác Nhận)."
         suggestedPrompts={[
@@ -800,6 +872,6 @@ export default function App() {
           'Retry gửi lại thông điệp đang chờ'
         ]}
       />
-    </>
+    </VinaPageExportProvider>
   )
 }

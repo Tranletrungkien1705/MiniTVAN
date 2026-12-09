@@ -4,8 +4,9 @@
  * và Cổng xác nhận kết quả thanh toán VNPay License Add.
  */
 import React, { useEffect, useState } from 'react'
-import { api, fmtDate, fmtDateTime, fmtMoney, fmtNum } from '../api'
+import { api, buildTableExportPayload, fmtDate, fmtDateTime, fmtMoney, fmtNum } from '../api'
 import { Flash, Modal, PickerField, StatusBadge, getPropCI } from '../components/UiKit'
+import { useVinaPageExport } from '../vinacore-ui/index.js'
 
 /**
  * Trang quản lý Đăng ký dịch vụ, Gói cước, Khuyến mãi & Thanh toán VNPay.
@@ -46,6 +47,54 @@ export default function ServiceRegisterPage() {
   }
 
   useEffect(() => { loadAll() }, [])
+
+  const buildServiceExport = () => {
+    if (tab === 'vnpay') {
+      return buildTableExportPayload(
+        'Đối soát Giao dịch Thanh toán VNPay License',
+        vnpTxs,
+        [
+          { key: 'vnpTxnRef', label: 'Mã giao dịch' },
+          { key: 'vnpBankCode', label: 'Ngân hàng' },
+          { key: 'vnpTransactionNo', label: 'Mã GD VNPay' },
+          { key: 'vnpResponseCode', label: 'Mã phản hồi' },
+          { label: 'Chữ ký', format: t => t.isSignatureValid ? 'Hợp lệ' : 'Không hợp lệ' },
+          { key: 'resultMessage', label: 'Kết quả' },
+          { label: 'Thời gian', format: t => fmtDateTime(t.createdAt) },
+        ],
+        `Tổng ${vnpTxs.length} giao dịch VNPay`,
+        'minitvan-doi-soat-vnpay'
+      )
+    }
+    if (tab === 'networks') {
+      return buildTableExportPayload('Hồ sơ Mạng lưới Đăng ký Dịch vụ TVAN', networks, null, `Tổng ${networks.length} hồ sơ mạng lưới`, 'minitvan-ho-so-mang-luoi')
+    }
+    if (tab === 'hist') {
+      return buildTableExportPayload('Lịch sử Ký số & Đăng ký Dịch vụ TVAN', hists, null, `Tổng ${hists.length} bản ghi`, 'minitvan-lich-su-ky-so-dk')
+    }
+    return buildTableExportPayload(
+      'Đơn hàng Gói bản quyền Hóa đơn Điện tử',
+      orders,
+      [
+        { key: 'orderCode', label: 'Mã đơn hàng' },
+        { key: 'taxCode', label: 'MST' },
+        { key: 'packageName', label: 'Tên gói cước' },
+        { key: 'packageCode', label: 'Mã gói' },
+        { key: 'invoiceQuantity', label: 'SL hóa đơn' },
+        { key: 'totalPrice', label: 'Tổng tiền' },
+        { label: 'Ngày đặt', format: o => fmtDate(o.orderDate) },
+        { label: 'Thanh toán', format: o => o.paymentStatusText || String(o.paymentStatus ?? '') },
+      ],
+      `Tổng ${orders.length} đơn hàng gói cước`,
+      'minitvan-goi-ban-quyen-don-hang'
+    )
+  }
+
+  useVinaPageExport({
+    label: `Dịch vụ & VNPay (${tab})`,
+    onExcel: () => api.exportTableExcel(buildServiceExport()).catch(e => flash(false, e.message)),
+    onPdf: () => api.exportTablePdf(buildServiceExport(), { inline: true }).catch(e => flash(false, e.message)),
+  }, [tab, orders, vnpTxs, networks, hists])
 
   const actOrder = async (fn, label) => {
     try {

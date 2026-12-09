@@ -209,6 +209,10 @@ export const lookups = {
 export const api = {
   // Account & Auth
   login: (b) => apiFetch('/account/login', { method: 'POST', body: b }),
+  accountMe: () => apiFetch('/account/me'),
+  accountLogout: () => apiFetch('/account/logout', { method: 'POST' }),
+  ssoSession: () => apiFetch('/api/auth/session'),
+  ssoLogout: () => apiFetch('/api/auth/logout', { method: 'POST' }),
   loginLogs: (userCode) => apiFetch('/account/login-logs' + qs({ userCode })).then(extractList),
   forgetPassword: (b) => apiFetch('/account/forget', { method: 'POST', body: b }),
   resetPassword: (b) => apiFetch('/account/reset', { method: 'POST', body: b }),

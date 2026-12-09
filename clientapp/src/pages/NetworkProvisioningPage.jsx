@@ -6,7 +6,8 @@
 import React, { useEffect, useState } from 'react'
 import { api, buildTableExportPayload, fmtDateTime, fmtMoney, fmtNum } from '../api'
 import { Icon } from '../components/EnterprisePrimitives'
-import { ExportActions, Flash, Modal, Pager, StatusBadge } from '../components/UiKit'
+import { Flash, Modal, Pager, StatusBadge } from '../components/UiKit'
+import { useVinaPageExport } from '../vinacore-ui/index.js'
 
 const TABS = [
   { key: 'gen', label: 'Cấp phát Network (ToolGenNetWork 11 bước)' },
@@ -188,6 +189,12 @@ export default function NetworkProvisioningPage() {
     return buildTableExportPayload(`Cấu hình TVAN (${cfgSub})`, cfgRows, null, `Tổng ${total} bản ghi`, `tvan-config-${cfgSub}`)
   }
 
+  useVinaPageExport({
+    label: `Cấp phát Network (${tab})`,
+    onExcel: () => api.exportTableExcel(buildCurrentExport()).catch(e => flash(false, e.message)),
+    onPdf: () => api.exportTablePdf(buildCurrentExport(), { inline: true }).catch(e => flash(false, e.message)),
+  }, [tab, cfgSub, networks, cksRows, logRows, integRows, cfgRows, total])
+
   const handleRunGenNetwork = async (e) => {
     e.preventDefault()
     try {
@@ -239,11 +246,6 @@ export default function NetworkProvisioningPage() {
             <div className="muted">Tích hợp trọn vẹn 14 controller ToolGenNetWork &amp; 17 controller TVAN/WebAdmin mở rộng (Mst_OrgCKS, Log_NKTN, TVANInteg, EFY/Hilo/Accounting/ELTS)</div>
           </div>
           <div className="row">
-            <ExportActions
-              onExcel={() => api.exportTableExcel(buildCurrentExport())}
-              onPdf={() => api.exportTablePdf(buildCurrentExport(), { inline: true })}
-              onError={m => flash(false, m)}
-            />
             <button type="button" className="btn ghost sm" onClick={() => { loadOverview(); loadTab() }}>Làm mới</button>
           </div>
         </div>

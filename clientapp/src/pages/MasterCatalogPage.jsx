@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { api, buildTableExportPayload, downloadCsvRows } from '../api'
-import { ExportActions, Flash, Modal, Pager, StatusBadge } from '../components/UiKit'
+import { Flash, Modal, Pager, StatusBadge } from '../components/UiKit'
+import { useVinaPageExport } from '../vinacore-ui/index.js'
 
 export default function MasterCatalogPage() {
   const { catalogKey } = useParams()
@@ -87,6 +88,12 @@ export default function MasterCatalogPage() {
     `Nguồn: ${meta?.legacyFolder || ''} (${meta?.sourceFile || ''})`,
     `master-${activeKey}`
   )
+
+  useVinaPageExport({
+    label: `Master: ${meta?.title || activeKey}`,
+    onExcel: () => api.exportTableExcel(exportPayload()).catch(e => flash(false, e.message)),
+    onPdf: () => api.exportTablePdf(exportPayload(), { inline: true }).catch(e => flash(false, e.message)),
+  }, [activeKey, meta, rows, columns])
 
   const openCreate = () => {
     const init = {}
@@ -177,12 +184,6 @@ export default function MasterCatalogPage() {
                 <option key={c.key} value={c.key}>{c.legacyFolder} — {c.title} ({c.count})</option>
               ))}
             </select>
-            <ExportActions
-              disabled={rows.length === 0}
-              onExcel={() => api.exportTableExcel(exportPayload())}
-              onPdf={() => api.exportTablePdf(exportPayload(), { inline: true })}
-              onError={m => flash(false, m)}
-            />
             <button type="button" className="btn ghost sm" disabled={rows.length === 0} onClick={() => downloadCsvRows(`master-${activeKey}.csv`, rows)}>
               Xuất CSV
             </button>

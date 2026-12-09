@@ -104,7 +104,14 @@ public sealed class PdfSharpWriter : IDisposable
         lock (FontLock)
         {
             if (_fontResolverInitialized) return;
-            GlobalFontSettings.FontResolver ??= new TvanTrueTypeFontResolver();
+            try
+            {
+                GlobalFontSettings.FontResolver = new TvanTrueTypeFontResolver();
+            }
+            catch (InvalidOperationException)
+            {
+                // Keep existing locked font resolver.
+            }
             _fontResolverInitialized = true;
         }
     }

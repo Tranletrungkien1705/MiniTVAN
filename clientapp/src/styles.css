@@ -1,7 +1,7 @@
 /* ============================================================================
-   MiniTVAN VinaTVAN 2-Level Enterprise Design System (Royal Tax Blue #1d4ed8)
-   - Solid Brand Top Navbar (56px) with 6 top-level module tabs
-   - Clean Light White Collapsible Left Sub-Sidebar (236px) showing ONLY active module items
+   MiniTVAN VinaTVAN Enterprise Design System (Royal Tax Blue #1d4ed8)
+   - Clean Single Collapsible Left Sidebar + Mobile Slide-Over Drawer (390x844)
+   - Solid Brand Top Navbar (56px) with Contextual Export Bar, Ctrl+K, Portal & MiniSSO
    - Spacious Crisp Workspace (#f6f8fb) + Executive Cards, SVG Charts, Workflow Stepper
    ============================================================================ */
 @import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
@@ -78,32 +78,22 @@ body {
 .vtvan-brand-name { font-size: 15px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.15; }
 .vtvan-brand-sub { font-size: 10.5px; color: rgba(255,255,255,0.78); font-weight: 500; }
 
-.vtvan-top-tabs {
-  display: flex; align-items: stretch; gap: 2px; height: 100%;
-  overflow-x: auto; flex: 1; padding: 0 6px; scrollbar-width: none;
-}
-.vtvan-top-tabs::-webkit-scrollbar { display: none; }
-.vtvan-top-tab {
-  border: none; background: transparent; color: rgba(255,255,255,0.84);
-  padding: 0 13px; font-family: inherit; font-size: 13px; font-weight: 600;
-  cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
-  position: relative; transition: color .14s, background .14s; flex-shrink: 0;
-}
-.vtvan-top-tab:hover { color: #fff; background: rgba(255,255,255,0.1); }
-.vtvan-top-tab.active { color: #fff; font-weight: 700; background: rgba(255,255,255,0.08); }
-.vtvan-top-tab.active::after {
-  content: ''; position: absolute; left: 10px; right: 10px; bottom: 0; height: 3px;
-  background: #ffffff; border-radius: 3px 3px 0 0;
+.vc-top-context {
+  flex: 1; min-width: 0; font-size: 12.5px; font-weight: 500;
+  color: rgba(255,255,255,0.88); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  padding: 0 8px;
 }
 
-.vtvan-top-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.vtvan-top-right { display: flex; align-items: center; gap: 7px; flex-shrink: 0; flex-wrap: wrap; }
 .vtvan-top-btn {
-  display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px;
+  display: inline-flex; align-items: center; gap: 5px; padding: 6px 10px;
   border-radius: 8px; border: 1px solid rgba(255,255,255,0.26); background: rgba(255,255,255,0.12);
-  color: #fff; font-family: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer;
+  color: #fff; font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
   text-decoration: none; transition: background .14s; white-space: nowrap;
 }
-.vtvan-top-btn:hover { background: rgba(255,255,255,0.22); color: #fff; }
+.vtvan-top-btn:hover:not(:disabled) { background: rgba(255,255,255,0.22); color: #fff; }
+.vtvan-top-btn.export { background: rgba(255,255,255,0.18); border-color: rgba(255,255,255,0.34); }
+.vtvan-top-btn:disabled { opacity: 0.55; cursor: not-allowed; }
 .vtvan-kbd { font-family: 'JetBrains Mono', monospace; font-size: 10px; padding: 1px 5px; border-radius: 4px; background: rgba(15, 23, 42, 0.28); color: #fff; }
 
 .vtvan-body { display: flex; flex: 1; min-height: calc(100vh - 56px); }
@@ -142,13 +132,25 @@ body {
 .vtvan-subnav { flex: 1; overflow-y: auto; padding: 8px 10px 18px; }
 .vtvan-subnav::-webkit-scrollbar { width: 5px; }
 .vtvan-subnav::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 99px; }
+.vtvan-mod-block { margin-bottom: 4px; }
+.vtvan-mod-toggle {
+  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 8px 10px; border: none; border-radius: 8px; background: transparent;
+  color: #1e293b; font-family: inherit; font-size: 12.5px; font-weight: 700;
+  cursor: pointer; transition: background .12s, color .12s; text-align: left;
+}
+.vtvan-mod-toggle:hover { background: #f1f5f9; color: var(--brand); }
+.vtvan-mod-toggle.active { color: var(--brand); background: #f8fafc; }
+.vtvan-mod-toggle-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.vtvan-mod-toggle-left span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vtvan-mod-items { padding-left: 2px; }
 .vtvan-subsec {
   font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;
   color: var(--text-muted); padding: 10px 10px 4px; display: flex; align-items: center; justify-content: space-between;
 }
 .vtvan-sublink {
-  display: flex; align-items: center; gap: 9px; padding: 9px 11px; margin: 2px 0;
-  border-radius: 8px; color: #334155; text-decoration: none; font-size: 13px; font-weight: 500;
+  display: flex; align-items: center; gap: 9px; padding: 8px 11px; margin: 2px 0;
+  border-radius: 8px; color: #334155; text-decoration: none; font-size: 12.8px; font-weight: 500;
   transition: background .12s, color .12s;
 }
 .vtvan-sublink:hover { background: #f1f5f9; color: var(--brand); }
@@ -159,6 +161,7 @@ body {
 }
 .vtvan-sidebar.collapsed .vtvan-sublink span,
 .vtvan-sidebar.collapsed .vtvan-subsec,
+.vtvan-sidebar.collapsed .vtvan-mod-toggle,
 .vtvan-sidebar.collapsed .vtvan-sidebar-title,
 .vtvan-sidebar.collapsed .vtvan-sidebar-search,
 .vtvan-sidebar.collapsed .vtvan-sidebar-foot { display: none; }
@@ -410,7 +413,7 @@ tbody tr.clickable:hover { background: #eff6ff; }
 
 @media (max-width: 1024px) {
   .vtvan-topbar { flex-wrap: wrap; height: auto; min-height: 54px; padding: 6px 10px; gap: 6px; }
-  .vtvan-top-tabs { order: 3; flex: 0 0 100%; width: 100%; height: 38px; border-top: 1px solid rgba(255,255,255,0.14); padding: 0; }
+  .vc-top-context { display: none; }
   .vtvan-sidebar {
     position: fixed; top: 0; left: 0; bottom: 0; width: min(290px, 84vw); min-width: 0; height: 100dvh;
     z-index: 1200; transform: translateX(-100%); transition: transform 0.22s ease; box-shadow: var(--shadow-lg);
@@ -422,6 +425,8 @@ tbody tr.clickable:hover { background: #eff6ff; }
 
 @media (max-width: 768px) {
   .vtvan-brand-sub, .vtvan-top-right .vtvan-kbd { display: none; }
+  .vtvan-top-right { width: 100%; justify-content: flex-start; gap: 5px; }
+  .vtvan-top-btn { padding: 5px 8px; font-size: 11.5px; }
   .vtvan-subbar { padding: 10px 12px; gap: 8px; }
   .vtvan-subbar .row { width: 100%; }
   .content-body, .content { padding: 12px 12px 76px; }

@@ -4,9 +4,10 @@
  * xem trước thông tin tệp, sao chép URL nhúng vào mẫu hóa đơn và tải lên/xóa tệp.
  */
 import React, { useEffect, useState } from 'react'
-import { api, fmtDateTime } from '../api'
+import { api, buildTableExportPayload, fmtDateTime } from '../api'
 import { Icon, SkeletonRows } from '../components/EnterprisePrimitives'
 import { Flash, Modal } from '../components/UiKit'
+import { useVinaPageExport } from '../vinacore-ui/index.js'
 
 const FOLDERS = [
   { id: '', label: 'Tất cả thư mục' },
@@ -45,6 +46,28 @@ export default function FileManagerPage() {
   }
 
   useEffect(() => { load('', '') }, [])
+
+  const buildFileExport = () => buildTableExportPayload(
+    'Kho Tài nguyên, Logo & Phôi Hóa đơn MiniTVAN',
+    items,
+    [
+      { key: 'fileCode', label: 'Mã tài nguyên' },
+      { key: 'fileName', label: 'Tên tệp tin' },
+      { key: 'folder', label: 'Thư mục' },
+      { key: 'contentType', label: 'Định dạng MIME' },
+      { label: 'Dung lượng', format: it => `${((Number(it.sizeBytes) || 0) / 1024).toFixed(1)} KB` },
+      { key: 'publicUrl', label: 'Đường dẫn Public URL' },
+      { label: 'Ngày tải lên', format: it => fmtDateTime(it.createdAt) },
+    ],
+    folder ? `Thư mục: ${folder} (${items.length} tệp)` : `Tổng ${items.length} tài nguyên`,
+    'minitvan-kho-tai-nguyen'
+  )
+
+  useVinaPageExport({
+    label: 'Kho Tài nguyên & Logo',
+    onExcel: () => api.exportTableExcel(buildFileExport()).catch(e => flash(false, e.message)),
+    onPdf: () => api.exportTablePdf(buildFileExport(), { inline: true }).catch(e => flash(false, e.message)),
+  }, [items, folder])
 
   const copyUrl = async (url) => {
     try {

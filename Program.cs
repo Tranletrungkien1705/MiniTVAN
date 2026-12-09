@@ -1,10 +1,17 @@
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
 using MiniTVAN.Data;
 using MiniTVAN.Models;
 using MiniTVAN.Services;
 using Serilog;
 using VinaCore.Core;
+using VinaCore.Core.Auth;
+
+JwtSecurityTokenHandler.DefaultMapInboundClaims = false;
 
 AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
 FleetObs.ConfigureLogger("minitvan");   // Serilog + OpenSearch(Bonsai) + correlation-id
@@ -45,7 +52,39 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
     options.KnownNetworks.Clear();
     options.KnownProxies.Clear();
 });
+builder.Services.AddHttpClient();
 builder.Services.AddControllers();
+
+var ssoAuthority = Environment.GetEnvironmentVariable("SSO_AUTHORITY") ?? "https://minisso.onrender.com";
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(o =>
+    {
+        o.Authority = ssoAuthority;
+        o.RequireHttpsMetadata = ssoAuthority.StartsWith("https", StringComparison.OrdinalIgnoreCase);
+        o.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidIssuer = ssoAuthority,
+            ValidateAudience = false,
+            ValidateLifetime = true,
+            NameClaimType = "name",
+            RoleClaimType = "role"
+        };
+        o.Events = new JwtBearerEvents
+        {
+            OnMessageReceived = ctx =>
+            {
+                if (string.IsNullOrEmpty(ctx.Token)
+                    && ctx.Request.Cookies.TryGetValue("vc_access_token", out var tok)
+                    && !string.IsNullOrWhiteSpace(tok))
+                {
+                    ctx.Token = tok;
+                }
+                return Task.CompletedTask;
+            }
+        };
+    });
+builder.Services.AddAuthorization();
 
 var app = builder.Build();
 app.UseForwardedHeaders();
@@ -86,7 +125,19 @@ else
 }
 
 app.UseFleetObs();
-FleetObs.ReportLicense(Environment.GetEnvironmentVariable("SSO_AUTHORITY") ?? "https://minisso.onrender.com", "minitvan");   // correlation middleware + request logging + swagger
+FleetObs.ReportLicense(ssoAuthority, "minitvan");   // correlation middleware + request logging + swagger
+
+app.UseAuthentication();
+app.Use(async (ctx, next) =>
+{
+    if (!(ctx.User?.Identity?.IsAuthenticated ?? false))
+    {
+        var cookiePrincipal = TvanActorAuth.ResolveCookiePrincipal(ctx);
+        if (cookiePrincipal is not null) ctx.User = cookiePrincipal;
+    }
+    await next();
+});
+app.UseAuthorization();
 
 app.Use(async (ctx, next) =>
 {
@@ -204,6 +255,10 @@ app.MapPost("/api/import/invoices", async (List<ImportInvDto> rows, AppDbContext
 
 app.UseVinaCorePlatform();
 app.MapControllers();
+app.MapVinaSsoAuthEndpoints(o =>
+{
+    o.Authority = ssoAuthority;
+});
 app.MapFallbackToFile("index.html");
 app.Run();
 

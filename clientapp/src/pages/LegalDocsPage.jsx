@@ -6,7 +6,8 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { api, fmtMoney } from '../api'
 import { Icon } from '../components/EnterprisePrimitives'
-import { ExportActions, Flash } from '../components/UiKit'
+import { Flash } from '../components/UiKit'
+import { useVinaPageExport } from '../vinacore-ui/index.js'
 
 const DOC_TEMPLATES = [
   {
@@ -143,6 +144,24 @@ export default function LegalDocsPage() {
     }
   }
 
+  useVinaPageExport({
+    label: tpl.title,
+    onExcel: () => {
+      const payload = {
+        title: model?.title || tpl.title,
+        subtitle: model?.subtitle || tpl.source,
+        fileName: model?.fileSlug || docType,
+        columns: ['Mục', 'Nội dung chi tiết'],
+        rows: (model?.sections || []).flatMap(s => [
+          [s.heading, ''],
+          ...(s.lines || []).map((ln, idx) => [`${idx + 1}`, ln])
+        ])
+      }
+      return api.exportTableExcel(payload).catch(e => setMsg({ ok: false, text: e.message }))
+    },
+    onPdf: () => handleDownload('pdf', true),
+  }, [tpl, model, docType, invoiceId, nntId, reason, beforeContent, afterContent, repA, repB, regNo, applyDate, formNo, symbol])
+
   return (
     <div>
       <div className="card">
@@ -152,24 +171,6 @@ export default function LegalDocsPage() {
             <div className="muted">Khởi tạo động từ dữ liệu Hóa đơn &amp; Người nộp thuế thật — hỗ trợ xem trước, tải PDF Unicode (PdfSharpCore) và Word (.docx)</div>
           </div>
           <div className="row">
-            <ExportActions
-              disabled={!model}
-              onExcel={() => {
-                const payload = {
-                  title: model?.title || tpl.title,
-                  subtitle: model?.subtitle || tpl.source,
-                  fileName: model?.fileSlug || docType,
-                  columns: ['Mục', 'Nội dung chi tiết'],
-                  rows: (model?.sections || []).flatMap(s => [
-                    [s.heading, ''],
-                    ...(s.lines || []).map((ln, idx) => [`${idx + 1}`, ln])
-                  ])
-                }
-                return api.exportTableExcel(payload)
-              }}
-              onPdf={() => handleDownload('pdf', true)}
-              onError={m => setMsg({ ok: false, text: m })}
-            />
             <button
               type="button"
               className="btn sm"

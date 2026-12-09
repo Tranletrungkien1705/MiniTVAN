@@ -2,8 +2,9 @@
  * TempInvoicesPage.jsx — Quản lý Mẫu hóa đơn, Dải số & Thiết kế Nhóm mẫu hóa đơn (ViewCreate / ViewUpdate).
  */
 import React, { useEffect, useState } from 'react'
-import { api, downloadCsvRows, fmtDate } from '../api'
+import { api, buildTableExportPayload, downloadCsvRows, fmtDate } from '../api'
 import { Flash, Modal, PickerField, StatusBadge, getPropCI } from '../components/UiKit'
+import { useVinaPageExport } from '../vinacore-ui/index.js'
 
 /**
  * Trang quản lý Mẫu hóa đơn, Dải số phát hành & Nhóm mẫu hóa đơn.
@@ -35,6 +36,47 @@ export default function TempInvoicesPage() {
   }
 
   useEffect(() => { load('') }, [])
+
+  const buildTempExport = () => tab === 'groups'
+    ? buildTableExportPayload(
+        'Danh sách Nhóm Mẫu Hóa đơn (InvoiceTempGroup)',
+        groups,
+        [
+          { key: 'invoiceTGroupCode', label: 'Mã nhóm mẫu' },
+          { key: 'invoiceTGroupName', label: 'Tên nhóm mẫu' },
+          { key: 'mst', label: 'MST' },
+          { key: 'vatType', label: 'Loại VAT' },
+          { key: 'ttType', label: 'Thông tư' },
+          { key: 'specPrdType', label: 'Kiểu hàng hóa' },
+          { key: 'flagActive', label: 'Trạng thái' },
+        ],
+        `Tổng ${groups.length} nhóm mẫu hóa đơn`,
+        'minitvan-nhom-mau-hoa-don'
+      )
+    : buildTableExportPayload(
+        'Danh sách Mẫu Hóa đơn & Dải số Phát hành',
+        rows,
+        [
+          { key: 'tInvoiceCode', label: 'Mã mẫu' },
+          { key: 'tInvoiceName', label: 'Tên mẫu hóa đơn' },
+          { key: 'mst', label: 'MST' },
+          { key: 'invoiceType', label: 'Loại HĐ' },
+          { key: 'formNo', label: 'Mẫu số' },
+          { key: 'symbol', label: 'Ký hiệu' },
+          { key: 'startInvoiceNo', label: 'Từ số' },
+          { key: 'endInvoiceNo', label: 'Đến số' },
+          { key: 'qtyRemain', label: 'Còn lại' },
+          { key: 'status', label: 'Trạng thái' },
+        ],
+        `Tổng ${rows.length} mẫu hóa đơn`,
+        'minitvan-mau-hoa-don-dai-so'
+      )
+
+  useVinaPageExport({
+    label: tab === 'groups' ? 'Nhóm Mẫu Hóa đơn' : 'Mẫu Hóa đơn & Dải số',
+    onExcel: () => api.exportTableExcel(buildTempExport()).catch(e => flash(false, e.message)),
+    onPdf: () => api.exportTablePdf(buildTempExport(), { inline: true }).catch(e => flash(false, e.message)),
+  }, [tab, rows, groups])
 
   const act = async (fn, label) => {
     try {

@@ -3,8 +3,9 @@
  * Cho phép tùy chỉnh hiển thị, độ rộng, làm tròn số thập phân và xem trước bản thể hiện lưới dòng hóa đơn.
  */
 import React, { useEffect, useState } from 'react'
-import { api } from '../api'
+import { api, buildTableExportPayload } from '../api'
 import { Flash, Modal, StatusBadge } from '../components/UiKit'
+import { useVinaPageExport } from '../vinacore-ui/index.js'
 
 /**
  * Trang cấu hình Ô lưới & Mẫu dòng bảng hàng hóa hóa đơn.
@@ -32,6 +33,29 @@ export default function InvoiceTemplatesBuilderPage() {
   }
 
   useEffect(() => { load(vatMode) }, [vatMode])
+
+  const buildCellExport = () => buildTableExportPayload(
+    `Cấu hình Ô lưới Chi tiết Hóa đơn (${vatMode})`,
+    cells,
+    [
+      { key: 'templateKey', label: 'Mã thành phần' },
+      { key: 'displayName', label: 'Tên hiển thị' },
+      { key: 'cssClass', label: 'CSS Class' },
+      { key: 'decimalScale', label: 'Số thập phân' },
+      { key: 'displayOrder', label: 'Thứ tự' },
+      { label: 'Hỗ trợ 1VAT', format: c => c.support1Vat ? 'Có' : 'Không' },
+      { label: 'Hỗ trợ NVAT', format: c => c.supportNvat ? 'Có' : 'Không' },
+      { key: 'flagActive', label: 'Trạng thái' },
+    ],
+    `Tổng ${cells.length} ô lưới chi tiết hóa đơn (${vatMode})`,
+    `minitvan-cell-templates-${vatMode.toLowerCase()}`
+  )
+
+  useVinaPageExport({
+    label: `Ô lưới Hóa đơn (${vatMode})`,
+    onExcel: () => api.exportTableExcel(buildCellExport()).catch(e => flash(false, e.message)),
+    onPdf: () => api.exportTablePdf(buildCellExport(), { inline: true }).catch(e => flash(false, e.message)),
+  }, [vatMode, cells])
 
   const saveEdit = async (e) => {
     e.preventDefault()

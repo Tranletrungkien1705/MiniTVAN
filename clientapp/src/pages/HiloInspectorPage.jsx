@@ -5,7 +5,8 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { api, buildTableExportPayload, fmtDateTime } from '../api'
 import { Icon } from '../components/EnterprisePrimitives'
-import { ExportActions, Flash, Pager, StatusBadge } from '../components/UiKit'
+import { Flash, Pager, StatusBadge } from '../components/UiKit'
+import { useVinaPageExport } from '../vinacore-ui/index.js'
 
 export default function HiloInspectorPage() {
   const [searchParams] = useSearchParams()
@@ -148,6 +149,12 @@ export default function HiloInspectorPage() {
     'minitvan-hilo-cqt-queue'
   )
 
+  useVinaPageExport({
+    label: 'Hàng đợi Hilo CQT (202/203/204/301)',
+    onExcel: () => api.exportTableExcel(exportQueuePayload()).catch(e => flash(false, e.message)),
+    onPdf: () => api.exportTablePdf(exportQueuePayload(), { inline: true }).catch(e => flash(false, e.message)),
+  }, [queue])
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div className="card">
@@ -162,12 +169,6 @@ export default function HiloInspectorPage() {
             </div>
           </div>
           <div className="row">
-            <ExportActions
-              disabled={queue.length === 0}
-              onExcel={() => api.exportTableExcel(exportQueuePayload())}
-              onPdf={() => api.exportTablePdf(exportQueuePayload(), { inline: true })}
-              onError={m => flash(false, m)}
-            />
             {selectedId && (
               <button
                 type="button"

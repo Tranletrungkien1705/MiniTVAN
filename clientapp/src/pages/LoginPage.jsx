@@ -1,44 +1,32 @@
 /**
- * LoginPage.jsx — Đăng nhập & Đăng ký Tài khoản Cổng Hóa đơn Điện tử VinaTVAN (kèm NĐ 13/2023 Consent).
+ * LoginPage.jsx — Cổng đăng nhập tập trung MiniSSO (OAuth2 / OIDC) + fallback nội bộ cho VinaTVAN Enterprise.
+ * Tuân thủ NĐ 13/2023/NĐ-CP: Đồng thuận chỉ nằm trên trang Đăng ký tập trung, KHÔNG hiển thị trên màn hình Đăng nhập.
  */
 import React, { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
 import { Icon } from '../components/EnterprisePrimitives'
 import { Flash } from '../components/UiKit'
-import { VinaConsentCheckbox, submitVinaConsent } from '../vinacore-ui/index.js'
 
 /**
- * Trang đăng nhập / đăng ký cổng hóa đơn điện tử VinaTVAN TT78.
- * @param {{ onLoginSuccess: (user: object) => void }} props
+ * Trang đăng nhập cổng hóa đơn điện tử VinaTVAN TT78.
+ * @param {{ onLoginSuccess: (user: object) => void, ssoInfo?: object }} props
  */
-export default function LoginPage({ onLoginSuccess }) {
-  const [mode, setMode] = useState('login') // 'login' | 'register'
+export default function LoginPage({ onLoginSuccess, ssoInfo }) {
   const [userCodeLogin, setUserCodeLogin] = useState('admin@dongdo.vn')
   const [passwordLogin, setPasswordLogin] = useState('123456')
   const [rememberMe, setRememberMe] = useState(true)
-
-  const [regEmail, setRegEmail] = useState('')
-  const [regFullName, setRegFullName] = useState('')
-  const [regPhone, setRegPhone] = useState('')
-  const [regMst, setRegMst] = useState('0101243150')
-  const [regRole, setRegRole] = useState('Vận hành TVAN')
-  const [regPassword, setRegPassword] = useState('')
-
-  const [tier1, setTier1] = useState(true)
-  const [tier2, setTier2] = useState(true)
-  const [consentErr, setConsentErr] = useState(false)
   const [loading, setLoading] = useState(false)
   const [msg, setMsg] = useState(null)
 
-  const handleLogin = async (e) => {
+  const ssoAuthority = (ssoInfo?.ssoAuthority || 'https://minisso.onrender.com').replace(/\/$/, '')
+  const returnTo = typeof window !== 'undefined' ? `${window.location.pathname}${window.location.search}` || '/' : '/'
+  const ssoLoginHref = `/api/auth/sso/login?returnTo=${encodeURIComponent(returnTo)}`
+  const ssoRegisterHref = ssoInfo?.ssoRegisterUrl || `${ssoAuthority}/register`
+  const ssoPortalHref = ssoInfo?.ssoPortalUrl || `${ssoAuthority}/portal`
+
+  const handleLocalLogin = async (e) => {
     e.preventDefault()
-    if (!tier1) {
-      setConsentErr(true)
-      setMsg({ ok: false, text: 'Vui lòng xác nhận đồng ý lưu trữ thông tin cá nhân Mức 1 (NĐ 13/2023/NĐ-CP) trước khi tiếp tục.' })
-      return
-    }
-    setConsentErr(false)
     setLoading(true); setMsg(null)
     try {
       const res = await api.login({ userCodeLogin, passwordLogin, rememberMe })
@@ -48,61 +36,6 @@ export default function LoginPage({ onLoginSuccess }) {
         email: res.email || res.userCode || userCodeLogin,
         mst: res.mst || '0101243150',
         roles: res.roles || ['Vận hành TVAN'],
-      }
-      await submitVinaConsent('', {
-        userId: user.userCode,
-        email: user.email.includes('@') ? user.email : `${user.userCode}@minitvan.local`,
-        fullName: user.userName,
-        role: user.roles[0] || 'Vận hành TVAN',
-        systemCode: 'MiniTVAN',
-        consentProfileAndLogin: tier1,
-        consentPreferencesAndAiHistory: tier2,
-      }).catch(() => {})
-      localStorage.setItem('tvan_user', JSON.stringify(user))
-      onLoginSuccess(user)
-    } catch (err) {
-      setMsg({ ok: false, text: err.message })
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const handleRegister = async (e) => {
-    e.preventDefault()
-    if (!tier1) {
-      setConsentErr(true)
-      setMsg({ ok: false, text: 'Bạn cần tích đồng ý Mức 1 (NĐ 13/2023/NĐ-CP) để đăng ký tài khoản.' })
-      return
-    }
-    setConsentErr(false)
-    setLoading(true); setMsg(null)
-    try {
-      const resp = await fetch('/api/v1/account/register', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({
-          userCode: regEmail.trim(),
-          email: regEmail.trim(),
-          fullName: regFullName.trim(),
-          phone: regPhone.trim(),
-          password: regPassword,
-          mst: regMst.trim() || '0101243150',
-          role: regRole,
-          consentProfileAndLogin: tier1,
-          consentPreferencesAndAiHistory: tier2,
-        })
-      })
-      const data = await resp.json().catch(() => ({}))
-      if (!resp.ok || !data.ok) {
-        throw new Error(data.message || data.error || `Đăng ký thất bại (${resp.status})`)
-      }
-      const user = {
-        userCode: data.userCode || regEmail.trim(),
-        userName: data.userName || regFullName.trim(),
-        email: data.email || regEmail.trim(),
-        mst: data.mst || regMst.trim() || '0101243150',
-        roles: data.roles || [regRole],
       }
       localStorage.setItem('tvan_user', JSON.stringify(user))
       onLoginSuccess(user)
@@ -115,7 +48,7 @@ export default function LoginPage({ onLoginSuccess }) {
 
   return (
     <div className="login-wrap">
-      <div className="login-card" style={{ maxWidth: 490 }}>
+      <div className="login-card" style={{ maxWidth: 460 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
           <div className="brand-mark">V</div>
           <div style={{ flex: 1 }}>
@@ -125,32 +58,37 @@ export default function LoginPage({ onLoginSuccess }) {
           <span className="pill"><Icon name="shield" size={12} /> TT78/2021</span>
         </div>
 
-        <div className="tabs" style={{ width: '100%', marginBottom: 14 }}>
-          <button
-            type="button"
-            className={`tab-btn ${mode === 'login' ? 'active' : ''}`}
-            style={{ flex: 1 }}
-            onClick={() => { setMode('login'); setMsg(null); setConsentErr(false) }}
-          >
-            Đăng nhập
-          </button>
-          <button
-            type="button"
-            className={`tab-btn ${mode === 'register' ? 'active' : ''}`}
-            style={{ flex: 1 }}
-            onClick={() => { setMode('register'); setMsg(null); setConsentErr(false) }}
-          >
-            Đăng ký tài khoản
-          </button>
-        </div>
-
         <Flash msg={msg} onClose={() => setMsg(null)} />
 
-        {mode === 'login' ? (
-          <form onSubmit={handleLogin}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 10 }}>
+          <a
+            href={ssoLoginHref}
+            className="btn"
+            style={{ width: '100%', padding: '11px 14px', justifyContent: 'center', fontWeight: 700, textDecoration: 'none' }}
+          >
+            Đăng nhập tập trung qua MiniSSO
+          </a>
+
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 12.5 }}>
+            <a href={ssoRegisterHref} target="_blank" rel="noreferrer" style={{ color: 'var(--brand)', fontWeight: 600 }}>
+              Đăng ký tài khoản mới →
+            </a>
+            <a href={ssoPortalHref} className="muted" style={{ textDecoration: 'none' }}>
+              ← Cổng Ứng dụng VinaCore
+            </a>
+          </div>
+        </div>
+
+        <details style={{ marginTop: 16, paddingTop: 12, borderTop: '1px solid var(--border)' }}>
+          <summary className="muted" style={{ cursor: 'pointer', fontSize: 12.5, fontWeight: 600 }}>
+            Đăng nhập nội bộ (Tài khoản cục bộ VinaTVAN)
+          </summary>
+
+          <form onSubmit={handleLocalLogin} style={{ marginTop: 12 }}>
             <div style={{ marginBottom: 10 }}>
-              <label>Tài khoản đăng nhập</label>
+              <label htmlFor="tvan-login-user">Tài khoản đăng nhập</label>
               <input
+                id="tvan-login-user"
                 name="userCodeLogin"
                 value={userCodeLogin}
                 onChange={e => setUserCodeLogin(e.target.value)}
@@ -159,91 +97,54 @@ export default function LoginPage({ onLoginSuccess }) {
               />
             </div>
             <div style={{ marginBottom: 10 }}>
-              <label>Mật khẩu</label>
+              <label htmlFor="tvan-login-pass">Mật khẩu</label>
               <input
-                type="password"
+                id="tvan-login-pass"
                 name="passwordLogin"
+                type="password"
                 value={passwordLogin}
                 onChange={e => setPasswordLogin(e.target.value)}
-                placeholder="Nhập mật khẩu đăng nhập..."
+                placeholder="123456"
                 required
               />
             </div>
-            <div style={{ marginBottom: 10 }}>
-              <VinaConsentCheckbox
-                consentProfileAndLogin={tier1}
-                consentPreferencesAndAiHistory={tier2}
-                onChangeTier1={setTier1}
-                onChangeTier2={setTier2}
-                showError={consentErr}
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12, fontWeight: 400, cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={rememberMe}
+                onChange={e => setRememberMe(e.target.checked)}
+                style={{ width: 'auto', minHeight: 'auto' }}
               />
-            </div>
-            <div className="row" style={{ marginBottom: 12 }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 6, margin: 0, cursor: 'pointer' }}>
-                <input type="checkbox" checked={rememberMe} onChange={e => setRememberMe(e.target.checked)} />
-                Ghi nhớ đăng nhập
-              </label>
-              <div className="sp" />
-              <div className="row" style={{ gap: 4 }}>
-                <button type="button" className="btn xs ghost" onClick={() => { setUserCodeLogin('admin@dongdo.vn'); setPasswordLogin('123456') }}>Admin</button>
-                <button type="button" className="btn xs ghost" onClick={() => { setUserCodeLogin('ketoan@dongdo.vn'); setPasswordLogin('123456') }}>Kế toán</button>
-                <button type="button" className="btn xs ghost" onClick={() => { setUserCodeLogin('sales@dongdo.vn'); setPasswordLogin('123456') }}>Vận hành</button>
-              </div>
-            </div>
-            <button type="submit" className="btn" style={{ width: '100%', padding: '10px 14px' }} disabled={loading || !tier1}>
-              {loading ? 'Đang xác thực...' : 'Đăng nhập hệ thống'}
+              <span>Ghi nhớ phiên đăng nhập 14 ngày</span>
+            </label>
+            <button type="submit" className="btn ghost" style={{ width: '100%', padding: '9px 14px' }} disabled={loading}>
+              {loading ? 'Đang xác thực...' : 'Đăng nhập nội bộ'}
             </button>
           </form>
-        ) : (
-          <form onSubmit={handleRegister}>
-            <div className="form-grid" style={{ marginBottom: 10 }}>
-              <div>
-                <label>Họ và tên *</label>
-                <input value={regFullName} onChange={e => setRegFullName(e.target.value)} placeholder="Nguyễn Minh Thuế" required />
-              </div>
-              <div>
-                <label>Email đăng nhập *</label>
-                <input type="email" value={regEmail} onChange={e => setRegEmail(e.target.value)} placeholder="name@doanhnghiep.vn" required />
-              </div>
-              <div>
-                <label>Số điện thoại</label>
-                <input value={regPhone} onChange={e => setRegPhone(e.target.value)} placeholder="0901234567" />
-              </div>
-              <div>
-                <label>Mã số thuế (MST)</label>
-                <input value={regMst} onChange={e => setRegMst(e.target.value)} placeholder="0101243150" />
-              </div>
-              <div>
-                <label>Vai trò nghiệp vụ</label>
-                <select value={regRole} onChange={e => setRegRole(e.target.value)}>
-                  <option value="Vận hành TVAN">Vận hành TVAN</option>
-                  <option value="Kế toán thuế">Kế toán thuế</option>
-                </select>
-              </div>
-              <div>
-                <label>Mật khẩu (&ge; 6 ký tự) *</label>
-                <input type="password" minLength={6} value={regPassword} onChange={e => setRegPassword(e.target.value)} placeholder="Tối thiểu 6 ký tự" required />
-              </div>
-            </div>
-            <div style={{ marginBottom: 12 }}>
-              <VinaConsentCheckbox
-                consentProfileAndLogin={tier1}
-                consentPreferencesAndAiHistory={tier2}
-                onChangeTier1={setTier1}
-                onChangeTier2={setTier2}
-                showError={consentErr}
-              />
-            </div>
-            <button type="submit" className="btn" style={{ width: '100%', padding: '10px 14px' }} disabled={loading || !tier1}>
-              {loading ? 'Đang tạo tài khoản...' : 'Đăng ký tài khoản VinaTVAN'}
-            </button>
-          </form>
-        )}
 
-        <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', fontSize: 12, flexWrap: 'wrap', gap: 8 }}>
-          <Link to="/lookup" style={{ color: 'var(--brand)', textDecoration: 'none', fontWeight: 600 }}>Tra cứu Hóa đơn CQT</Link>
-          <a href="https://minisso.onrender.com/customer" style={{ color: 'var(--muted)', textDecoration: 'none', fontWeight: 500 }}>Cổng Khách hàng</a>
-        </div>
+          <div style={{ marginTop: 12 }}>
+            <div className="muted" style={{ fontSize: 11.5, marginBottom: 6 }}>Tài khoản mẫu:</div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              <button
+                type="button"
+                className="btn gray xs"
+                onClick={() => { setUserCodeLogin('admin@dongdo.vn'); setPasswordLogin('123456') }}
+              >
+                Admin Đông Đô
+              </button>
+              <button
+                type="button"
+                className="btn gray xs"
+                onClick={() => { setUserCodeLogin('ketoan@dongdo.vn'); setPasswordLogin('123456') }}
+              >
+                Kế toán Thuế
+              </button>
+              <Link to="/lookup" className="btn gray xs" style={{ textDecoration: 'none' }}>
+                Tra cứu HĐ (Không cần ĐN)
+              </Link>
+            </div>
+          </div>
+        </details>
       </div>
     </div>
   )

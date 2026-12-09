@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -114,6 +115,30 @@ public static class TvanActorAuth
     public static void ClearCookie(HttpResponse response)
     {
         response.Cookies.Delete(CookieName, new CookieOptions { Path = "/" });
+    }
+
+    public static ClaimsPrincipal? ResolveCookiePrincipal(HttpContext http)
+    {
+        if (http.Request.Cookies.TryGetValue(CookieName, out var rawToken) && TryVerifyToken(rawToken, out var parsed) && parsed is not null)
+        {
+            var roles = parsed.Roles.Length > 0 ? parsed.Roles : ["Vận hành TVAN"];
+            var claims = new List<Claim>
+            {
+                new(ClaimTypes.Name, parsed.FullName ?? parsed.UserId),
+                new(ClaimTypes.NameIdentifier, parsed.UserId),
+                new("sub", parsed.UserId),
+                new("name", parsed.FullName ?? parsed.UserId),
+                new("email", parsed.Email ?? parsed.UserId),
+                new("tenant", "VinaCore")
+            };
+            foreach (var r in roles)
+            {
+                claims.Add(new Claim("role", r));
+                claims.Add(new Claim(ClaimTypes.Role, r));
+            }
+            return new ClaimsPrincipal(new ClaimsIdentity(claims, "TvanCookie"));
+        }
+        return null;
     }
 
     public static CopilotActorContext ResolveActor(HttpContext http)

@@ -3,8 +3,9 @@
  * Bao gồm 3 mẫu chuẩn phát hành/xóa/thu hồi hóa đơn cùng trình xem trước biến động & lịch sử gửi.
  */
 import React, { useEffect, useState } from 'react'
-import { api, fmtDateTime } from '../api'
+import { api, buildTableExportPayload, fmtDateTime } from '../api'
 import { Flash, Modal, StatusBadge } from '../components/UiKit'
+import { useVinaPageExport } from '../vinacore-ui/index.js'
 
 /**
  * Trang quản lý Mẫu Email thông báo hóa đơn & Nhật ký gửi.
@@ -44,6 +45,42 @@ export default function EmailTemplatesPage() {
   }
 
   useEffect(() => { loadAll() }, [])
+
+  const buildEmailExport = () => tab === 'logs'
+    ? buildTableExportPayload(
+        'Nhật ký Gửi Email Hóa đơn Điện tử',
+        logs,
+        [
+          { key: 'mailLogCode', label: 'Mã thư' },
+          { key: 'templateType', label: 'Loại mẫu' },
+          { key: 'recipientEmail', label: 'Người nhận' },
+          { key: 'subject', label: 'Tiêu đề thư' },
+          { key: 'invoiceNo', label: 'Số HĐ' },
+          { key: 'lookupCode', label: 'Mã tra cứu CQT' },
+          { key: 'status', label: 'Trạng thái' },
+        ],
+        `Tổng ${logs.length} email đã gửi`,
+        'minitvan-nhat-ky-email'
+      )
+    : buildTableExportPayload(
+        'Danh mục Mẫu Email Giao dịch TVAN',
+        designs,
+        [
+          { key: 'templateCode', label: 'Mã mẫu' },
+          { key: 'templateName', label: 'Tên mẫu Email' },
+          { key: 'category', label: 'Phân loại' },
+          { key: 'subject', label: 'Tiêu đề (Subject)' },
+          { key: 'flagActive', label: 'Trạng thái' },
+        ],
+        `Tổng ${designs.length} mẫu email song ngữ VI/EN`,
+        'minitvan-mau-email-giao-dich'
+      )
+
+  useVinaPageExport({
+    label: tab === 'logs' ? 'Nhật ký gửi Email' : 'Mẫu Email Giao dịch',
+    onExcel: () => api.exportTableExcel(buildEmailExport()).catch(e => flash(false, e.message)),
+    onPdf: () => api.exportTablePdf(buildEmailExport(), { inline: true }).catch(e => flash(false, e.message)),
+  }, [tab, designs, logs])
 
   const runPreview = async (tplCode, dispatchLog = false) => {
     try {

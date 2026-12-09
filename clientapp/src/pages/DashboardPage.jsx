@@ -7,8 +7,8 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, fmtDateTime, fmtMoney, fmtNum } from '../api'
 import { EnterpriseBarChart, EnterpriseDonutChart, Icon } from '../components/EnterprisePrimitives'
-import { ExportActions, Flash, Modal, StatusBadge } from '../components/UiKit'
-import { VinaWorkflowMap } from '../vinacore-ui/index.js'
+import { Flash, Modal, StatusBadge } from '../components/UiKit'
+import { VinaWorkflowMap, useVinaPageExport } from '../vinacore-ui/index.js'
 
 /**
  * Trang tổng quan điều hành TVAN.
@@ -66,6 +66,12 @@ export default function DashboardPage() {
   ]
 
   const recentMsgs = analytics?.recentMessages || []
+
+  useVinaPageExport({
+    label: 'Tổng quan Điều hành TVAN',
+    onExcel: () => api.exportTvanExcel().catch(e => setErr(e.message)),
+    onPdf: () => api.exportTvanPdf('', { inline: true }).catch(e => setErr(e.message)),
+  }, [])
 
   const workflowSteps = useMemo(() => {
     const quotaRemain = lic?.totalQtyRemain ?? lic?.license?.qty
@@ -175,11 +181,6 @@ export default function DashboardPage() {
             <div className="muted">Giám sát phát hành hóa đơn theo chuẩn Nghị định 123/2020/NĐ-CP &amp; Thông tư 78/2021/TT-BTC</div>
           </div>
           <div className="row">
-            <ExportActions
-              onExcel={() => api.exportTvanExcel()}
-              onPdf={() => api.exportTvanPdf('', { inline: true })}
-              onError={m => setErr(m)}
-            />
             <button type="button" className="btn ghost sm" onClick={load}>Làm mới số liệu</button>
             <button type="button" className="btn sm" onClick={() => nav('/invoices')}>+ Lập Hóa đơn ĐT</button>
           </div>

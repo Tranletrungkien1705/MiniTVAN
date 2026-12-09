@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { api, buildTableExportPayload, downloadCsvRows } from '../api'
-import { ExportActions, Flash, Modal, PickerField } from '../components/UiKit'
+import { Flash, Modal, PickerField } from '../components/UiKit'
+import { useVinaPageExport } from '../vinacore-ui/index.js'
 
 const REPORTS = [
   { id: 'summary01', code: 'BC-01/TH', title: 'Báo cáo tổng hợp tình hình hóa đơn (Mẫu 01)' },
@@ -58,6 +59,12 @@ export default function ReportsHubPage() {
     `${activeRpt.id}-${filters.mst || 'all'}`
   )
 
+  useVinaPageExport({
+    label: `${activeRpt.code} — ${activeRpt.title}`,
+    onExcel: () => api.exportTableExcel(buildReportExport()).catch(e => setErr(e.message)),
+    onPdf: () => api.exportTablePdf(buildReportExport(), { inline: true }).catch(e => setErr(e.message)),
+  }, [selected, activeRpt, rows, cols, filters.mst])
+
   return (
     <div style={{ display: 'grid', gridTemplateColumns: '290px minmax(0, 1fr)', gap: 16, alignItems: 'start' }}>
       <div className="card" style={{ padding: 12 }}>
@@ -90,12 +97,6 @@ export default function ReportsHubPage() {
           </div>
           <div className="row">
             <button className="btn sm" onClick={() => run(selected, filters)} disabled={loading}>Chạy báo cáo</button>
-            <ExportActions
-              disabled={rows.length === 0}
-              onExcel={() => api.exportTableExcel(buildReportExport())}
-              onPdf={() => api.exportTablePdf(buildReportExport(), { inline: true })}
-              onError={m => setErr(m)}
-            />
             <button
               className="btn ghost sm"
               disabled={rows.length === 0}

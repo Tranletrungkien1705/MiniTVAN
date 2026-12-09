@@ -1,8 +1,9 @@
 import React, { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, buildTableExportPayload } from '../api'
-import { ExportActions, Flash, Pager } from '../components/UiKit'
+import { Flash, Pager } from '../components/UiKit'
 import { TVAN_SCREENS_MANIFEST } from '../data/screensManifest'
+import { useVinaPageExport } from '../vinacore-ui/index.js'
 
 export default function ScreensDirectoryPage() {
   const [q, setQ] = useState('')
@@ -61,6 +62,12 @@ export default function ScreensDirectoryPage() {
     'minitvan-man-hinh-react'
   )
 
+  useVinaPageExport({
+    label: `Bản đồ ${totalCount} Màn hình React`,
+    onExcel: () => api.exportTableExcel(exportPayload()).catch(e => setErr(e.message)),
+    onPdf: () => api.exportTablePdf(exportPayload(), { inline: true }).catch(e => setErr(e.message)),
+  }, [filtered, totalCount])
+
   return (
     <div className="card">
       <div className="card-header">
@@ -69,12 +76,6 @@ export default function ScreensDirectoryPage() {
           <div className="muted">Toàn bộ {totalCount} màn hình đối chiếu 1:1 điều hướng trực tiếp sang React SPA native routes — đầy đủ cột nghiệp vụ, phân trang 15/25/50 &amp; xuất Excel/PDF</div>
         </div>
         <div className="row">
-          <ExportActions
-            disabled={filtered.length === 0}
-            onExcel={() => api.exportTableExcel(exportPayload())}
-            onPdf={() => api.exportTablePdf(exportPayload(), { inline: true })}
-            onError={m => setErr(m)}
-          />
           <Link to="/legal-docs" className="btn ghost sm">Biên bản TT78</Link>
           <Link to="/network-provisioning" className="btn ghost sm">Cấp phát Network</Link>
           <Link to="/hilo-inspector" className="btn sm">Kiểm định XML TT78 / Hilo</Link>
