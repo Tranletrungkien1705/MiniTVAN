@@ -8,6 +8,7 @@ using VinaCore.Core.Consent;
 namespace MiniTVAN.Controllers;
 
 [ApiController]
+[Microsoft.AspNetCore.Authorization.AllowAnonymous]
 [Route("api/v1/account")]
 [Produces("application/json")]
 public sealed class TvanAuthController(AppDbContext db, ITenantContext tenant, VinaConsentStore? consentStore = null) : ControllerBase
@@ -100,7 +101,8 @@ public sealed class TvanAuthController(AppDbContext db, ITenantContext tenant, V
             OrganCode = "ORG01",
             DepartmentCode = isAccountant ? "KT" : "TVAN",
             Position = roleText,
-            FlagNNTAdmin = isAccountant ? "0" : "1",
+            // P0-6: tự đăng ký KHÔNG BAO GIỜ được cấp quyền NNT Admin.
+            FlagNNTAdmin = "0",
             FlagActive = "1",
             LogLUDTimeUTC = DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss"),
             LogLUBy = "register"

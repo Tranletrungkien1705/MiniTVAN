@@ -9,6 +9,7 @@ namespace MiniTVAN.Controllers;
 /// API v1 cho 12 màn port 1:1 Turbo-B Wave 4 (đủ cột GET/POST/PUT/DELETE, partial PUT anti-wipe, 400/404 chuẩn).
 /// </summary>
 [ApiController]
+[Microsoft.AspNetCore.Authorization.Authorize]
 [Route("api/v1")]
 [Produces("application/json")]
 public class ApiV1TurboBWave4Controller(ITurboBWave4Service w4) : ControllerBase
@@ -16,6 +17,7 @@ public class ApiV1TurboBWave4Controller(ITurboBWave4Service w4) : ControllerBase
     private string Actor() => User?.Identity?.Name ?? "api";
 
     // ===== 1. Account/Login =====
+    [Microsoft.AspNetCore.Authorization.AllowAnonymous]
     [HttpPost("account/login")]
     public async Task<IActionResult> AccountLogin([FromBody] AccountLoginReq req)
     {
@@ -45,6 +47,7 @@ public class ApiV1TurboBWave4Controller(ITurboBWave4Service w4) : ControllerBase
     }
 
     // ===== 2. Account/Forget =====
+    [Microsoft.AspNetCore.Authorization.AllowAnonymous]
     [HttpPost("account/forget")]
     public async Task<IActionResult> AccountForget([FromBody] AccountForgetReq req)
     {
@@ -60,6 +63,7 @@ public class ApiV1TurboBWave4Controller(ITurboBWave4Service w4) : ControllerBase
     }
 
     // ===== 3. Account/Reset =====
+    [Microsoft.AspNetCore.Authorization.AllowAnonymous]
     [HttpPost("account/reset")]
     public async Task<IActionResult> AccountReset([FromBody] AccountResetReq req)
     {

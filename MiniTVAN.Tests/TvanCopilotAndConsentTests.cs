@@ -45,6 +45,9 @@ public sealed class TvanCopilotAndConsentTests
         builder.Services.AddScoped<INetworkProvisioningService, NetworkProvisioningService>();
         builder.Services.AddScoped<ITvanExtendedService, TvanExtendedService>();
         builder.Services.AddMiniTvanVinaPlatform($"Data Source={dbPath}");
+        builder.Services.AddAuthentication(Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerDefaults.AuthenticationScheme)
+            .AddJwtBearer();
+        builder.Services.AddAuthorization();
         builder.Services.AddControllers().AddApplicationPart(typeof(TvanAuthController).Assembly);
 
         var app = builder.Build();
@@ -53,6 +56,17 @@ public sealed class TvanCopilotAndConsentTests
             await Seeder.SeedAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>());
         }
 
+        app.UseAuthentication();
+        app.Use(async (ctx, next) =>
+        {
+            if (!(ctx.User?.Identity?.IsAuthenticated ?? false))
+            {
+                var cookiePrincipal = TvanActorAuth.ResolveCookiePrincipal(ctx);
+                if (cookiePrincipal is not null) ctx.User = cookiePrincipal;
+            }
+            await next();
+        });
+        app.UseAuthorization();
         app.UseVinaCorePlatform();
         app.MapControllers();
         await app.StartAsync();

@@ -12,6 +12,7 @@ namespace MiniTVAN.Controllers;
 /// hỗ trợ tìm kiếm, phân trang, CRUD đầy đủ và xuất Excel/PDF.
 /// </summary>
 [ApiController]
+[Microsoft.AspNetCore.Authorization.Authorize]
 [Route("api/v1/master-catalog")]
 [Produces("application/json")]
 public class MasterCatalogController(AppDbContext db) : ControllerBase

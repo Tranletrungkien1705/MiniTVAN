@@ -21,7 +21,15 @@ export default function HiloInspectorPage() {
   const [statusFilter, setStatusFilter] = useState('')
   const [codeFilter, setCodeFilter] = useState(initialCode)
   const [msgType, setMsgType] = useState('200')
-  const [simulateCode, setSimulateCode] = useState('')
+  // QĐ 1450/QĐ-TCT: mã phản hồi do CQT trả về, người dùng không được tự chọn.
+  const MSG_CODES = [
+    ['200', 'Thông điệp gửi hóa đơn có mã của CQT'],
+    ['202', 'CQT đã cấp mã / tiếp nhận hóa đơn'],
+    ['203', 'CQT tiếp nhận hóa đơn không mã'],
+    ['204', 'CQT từ chối / thông báo lỗi'],
+    ['300', 'Thông điệp gửi thông báo sai sót 04/SS'],
+    ['301', 'CQT tiếp nhận thông báo sai sót 04/SS'],
+  ]
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(15)
 
@@ -86,7 +94,6 @@ export default function HiloInspectorPage() {
       const r = await api.hiloPush({
         invoiceId: Number(selectedId),
         messageType: msgType,
-        simulateCode: simulateCode || undefined,
       })
       flash(r.ok !== false, r.msg || 'Đã đẩy thông điệp vào hàng đợi Hilo CQT.')
       await loadQueue(statusFilter, codeFilter)
@@ -228,22 +235,19 @@ export default function HiloInspectorPage() {
               <option value="300">300 — TB Sai sót 04/SS (301)</option>
             </select>
           </div>
-          <div className="f-item" style={{ minWidth: 180 }}>
-            <label>Kịch bản Hilo CQT UAT</label>
-            <select value={simulateCode} onChange={e => setSimulateCode(e.target.value)}>
-              <option value="">Tự động theo loại TĐ</option>
-              <option value="202">202 — Cấp mã CQT</option>
-              <option value="203">203 — Tiếp nhận không mã</option>
-              <option value="204">204 — Lỗi / Đưa vào Retry</option>
-              <option value="301">301 — Tiếp nhận 04/SS</option>
-            </select>
-          </div>
           <button type="button" className="btn ghost sm" disabled={!selectedId || inspectLoading} onClick={() => runValidate(selectedId)}>
             {inspectLoading ? 'Đang kiểm định...' : 'Kiểm định 12 tiêu chí'}
           </button>
           <button type="button" className="btn sm" disabled={!selectedId || busy === 'push'} onClick={handlePush}>
             {busy === 'push' ? 'Đang truyền...' : 'Đẩy Hilo CQT UAT'}
           </button>
+        </div>
+
+        <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>
+          <b>Bảng mã thông điệp theo QĐ 1450/QĐ-TCT:</b>{' '}
+          {MSG_CODES.map(([c, d]) => (
+            <span key={c} style={{ marginRight: 12 }}><span className="pill">{c}</span> {d}</span>
+          ))}
         </div>
 
         {inspectData && (
@@ -257,7 +261,7 @@ export default function HiloInspectorPage() {
                   <span className={`badge ${inspectData.signatureValid ? 'success' : 'danger'}`}>
                     {inspectData.signatureValid ? 'XAdES-BES CheckSignature: HỢP LỆ' : 'XAdES-BES: LỖI'}
                   </span>
-                  <span className="pill"><b>{inspectData.passedCount}/{inspectData.totalChecks}</b> tiêu chí PASS</span>
+                  <span className="pill"><b>{inspectData.passedCount}/{inspectData.totalChecks}</b> tiêu chí đạt</span>
                 </div>
                 <span className="mono muted" style={{ fontSize: 11 }}>{inspectData.hiloUatEndpoint}</span>
               </div>
@@ -282,7 +286,7 @@ export default function HiloInspectorPage() {
                         </td>
                         <td>
                           <span className={`badge ${item.status === 'PASS' ? 'success' : item.status === 'WARN' ? 'warning' : 'danger'}`}>
-                            {item.status}
+                            {item.status === 'PASS' ? 'Đạt' : item.status === 'WARN' ? 'Cảnh báo' : 'Không đạt'}
                           </span>
                         </td>
                       </tr>
@@ -332,9 +336,9 @@ export default function HiloInspectorPage() {
               style={{ height: 32, borderRadius: 6, border: '1px solid var(--border)', padding: '0 8px' }}
             >
               <option value="">Tất cả trạng thái</option>
-              <option value="ACCEPTED">Đã chấp nhận (ACCEPTED)</option>
-              <option value="RETRY_SCHEDULED">Chờ thử lại (RETRY_SCHEDULED)</option>
-              <option value="FAILED">Lỗi tối đa (FAILED)</option>
+              <option value="ACCEPTED">Đã chấp nhận</option>
+              <option value="RETRY_SCHEDULED">Chờ thử lại</option>
+              <option value="FAILED">Lỗi quá số lần thử</option>
             </select>
             <select
               value={codeFilter}
@@ -348,7 +352,7 @@ export default function HiloInspectorPage() {
               <option value="301">301 — TB 04/SS</option>
             </select>
             <button type="button" className="btn sm" disabled={busy === 'retry-all'} onClick={handleRetryAll}>
-              {busy === 'retry-all' ? 'Đang Retry...' : 'Thử lại tất cả hàng đợi'}
+              {busy === 'retry-all' ? 'Đang thử lại...' : 'Thử lại tất cả hàng đợi'}
             </button>
           </div>
         </div>
@@ -384,7 +388,7 @@ export default function HiloInspectorPage() {
                   <td className="tnum">{item.attemptCount} / {item.maxAttempts}</td>
                   <td>
                     <span className={`badge ${item.signatureValid ? 'success' : 'danger'}`}>
-                      {item.signatureValid ? 'Valid' : 'Invalid'}
+                      {item.signatureValid ? 'Hợp lệ' : 'Không hợp lệ'}
                     </span>
                   </td>
                   <td style={{ maxWidth: 280 }}>{item.responseDetail || item.lastError || '—'}</td>
@@ -397,7 +401,7 @@ export default function HiloInspectorPage() {
                         disabled={busy === `retry-${item.id}`}
                         onClick={() => handleRetryOne(item.id)}
                       >
-                        {busy === `retry-${item.id}` ? 'Đang gửi...' : 'Retry ngay'}
+                        {busy === `retry-${item.id}` ? 'Đang gửi...' : 'Thử lại ngay'}
                       </button>
                     ) : (
                       <span className="muted" style={{ fontSize: 12 }}>Hoàn tất</span>

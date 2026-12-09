@@ -13,6 +13,7 @@ namespace MiniTVAN.Controllers;
 /// Sys_Solution, Sys_Object, Sys_ObjectInModules, Sys_UserInGroup, ReportServer, OSInos/iNOSMstBiz*, Mst_PaymentMethods, Mst_GovIDType).
 /// </summary>
 [ApiController]
+[Microsoft.AspNetCore.Authorization.Authorize]
 [Route("api/v1/network-provisioning")]
 [Produces("application/json")]
 public class NetworkProvisioningController(AppDbContext db, INetworkProvisioningService netSvc) : ControllerBase

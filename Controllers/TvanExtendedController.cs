@@ -16,6 +16,7 @@ namespace MiniTVAN.Controllers;
 /// Mst_ColumnConfig, Mst_Order, OSEFYTVAN, OSHiloTVAN, OSAccounting_TVAN_InvoiceInvoice, ELTSSyncManual, invoiceHub.
 /// </summary>
 [ApiController]
+[Microsoft.AspNetCore.Authorization.Authorize]
 [Route("api/v1/tvan-extended")]
 [Produces("application/json")]
 public class TvanExtendedController(AppDbContext db, ITvanExtendedService extSvc) : ControllerBase

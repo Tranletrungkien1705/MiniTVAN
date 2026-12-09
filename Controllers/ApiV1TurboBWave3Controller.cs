@@ -8,6 +8,7 @@ namespace MiniTVAN.Controllers;
 /// API v1 cho 12 màn port 1:1 Turbo-B Wave 3 (đủ cột GET/POST/PUT/DELETE, partial PUT anti-wipe, 400/404 chuẩn).
 /// </summary>
 [ApiController]
+[Microsoft.AspNetCore.Authorization.Authorize]
 [Route("api/v1")]
 [Produces("application/json")]
 public class ApiV1TurboBWave3Controller(ITurboBWave3Service w3) : ControllerBase

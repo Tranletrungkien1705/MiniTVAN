@@ -7,6 +7,7 @@ namespace MiniTVAN.Controllers;
 /// API kết xuất 4 mẫu Biên bản &amp; Quyết định Pháp lý TT78/NĐ123/NĐ70 (PDF PdfSharpCore &amp; Word .docx OOXML).
 /// </summary>
 [ApiController]
+[Microsoft.AspNetCore.Authorization.Authorize]
 [Route("api/v1/legal-docs")]
 public class LegalDocsController(ILegalDocsService legalSvc) : ControllerBase
 {

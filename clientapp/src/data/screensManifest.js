@@ -1,5 +1,5 @@
 // Danh mục 134 màn hình React SPA chuyển đổi 1:1 (làm giàu cột nghiệp vụ & bổ sung Legal Docs TT78 + ToolGenNetWork + 17 TVAN Controllers)
-export const TVAN_SCREENS_MANIFEST = [
+const TVAN_SCREENS_MANIFEST_RAW = [
     {
         "index": 1,
         "folder": "Invoice_Invoice",
@@ -2598,3 +2598,84 @@ export const TVAN_SCREENS_MANIFEST = [
         "description": "Quản trị dấu phân cách thập phân, mẫu XML thông điệp TT78, thứ tự cột hóa đơn và đơn hàng dịch vụ."
     }
 ];
+
+// ── Việt hóa nhãn hiển thị (tiêu đề màn hình, tên cột) ─────────────────────────
+const VI_TITLE_WORDS = [
+    ['Invoice Invoice Templates', 'Mẫu hóa đơn'],
+    ['Invoice TempInvoice', 'Mẫu hóa đơn'],
+    ['Invoice ImportExcel', 'Nhập Excel hóa đơn'],
+    ['Invoice Invoice', 'Hóa đơn'],
+    ['InvoiceTempGroup', 'Nhóm mẫu hóa đơn'],
+    ['Hist RegisterServices', 'Lịch sử đăng ký dịch vụ'],
+    ['Map UserInNotifyType', 'Gán người dùng theo loại thông báo'],
+    ['Mst GuiTongHop', 'Gửi tổng hợp'],
+    ['Mst NNT', 'Người nộp thuế'],
+    ['WebAdmin LoadData', 'Quản trị — Tải dữ liệu'],
+    ['WebAdmin Invoice TempInvoice', 'Quản trị — Mẫu hóa đơn'],
+    ['WebAdmin Report', 'Quản trị — Báo cáo'],
+    ['EmailTemplate', 'Mẫu email'],
+    ['DMS Invoice', 'Hóa đơn DMS'],
+    ['Notify Notify', 'Thông báo'],
+    ['Notification', 'Thông báo'],
+    ['Sys Access', 'Truy cập hệ thống'],
+    ['Sys Group', 'Nhóm quyền'],
+    ['Sys User', 'Người dùng hệ thống'],
+    ['SignGate Home', 'Cổng ký số — Trang chủ'],
+    ['AdminBase', 'Quản trị cơ sở'],
+    ['LoadData', 'Tải dữ liệu'],
+    ['Dashboard', 'Bảng điều khiển'],
+    ['Register', 'Đăng ký'],
+    ['Account', 'Tài khoản'],
+    ['License', 'Giấy phép'],
+    ['Report', 'Báo cáo'],
+    ['Home', 'Trang chủ'],
+    ['ToolGenNetWork', 'Công cụ cấp phát mạng'],
+    ['Index', 'Trang chủ'],
+    ['Detail', 'Chi tiết'],
+    ['Search', 'Tìm kiếm'],
+    ['Create', 'Tạo mới'],
+    ['Update', 'Cập nhật'],
+    ['Login', 'Đăng nhập'],
+    ['Forget', 'Quên mật khẩu'],
+    ['Reset', 'Đặt lại mật khẩu'],
+    ['About', 'Giới thiệu'],
+    ['Contact', 'Liên hệ'],
+    ['Import', 'Nhập dữ liệu'],
+    ['Setting', 'Cài đặt'],
+    ['Template', 'Mẫu'],
+    ['Scripts', 'Tập lệnh'],
+    ['Active', 'Kích hoạt'],
+    ['ChangePassword', 'Đổi mật khẩu'],
+    ['BuyPackage', 'Mua gói dịch vụ'],
+    ['StopService', 'Ngừng dịch vụ'],
+    ['SendMail', 'Gửi email'],
+    ['ViewInvoice', 'Xem hóa đơn'],
+    ['ViewCreate', 'Xem tạo mới'],
+    ['ViewUpdate', 'Xem cập nhật'],
+    ['InvoiceOut', 'Hóa đơn đầu ra'],
+    ['HoaDonCho', 'Hóa đơn chờ'],
+    ['CopyAndCreate', 'Sao chép và tạo mới'],
+    ['LoadProvince', 'Tải tỉnh/thành'],
+    ['LoadDistrict', 'Tải quận/huyện'],
+    ['LoadProductID', 'Tải mã sản phẩm'],
+    ['ListNNT', 'Danh sách NNT'],
+    ['ShowPopup', 'Hiện cửa sổ'],
+    ['ShowAll', 'Hiện tất cả'],
+    ['ShowDetailData', 'Hiện chi tiết dữ liệu'],
+]
+const VI_COLUMN_WORDS = {
+    NetworkID: 'Mã mạng (NetworkID)',
+    CoreAddr: 'Địa chỉ lõi (CoreAddr)',
+    FlagActive: 'Cờ hoạt động',
+}
+const viTitle = (t = '') => {
+    let out = t
+    for (const [en, vi] of VI_TITLE_WORDS) out = out.split(en).join(vi)
+    return out.replace(/([a-zà-ỹ])([A-ZĐ])/g, '$1 $2')
+}
+
+export const TVAN_SCREENS_MANIFEST = TVAN_SCREENS_MANIFEST_RAW.map(s => ({
+    ...s,
+    title: viTitle(s.title),
+    columns: (s.columns || []).map(c => VI_COLUMN_WORDS[c] || c),
+}))

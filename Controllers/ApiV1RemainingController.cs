@@ -12,6 +12,7 @@ namespace MiniTVAN.Controllers;
 /// Invoice Cell Templates (TD_* &amp; Tbody Template), InvoiceTempGroup Builder, và Dashboard Analytics.
 /// </summary>
 [ApiController]
+[Microsoft.AspNetCore.Authorization.Authorize]
 [Route("api/v1")]
 [Produces("application/json")]
 public class ApiV1RemainingController(

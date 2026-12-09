@@ -10,6 +10,7 @@ namespace MiniTVAN.Controllers;
 /// T-VAN: đăng ký NNT/Network → cập nhật Mst_NNT → phát hành/cập nhật/nhân bản HĐ gốc, sai sót, CKTM → ký điện tử & truyền TCT.
 /// </summary>
 [ApiController]
+[Microsoft.AspNetCore.Authorization.Authorize]
 [Route("api/v1")]
 [Produces("application/json")]
 public class ApiV1Controller(ITvanService svc, ICache cache, ITenantContext tenant) : ControllerBase
@@ -759,6 +760,7 @@ public class ApiV1Controller(ITvanService svc, ICache cache, ITenantContext tena
     }
 
     // ===== Wave 5 Screens 1..6 & 10: ForgetPassword, ResetPassword, Active, ActiveAccount, VnPayReturn, ShowPopupGenNetwork, AddCustomerNNT =====
+    [Microsoft.AspNetCore.Authorization.AllowAnonymous]
     [HttpPost("register/forget-password")]
     public async Task<IActionResult> ForgetPasswordApi([FromBody] ForgetPasswordReq r)
     {
@@ -771,6 +773,7 @@ public class ApiV1Controller(ITvanService svc, ICache cache, ITenantContext tena
     public async Task<IActionResult> ResetRequestsApi([FromQuery] string? email = null)
         => Ok((await svc.PasswordResetRequestsAsync(email)).Select(ToPasswordResetDto));
 
+    [Microsoft.AspNetCore.Authorization.AllowAnonymous]
     [HttpPost("register/reset-password")]
     public async Task<IActionResult> ResetPasswordApi([FromBody] ResetPasswordReq r)
     {
@@ -1400,6 +1403,7 @@ public class ApiV1Controller(ITvanService svc, ICache cache, ITenantContext tena
     }
 
     // Tra cứu công khai theo mã CQT.
+    [Microsoft.AspNetCore.Authorization.AllowAnonymous]
     [HttpGet("lookup/{code}")]
     public async Task<IActionResult> Lookup(string code)
     {

@@ -479,7 +479,7 @@ function InvoiceCreateModal({ initialVatMode = 'NVAT', onClose, onSaved }) {
             <select value={selectedCa} onChange={e => setSelectedCa(e.target.value)}>
               {cksList.map(c => (
                 <option key={c.id} value={c.caNumber}>
-                  {c.caOrg || 'CA'} · {c.caNumber} {c.flagActive === '1' ? '(Đang hiệu lực)' : '(Ngưng)'}
+                  {c.caOrg || 'Tổ chức CA'} · {c.caNumber} {c.flagActive === '1' ? '(Đang hiệu lực)' : '(Ngưng)'}
                 </option>
               ))}
             </select>
@@ -845,10 +845,10 @@ function InvoiceDetailModal({ id, onClose, onOpenInvoice, onChanged }) {
               {data.amountInWords && <div>Số tiền viết bằng chữ: <i><b>{data.amountInWords}</b></i></div>}
             </div>
             <div className="print-stamp">
-              <div><b>Signature Valid</b></div>
+              <div><b>Chữ ký số hợp lệ</b></div>
               <div>Ký bởi: {i.nnt}</div>
               <div>Tổ chức CA: {activeCert?.caOrg || data.seller?.caOrg || 'Chứng thư số Doanh nghiệp'}</div>
-              <div>Serial CA: <span className="mono">{i.serialNumberCa || activeCert?.caNumber || 'Chưa gắn CKS'}</span></div>
+              <div>Số serial CKS: <span className="mono">{i.serialNumberCa || activeCert?.caNumber || 'Chưa gắn CKS'}</span></div>
               <div>Ngày ký: {i.signedDate ? fmtDateTime(i.signedDate) : fmtDate(i.issuedDate)}</div>
             </div>
           </div>
@@ -861,7 +861,7 @@ function InvoiceDetailModal({ id, onClose, onOpenInvoice, onChanged }) {
               <span className="pill">{i.sourceInvoiceCode === 'INVOICEADJ' ? `HĐ Điều chỉnh (${i.invoiceAdjType})` : 'HĐ Thay thế'} · Gốc: {i.refNo || i.invoiceNoRoot}</span>
             )}
             {i.tctCode && <span className="pill mono">Mã CQT: {i.tctCode}</span>}
-            {i.serialNumberCa && <span className="pill mono">CA: {i.serialNumberCa}</span>}
+            {i.serialNumberCa && <span className="pill mono">Serial CKS: {i.serialNumberCa}</span>}
             {i.signedDate && <span className="pill">Ký lúc: {fmtDateTime(i.signedDate)}</span>}
           </div>
 
@@ -873,7 +873,7 @@ function InvoiceDetailModal({ id, onClose, onOpenInvoice, onChanged }) {
                   <select value={selectedCa} onChange={e => setSelectedCa(e.target.value)}>
                     {cksList.map(c => (
                       <option key={c.id} value={c.caNumber}>
-                        {c.caOrg || 'CA'} · {c.caNumber} ({c.caEffDTimeUtcStart?.slice(0, 10) || '—'} → {c.caEffDTimeUtcEnd?.slice(0, 10) || '—'})
+                        {c.caOrg || 'Tổ chức CA'} · {c.caNumber} ({c.caEffDTimeUtcStart?.slice(0, 10) || '—'} → {c.caEffDTimeUtcEnd?.slice(0, 10) || '—'})
                       </option>
                     ))}
                   </select>

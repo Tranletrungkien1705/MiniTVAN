@@ -7,6 +7,7 @@ namespace MiniTVAN.Controllers;
 /// API xuất báo cáo Excel (.xlsx qua ClosedXML) và PDF (.pdf qua PdfSharpCore 1.3.65) cho MiniTVAN.
 /// </summary>
 [ApiController]
+[Microsoft.AspNetCore.Authorization.Authorize]
 [Route("api/v1/export")]
 public class ExportController(IExportService exportSvc) : ControllerBase
 {

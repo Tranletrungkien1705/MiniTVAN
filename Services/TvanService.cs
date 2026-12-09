@@ -2085,9 +2085,60 @@ public class TvanService(AppDbContext db) : ITvanService
             return (false, "Người bán chưa đăng ký với cơ quan thuế — không thể truyền.");
 
         inv.Status = InvoiceStatus.Sent; inv.SentAt = DateTime.UtcNow; inv.RejectReason = null;
-        db.Messages.Add(new TranMessage { InvoiceId = inv.Id, NntId = inv.NntId, Type = MsgType.SendInvoice, Dir = MsgDir.Out, Code = "300", Text = $"Gửi HĐ {inv.Symbol}-{inv.No}, tổng {inv.Total:N0}đ" });
 
-        // TCT giả lập kiểm tra hợp lệ
+        // P0-5: cổng CQT thật (TVAN_GATEWAY_URL) → HTTP POST thật; chưa cấu hình → mô phỏng có kiểm soát / PENDING_GATEWAY.
+        var gwUrl = GwEnv("TVAN_GATEWAY_URL");
+        if (gwUrl != null)
+        {
+            var xml = BuildInvoiceXml(inv);
+            var mtd = $"TD200_{inv.Id}_{inv.InvoiceCode ?? inv.No}";
+            db.Messages.Add(new TranMessage { InvoiceId = inv.Id, NntId = inv.NntId, Type = MsgType.SendInvoice, Dir = MsgDir.Out, Code = "200", Text = $"[GATEWAY THẬT] POST {gwUrl} · HĐ {inv.Symbol}-{inv.No}, tổng {inv.Total:N0}đ" });
+            var gw = await PostGatewayAsync(gwUrl, xml, mtd);
+            inv.TctRefNo = mtd;
+            if (!gw.Ok)
+            {
+                inv.TctMaLoi = gw.Status > 0 ? gw.Status.ToString() : "GW_ERR";
+                inv.TctChapNhan = "0";
+                inv.TctLyDo = $"Gateway CQT lỗi: {gw.Error}";
+                db.Messages.Add(new TranMessage { InvoiceId = inv.Id, NntId = inv.NntId, Type = MsgType.SendInvoice, Dir = MsgDir.In, Code = inv.TctMaLoi, Text = $"[GATEWAY THẬT] HTTP {gw.Status}: {gw.Error}" });
+                await db.SaveChangesAsync();
+                return (false, $"Không truyền được tới cổng CQT (HTTP {gw.Status}): {gw.Error}. Hóa đơn giữ trạng thái 'Sent', có thể truyền lại.");
+            }
+            var respCode = ExtractXmlTag(gw.Body, "MLTDiep");
+            var mcc = ExtractXmlTag(gw.Body, "MCCQT");
+            if (respCode == "204")
+            {
+                var why = ExtractXmlTag(gw.Body, "MTa") ?? ExtractXmlTag(gw.Body, "LDo") ?? "CQT từ chối";
+                inv.Status = InvoiceStatus.Rejected; inv.RejectReason = why;
+                inv.TctChapNhan = "0"; inv.TctMaLoi = "204"; inv.TctLyDo = why;
+                db.Messages.Add(new TranMessage { InvoiceId = inv.Id, NntId = inv.NntId, Type = MsgType.SendInvoice, Dir = MsgDir.In, Code = "204", Text = $"[GATEWAY THẬT] CQT từ chối: {why}" });
+                await db.SaveChangesAsync();
+                return (false, $"CQT từ chối: {why}");
+            }
+            if (respCode == "202" && !string.IsNullOrWhiteSpace(mcc))
+            {
+                inv.Status = InvoiceStatus.Accepted; inv.TctCode = mcc;
+                inv.TctChapNhan = "1"; inv.TctMaLoi = null; inv.TctLyDo = "CQT cấp mã (gateway thật)"; inv.TctCachXuLy = null;
+                db.Messages.Add(new TranMessage { InvoiceId = inv.Id, NntId = inv.NntId, Type = MsgType.SendInvoice, Dir = MsgDir.In, Code = "202", Text = $"[GATEWAY THẬT] CQT cấp mã: {mcc}" });
+                await db.SaveChangesAsync();
+                return (true, $"Cơ quan thuế đã tiếp nhận. Mã tra cứu: {mcc}");
+            }
+            inv.TctChapNhan = null; inv.TctLyDo = $"Đã gửi gateway (HTTP {gw.Status}), chờ phản hồi mã CQT";
+            db.Messages.Add(new TranMessage { InvoiceId = inv.Id, NntId = inv.NntId, Type = MsgType.SendInvoice, Dir = MsgDir.In, Code = gw.Status.ToString(), Text = $"[GATEWAY THẬT] HTTP {gw.Status} — chưa có mã 202/204, chờ CQT phản hồi" });
+            await db.SaveChangesAsync();
+            return (true, $"Đã gửi tới cổng CQT (HTTP {gw.Status}); đang chờ CQT cấp mã (trạng thái Sent).");
+        }
+
+        if (!SimulationAllowed())
+        {
+            inv.TctLyDo = "PENDING_GATEWAY: chưa cấu hình TVAN_GATEWAY_URL và đã tắt mô phỏng (TVAN_ALLOW_SIMULATION=false)";
+            db.Messages.Add(new TranMessage { InvoiceId = inv.Id, NntId = inv.NntId, Type = MsgType.SendInvoice, Dir = MsgDir.Out, Code = "200", Text = "PENDING_GATEWAY — chưa gửi tới CQT" });
+            await db.SaveChangesAsync();
+            return (false, "PENDING_GATEWAY: chưa cấu hình TVAN_GATEWAY_URL nên chưa truyền tới CQT.");
+        }
+        db.Messages.Add(new TranMessage { InvoiceId = inv.Id, NntId = inv.NntId, Type = MsgType.SendInvoice, Dir = MsgDir.Out, Code = "300", Text = $"[MÔ PHỎNG – PENDING_GATEWAY] Gửi HĐ {inv.Symbol}-{inv.No}, tổng {inv.Total:N0}đ" });
+
+        // TCT giả lập kiểm tra hợp lệ (chế độ mô phỏng, KHÔNG phải mã CQT thật)
         string? reject = null;
         if (string.IsNullOrWhiteSpace(inv.BuyerName)) reject = "Thiếu tên người mua";
         else if (inv.Total <= 0) reject = "Tổng tiền không hợp lệ";
@@ -2101,11 +2152,11 @@ public class TvanService(AppDbContext db) : ITvanService
             inv.TctRefNo = $"TCT{DateTime.UtcNow:yyyyMMddHHmmss}{_rng.Next(100, 999)}";
             inv.TctChapNhan = "1";
             inv.TctMaLoi = null;
-            inv.TctLyDo = "Hợp lệ, đã cấp mã CQT";
+            inv.TctLyDo = "[MÔ PHỎNG – PENDING_GATEWAY] Hợp lệ, mã nội bộ mô phỏng (không phải mã CQT thật)";
             inv.TctCachXuLy = null;
-            db.Messages.Add(new TranMessage { InvoiceId = inv.Id, NntId = inv.NntId, Type = MsgType.SendInvoice, Dir = MsgDir.In, Code = "202", Text = $"TCT cấp mã: {inv.TctCode}" });
+            db.Messages.Add(new TranMessage { InvoiceId = inv.Id, NntId = inv.NntId, Type = MsgType.SendInvoice, Dir = MsgDir.In, Code = "202", Text = $"[MÔ PHỎNG] Mã nội bộ: {inv.TctCode}" });
             await db.SaveChangesAsync();
-            return (true, $"Cơ quan thuế đã tiếp nhận. Mã tra cứu: {inv.TctCode}");
+            return (true, $"Cơ quan thuế đã tiếp nhận. Mã tra cứu: {inv.TctCode} (chế độ mô phỏng, chưa cấu hình TVAN_GATEWAY_URL)");
         }
         inv.Status = InvoiceStatus.Rejected; inv.RejectReason = reject;
         inv.TctRefNo = $"TCT{DateTime.UtcNow:yyyyMMddHHmmss}{_rng.Next(100, 999)}";
@@ -2123,11 +2174,26 @@ public class TvanService(AppDbContext db) : ITvanService
         var inv = await db.Invoices.FirstOrDefaultAsync(i => i.Id == invoiceId);
         if (inv == null) return (false, "Không tìm thấy.");
         if (inv.Status != InvoiceStatus.Accepted) return (false, "Chỉ hủy được hóa đơn đã được chấp nhận.");
+        // QĐ 1450: hủy / thông báo sai sót dùng thông điệp mã 300 (04/SS-HDDT); KHÔNG ghi 202.
+        var reason = string.IsNullOrWhiteSpace(inv.DeleteReason) ? "Hủy hóa đơn theo đề nghị của người bán" : inv.DeleteReason!;
+        var nntForXml = await db.Nnts.FirstOrDefaultAsync(n => n.Id == inv.NntId);
+        inv.Nnt ??= nntForXml;
+        var ssXml = BuildErrorNoticeXml(inv, reason, "1");
         inv.Status = InvoiceStatus.Cancelled;
-        db.Messages.Add(new TranMessage { InvoiceId = inv.Id, NntId = inv.NntId, Type = MsgType.CancelInvoice, Dir = MsgDir.Out, Code = "300", Text = "Gửi thông điệp hủy HĐ" });
-        db.Messages.Add(new TranMessage { InvoiceId = inv.Id, NntId = inv.NntId, Type = MsgType.CancelInvoice, Dir = MsgDir.In, Code = "202", Text = "TCT xác nhận hủy" });
+        var digest = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(ssXml)))[..16].ToLowerInvariant();
+        var gwUrl = GwEnv("TVAN_GATEWAY_URL");
+        if (gwUrl == null)
+        {
+            db.Messages.Add(new TranMessage { InvoiceId = inv.Id, NntId = inv.NntId, Type = MsgType.CancelInvoice, Dir = MsgDir.Out, Code = "300", Text = $"PENDING_GATEWAY — 04/SS-HDDT (TDiep 300) đã sinh, chưa gửi CQT · sha256={digest}" });
+            await db.SaveChangesAsync();
+            return (true, "Đã hủy hóa đơn (thông báo tới cơ quan thuế). PENDING_GATEWAY: đã sinh 04/SS-HDDT mã 300 nhưng chưa cấu hình TVAN_GATEWAY_URL nên chưa gửi CQT.");
+        }
+        db.Messages.Add(new TranMessage { InvoiceId = inv.Id, NntId = inv.NntId, Type = MsgType.CancelInvoice, Dir = MsgDir.Out, Code = "300", Text = $"[GATEWAY THẬT] POST 04/SS-HDDT (TDiep 300) · sha256={digest}" });
+        var gw = await PostGatewayAsync(gwUrl, ssXml, $"TD300_{inv.Id}_{DateTime.UtcNow:yyyyMMddHHmmss}");
+        var rc = gw.Ok ? ExtractXmlTag(gw.Body, "MLTDiep") : null;
+        db.Messages.Add(new TranMessage { InvoiceId = inv.Id, NntId = inv.NntId, Type = MsgType.CancelInvoice, Dir = MsgDir.In, Code = rc ?? (gw.Status > 0 ? gw.Status.ToString() : "GW_ERR"), Text = gw.Ok ? $"[GATEWAY THẬT] HTTP {gw.Status} phản hồi CQT" : $"[GATEWAY THẬT] Lỗi HTTP {gw.Status}: {gw.Error}" });
         await db.SaveChangesAsync();
-        return (true, "Đã hủy hóa đơn (thông báo tới cơ quan thuế).");
+        return (true, gw.Ok ? "Đã hủy hóa đơn và gửi 04/SS-HDDT (mã 300) tới cổng CQT." : $"Đã hủy hóa đơn nội bộ nhưng gửi cổng CQT lỗi: {gw.Error}");
     }
 
     public Task<List<TranMessage>> MessagesAsync(int invoiceId) =>
@@ -2213,13 +2279,33 @@ public class TvanService(AppDbContext db) : ITvanService
             LastAttemptAt = DateTime.UtcNow
         };
 
-        ApplyHiloResponseOutcome(item, inv, expectedCode, actor);
+        var realGw = await ApplyHiloGatewayAsync(item, inv, signedXml, actor, hiloEndpoint);
+        if (!realGw)
+        {
+            if (!SimulationAllowed())
+            {
+                item.Status = "PENDING_GATEWAY";
+                item.ResponseCode = "";
+                item.ResponseDetail = "PENDING_GATEWAY: chưa cấu hình HILO_API_URL, mô phỏng đã tắt — chưa gửi tới Hilo/CQT";
+                item.NextRetryAt = null;
+            }
+            else
+            {
+                ApplyHiloResponseOutcome(item, inv, expectedCode, actor);
+                item.ResponseDetail = "[MÔ PHỎNG – PENDING_GATEWAY] " + item.ResponseDetail;
+            }
+        }
         db.TvanTransmissionQueue.Add(item);
         await db.SaveChangesAsync();
 
-        var summaryMsg = expectedCode == "204"
-            ? $"Hilo CQT trả mã 204 — Đã đưa vào hàng đợi Retry ({item.NextRetryAt:HH:mm:ss} UTC)."
-            : $"Đã truyền Hilo CQT UAT thành công (Mã {item.ResponseCode} · XAdES-BES {(sigValid ? "Hợp lệ" : "Lỗi")}).";
+        var tag = realGw ? "[GATEWAY THẬT] " : (item.Status == "PENDING_GATEWAY" ? "" : "[MÔ PHỎNG – PENDING_GATEWAY] ");
+        var summaryMsg = item.Status == "PENDING_GATEWAY"
+            ? "PENDING_GATEWAY: chưa cấu hình HILO_API_URL — chưa truyền Hilo/CQT."
+            : item.ResponseCode == "204"
+                ? $"{tag}Hilo CQT trả mã 204 — Đã đưa vào hàng đợi Retry ({item.NextRetryAt:HH:mm:ss} UTC)."
+                : item.Status == "SENT"
+                    ? $"{tag}Đã gửi Hilo/CQT, chờ mã phản hồi nghiệp vụ."
+                    : $"{tag}Đã truyền Hilo CQT (Mã {item.ResponseCode} · XAdES-BES {(sigValid ? "Hợp lệ" : "Lỗi")}).";
         return (true, summaryMsg, item);
     }
 
@@ -2252,7 +2338,12 @@ public class TvanService(AppDbContext db) : ITvanService
             _ => (inv != null && string.IsNullOrWhiteSpace(inv.BuyerName)) ? "204" : "202"
         };
 
-        ApplyHiloResponseOutcome(item, inv, targetCode, actor);
+        var retryReal = inv != null && await ApplyHiloGatewayAsync(item, inv, BuildInvoiceXml(inv), actor, null);
+        if (!retryReal)
+        {
+            ApplyHiloResponseOutcome(item, inv, targetCode, actor);
+            item.ResponseDetail = "[MÔ PHỎNG – PENDING_GATEWAY] " + item.ResponseDetail;
+        }
         await db.SaveChangesAsync();
         return (item.Status == "ACCEPTED", $"Retry lần {item.AttemptCount}: {item.ResponseDetail}", item);
     }
@@ -2272,6 +2363,90 @@ public class TvanService(AppDbContext db) : ITvanService
             else failed++;
         }
         return (pending.Count, accepted, failed, pending);
+    }
+
+    // ===== P0-5: truyền nhận thật tới cổng CQT / Hilo / EFY =====
+    private static readonly HttpClient _gwHttp = new() { Timeout = TimeSpan.FromSeconds(30) };
+
+    private sealed record GatewayResult(bool Ok, int Status, string Body, string? Error);
+
+    private static string? GwEnv(string key)
+    {
+        var v = Environment.GetEnvironmentVariable(key);
+        return string.IsNullOrWhiteSpace(v) ? null : v.Trim();
+    }
+
+    /// <summary>Mô phỏng chỉ được phép khi chưa cấu hình cổng; đặt TVAN_ALLOW_SIMULATION=false để tắt hẳn.</summary>
+    private static bool SimulationAllowed()
+    {
+        var v = GwEnv("TVAN_ALLOW_SIMULATION");
+        return !(string.Equals(v, "false", StringComparison.OrdinalIgnoreCase) || v == "0");
+    }
+
+    private static string? ExtractXmlTag(string? body, string tag)
+    {
+        if (string.IsNullOrWhiteSpace(body)) return null;
+        var m = Regex.Match(body, $"<(?:[\\w-]+:)?{Regex.Escape(tag)}>\\s*([^<]*?)\\s*</", RegexOptions.CultureInvariant);
+        return m.Success && m.Groups[1].Value.Length > 0 ? m.Groups[1].Value : null;
+    }
+
+    private static async Task<GatewayResult> PostGatewayAsync(string url, string xml, string mtdiep)
+    {
+        try
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Post, url)
+            {
+                Content = new StringContent(xml, Encoding.UTF8, "application/xml")
+            };
+            req.Headers.TryAddWithoutValidation("X-MTDiep", mtdiep);
+            var token = GwEnv("TVAN_GATEWAY_TOKEN");
+            if (token != null) req.Headers.TryAddWithoutValidation("Authorization", "Bearer " + token);
+            using var resp = await _gwHttp.SendAsync(req);
+            var body = await resp.Content.ReadAsStringAsync();
+            return new GatewayResult(resp.IsSuccessStatusCode, (int)resp.StatusCode, body,
+                resp.IsSuccessStatusCode ? null : $"{resp.ReasonPhrase}: {(body.Length > 300 ? body[..300] : body)}");
+        }
+        catch (Exception ex)
+        {
+            return new GatewayResult(false, 0, "", ex.Message);
+        }
+    }
+
+    /// <summary>Gửi thật tới Hilo/CQT khi HILO_API_URL được cấu hình. Trả false nếu chưa cấu hình (dùng mô phỏng / PENDING_GATEWAY).</summary>
+    private async Task<bool> ApplyHiloGatewayAsync(TvanTransmissionQueueItem item, Invoice? inv, string signedXml, string? actor, string? endpointOverride)
+    {
+        var apiUrl = GwEnv("HILO_API_URL");
+        if (apiUrl == null) return false;
+        var url = string.IsNullOrWhiteSpace(endpointOverride) ? apiUrl : endpointOverride.Trim();
+        item.HiloEndpoint = url;
+        var gw = await PostGatewayAsync(url, signedXml, item.MTDiep);
+        if (!gw.Ok)
+        {
+            ApplyHiloResponseOutcome(item, inv, "204", actor);
+            item.LastHttpStatus = gw.Status;
+            item.LastError = $"HTTP {gw.Status}: {gw.Error}";
+            item.ResponseDetail = $"[GATEWAY THẬT] {item.LastError} — {item.Status} (lần {item.AttemptCount}/{item.MaxAttempts})";
+            return true;
+        }
+        var code = ExtractXmlTag(gw.Body, "MLTDiep");
+        var mcc = ExtractXmlTag(gw.Body, "MCCQT");
+        var knownCode = code is "202" or "203" or "204" or "301";
+        var awaitingMcc = code == "202" && inv != null && string.IsNullOrWhiteSpace(mcc) && string.IsNullOrWhiteSpace(inv.TctCode);
+        if (!knownCode || awaitingMcc)
+        {
+            item.ResponseCode = "";
+            item.Status = "SENT";
+            item.NextRetryAt = null;
+            item.LastError = null;
+            item.LastHttpStatus = gw.Status;
+            item.ResponseDetail = $"[GATEWAY THẬT] HTTP {gw.Status} — chưa có mã phản hồi nghiệp vụ hợp lệ, chờ CQT";
+            return true;
+        }
+        if (code == "202" && inv != null && !string.IsNullOrWhiteSpace(mcc)) inv.TctCode = mcc;
+        ApplyHiloResponseOutcome(item, inv, code!, actor);
+        item.LastHttpStatus = gw.Status;
+        item.ResponseDetail = "[GATEWAY THẬT] " + item.ResponseDetail;
+        return true;
     }
 
     private void ApplyHiloResponseOutcome(TvanTransmissionQueueItem item, Invoice? inv, string code, string? actor)
@@ -5756,6 +5931,15 @@ public class TvanService(AppDbContext db) : ITvanService
         });
     }
 
+    /// <summary>SignedXml cho phép Reference "#xades-signed-props" trỏ vào SignedProperties nằm trong ds:Object (chưa gắn vào document khi ký).</summary>
+    private sealed class XadesSignedXml(XmlDocument document) : SignedXml(document)
+    {
+        public XmlElement? SignedProps { get; set; }
+
+        public override XmlElement? GetIdElement(XmlDocument? doc, string id) =>
+            id == "xades-signed-props" && SignedProps != null ? SignedProps : base.GetIdElement(doc, id);
+    }
+
     private static string SignXmlWithXAdesBes(string unsignedXml, string caSerial, string? caSubject, DateTime signTime)
     {
         var doc = new XmlDocument { PreserveWhitespace = true };
@@ -5764,7 +5948,7 @@ public class TvanService(AppDbContext db) : ITvanService
         var cert = GetOrCreateSigningCert(caSerial, caSubject);
         var rsaKey = cert.GetRSAPrivateKey() ?? throw new InvalidOperationException("Không thể khởi tạo khóa ký RSA.");
 
-        var signedXml = new SignedXml(doc) { SigningKey = rsaKey };
+        var signedXml = new XadesSignedXml(doc) { SigningKey = rsaKey };
         if (signedXml.Signature != null) signedXml.Signature.Id = "sig-nban";
         if (signedXml.SignedInfo != null)
         {
@@ -5797,10 +5981,22 @@ public class TvanService(AppDbContext db) : ITvanService
         var dataObject = new DataObject { Data = xadesDoc.ChildNodes };
         signedXml.AddObject(dataObject);
 
+        // XAdES-BES: Reference thứ 2 ký trực tiếp SignedProperties (#xades-signed-props), RSA-SHA256 + Exc-C14N.
+        signedXml.SignedProps = (XmlElement)xadesDoc.DocumentElement!.FirstChild!;
+        var propsRef = new Reference("#xades-signed-props")
+        {
+            DigestMethod = SignedXml.XmlDsigSHA256Url,
+            Type = "http://uri.etsi.org/01903#SignedProperties"
+        };
+        propsRef.AddTransform(new XmlDsigExcC14NTransform());
+        signedXml.AddReference(propsRef);
+
         signedXml.ComputeSignature();
         var sigElem = signedXml.GetXml();
 
-        var nbanNode = doc.SelectSingleNode("/TDiep/DLieu/HDon/DSCKS/NBan") ?? doc.DocumentElement;
+        var nbanNode = doc.SelectSingleNode("/TDiep/DLieu/HDon/DSCKS/NBan")
+            ?? doc.SelectSingleNode("/TDiep/DLieu/TBao/DSCKS/NNT")
+            ?? doc.DocumentElement;
         nbanNode?.AppendChild(doc.ImportNode(sigElem, true));
         return doc.OuterXml;
     }
@@ -5824,6 +6020,73 @@ public class TvanService(AppDbContext db) : ITvanService
         }
     }
 
+    // TT78 2.1.0: TChat 1=Hàng hóa/DV, 2=Khuyến mại, 3=Chiết khấu thương mại, 4=Ghi chú/diễn giải, 5=Hàng hóa đặc trưng
+    private static string MapTChat(string? dtlType) => (dtlType ?? "").Trim().ToUpperInvariant() switch
+    {
+        "PROMOTION" => "2",
+        "DISCOUNT" => "3",
+        "NOTES" => "4",
+        "VEHICLE" or "TRANSPORT" or "DIGITALTRANSPORT" => "5",
+        _ => "1"
+    };
+
+    // TT78 2.1.0: TSuat dạng "10%", "8%", "5%", "0%", "KCT", "KKKNT", "KHAC:x%"
+    private static string MapTSuat(string? vatCode)
+    {
+        var c = (vatCode ?? "").Trim().ToUpperInvariant();
+        switch (c)
+        {
+            case "VAT10": return "10%";
+            case "VAT8": return "8%";
+            case "VAT5": return "5%";
+            case "VAT0": return "0%";
+            case "VATNULL": case "KCT": return "KCT";
+            case "KKKNT": return "KKKNT";
+        }
+        var m = Regex.Match(c, @"^VAT(\d+(?:[.,]\d+)?)$");
+        return m.Success ? $"KHAC:{m.Groups[1].Value.Replace(',', '.')}%" : "KCT";
+    }
+
+    // TTHDLQuan: thông tin hóa đơn liên quan — chỉ khi thay thế (TCHDon=1) hoặc điều chỉnh (TCHDon=2)
+    private static string BuildTthdLquan(Invoice inv)
+    {
+        static string X(string? v) => System.Security.SecurityElement.Escape(v ?? "") ?? "";
+        var tc = inv.SourceInvoiceCode switch
+        {
+            SourceInvoiceCodes.Replace => "1",
+            SourceInvoiceCodes.Adjust => "2",
+            _ => null
+        };
+        if (tc == null) return "";
+        return $"<TTHDLQuan><TCHDon>{tc}</TCHDon><LHDCLQuan>1</LHDCLQuan><KHMSHDCLQuan>{X(inv.FormNo ?? "1")}</KHMSHDCLQuan><KHHDCLQuan>{X(inv.Symbol)}</KHHDCLQuan><SHDCLQuan>{X(inv.InvoiceNoRoot ?? inv.RefNo)}</SHDCLQuan><NLHDCLQuan>{inv.IssuedDate:yyyy-MM-dd}</NLHDCLQuan><GChu>{X(inv.DeleteReason)}</GChu></TTHDLQuan>";
+    }
+
+    /// <summary>
+    /// Sinh XML thông báo 04/SS-HDDT (TDiep MLTDiep=300, có DSHDon/HDon/LDo), validate bằng XDocument.Parse rồi ký XAdES-BES.
+    /// loaiTBao: "1" = hủy, "2" = điều chỉnh, "3" = thay thế, "4" = giải trình.
+    /// </summary>
+    public string BuildErrorNoticeXml(Invoice inv, string reason, string loaiTBao = "1")
+    {
+        static string X(string? v) => System.Security.SecurityElement.Escape(v ?? "") ?? "";
+        var now = DateTime.UtcNow;
+        var mst = inv.Nnt?.Mst ?? "";
+        var mtd = $"TD300_{inv.Id}_{now:yyyyMMddHHmmss}";
+        var caSerial = inv.SerialNumberCa ?? inv.Nnt?.CaNumber ?? "54010102030405060708090A0B0C";
+        var sb = new StringBuilder();
+        sb.Append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<TDiep>\n");
+        sb.Append($"  <TTChung><PBan>2.1.0</PBan><MNGui>{X(mst)}</MNGui><MNNhan>TCT</MNNhan><MLTDiep>300</MLTDiep><MTDiep>{X(mtd)}</MTDiep><MTDTChieu></MTDTChieu><SLuong>1</SLuong></TTChung>\n");
+        sb.Append("  <DLieu><TBao><DLTBao>");
+        sb.Append($"<PBan>2.1.0</PBan><MSo>04/SS-HDDT</MSo><Ten>Thông báo về hóa đơn điện tử có sai sót</Ten><Loai>{X(loaiTBao)}</Loai><So>{X(mtd)}</So>");
+        sb.Append($"<NTBCCQT>{inv.IssuedDate:yyyy-MM-dd}</NTBCCQT><MCQT>{X(inv.TctCode)}</MCQT><MST>{X(mst)}</MST><TNNT>{X(inv.Nnt?.Name)}</TNNT><DDanh>{X(inv.Nnt?.Address)}</DDanh><NTBao>{now:yyyy-MM-dd}</NTBao>");
+        sb.Append("<DSHDon><HDon>");
+        sb.Append($"<STT>1</STT><MCQHQT>{X(inv.TctCode)}</MCQHQT><KHMSHDon>{X(inv.FormNo ?? "1")}</KHMSHDon><KHHDon>{X(inv.Symbol)}</KHHDon><SHDon>{X(inv.No)}</SHDon><Ngay>{inv.IssuedDate:yyyy-MM-dd}</Ngay><LADHDDT>1</LADHDDT><TCTBao>{X(loaiTBao)}</TCTBao><LDo>{X(reason)}</LDo>");
+        sb.Append("</HDon></DSHDon></DLTBao>");
+        sb.Append($"<DSCKS><NNT><SerialNumber>{X(caSerial)}</SerialNumber></NNT></DSCKS></TBao></DLieu>\n</TDiep>");
+        var raw = sb.ToString();
+        System.Xml.Linq.XDocument.Parse(raw); // validate well-formed — ném XmlException nếu sai
+        return SignXmlWithXAdesBes(raw, caSerial, inv.Nnt?.Name, now);
+    }
+
     public string BuildInvoiceXml(Invoice inv)
     {
         static string X(string? v) => System.Security.SecurityElement.Escape(v ?? "") ?? "";
@@ -5838,7 +6101,7 @@ public class TvanService(AppDbContext db) : ITvanService
         sb.Append("<TDiep>\n");
         sb.Append($"  <TTChung><PBan>2.1.0</PBan><MNGui>{X(inv.Nnt?.Mst)}</MNGui><MNNhan>TCT</MNNhan><MLTDiep>{mlTDiep}</MLTDiep><MTDiep>{X(maTDiep)}</MTDiep><MTDTChieu>{X(inv.TctRefNo)}</MTDTChieu><SLuong>1</SLuong></TTChung>\n");
         sb.Append("  <DLieu>\n    <HDon>\n      <DLHDon>\n");
-        sb.Append($"        <TTChung><PBan>2.1.0</PBan><THDon>{X(inv.InvoiceType == "02GTTT" ? "HÓA ĐƠN BÁN HÀNG" : "HÓA ĐƠN GIÁ TRỊ GIA TĂNG")}</THDon><KHMSHDon>{X(inv.FormNo ?? "1")}</KHMSHDon><KHHDon>{X(inv.Symbol)}</KHHDon><SHDon>{X(inv.No)}</SHDon><NLap>{inv.IssuedDate:yyyy-MM-dd}</NLap><DVTTe>{X(inv.CurrencyCode)}</DVTTe><TGia>{inv.CurrencyRate:0.####}</TGia><HTTToan>{X(inv.PaymentMethodCode)}</HTTToan><MCCQT>{X(inv.TctCode)}</MCCQT><TTKhac><TTin><TTruong>InvoiceCode</TTruong><DLieu>{X(inv.InvoiceCode)}</DLieu></TTin><TTin><TTruong>SourceInvoiceCode</TTruong><DLieu>{X(inv.SourceInvoiceCode)}</DLieu></TTin><TTin><TTruong>HiloCqtReady</TTruong><DLieu>TT78-2.1.0-XADES-BES</DLieu></TTin></TTKhac></TTChung>\n");
+        sb.Append($"        <TTChung><PBan>2.1.0</PBan><THDon>{X(inv.InvoiceType == "02GTTT" ? "HÓA ĐƠN BÁN HÀNG" : "HÓA ĐƠN GIÁ TRỊ GIA TĂNG")}</THDon><KHMSHDon>{X(inv.FormNo ?? "1")}</KHMSHDon><KHHDon>{X(inv.Symbol)}</KHHDon><SHDon>{X(inv.No)}</SHDon><NLap>{inv.IssuedDate:yyyy-MM-dd}</NLap><DVTTe>{X(inv.CurrencyCode)}</DVTTe><TGia>{inv.CurrencyRate:0.####}</TGia><HTTToan>{X(inv.PaymentMethodCode)}</HTTToan>{BuildTthdLquan(inv)}<MCCQT>{X(inv.TctCode)}</MCCQT><TTKhac><TTin><TTruong>InvoiceCode</TTruong><DLieu>{X(inv.InvoiceCode)}</DLieu></TTin><TTin><TTruong>SourceInvoiceCode</TTruong><DLieu>{X(inv.SourceInvoiceCode)}</DLieu></TTin><TTin><TTruong>HiloCqtReady</TTruong><DLieu>TT78-2.1.0-XADES-BES</DLieu></TTin></TTKhac></TTChung>\n");
         sb.Append("        <NDHDon>\n");
         sb.Append($"          <NBan><Ten>{X(inv.Nnt?.Name)}</Ten><MST>{X(inv.Nnt?.Mst)}</MST><DChi>{X(inv.Nnt?.Address)}</DChi><SDThoai>{X(inv.Nnt?.NntPhone ?? inv.Nnt?.ContactPhone)}</SDThoai><DCTDTu>{X(inv.Nnt?.Email)}</DCTDTu><STKNHang>{X(inv.Nnt?.AccNo)}</STKNHang><TNHang>{X(inv.Nnt?.BankName)}</TNHang></NBan>\n");
         sb.Append($"          <NMua><Ten>{X(inv.BuyerName)}</Ten><MST>{X(inv.BuyerMst)}</MST><DChi>{X(inv.BuyerAddress)}</DChi><HVTNMHang>{X(inv.CustomerNntBuyerName ?? inv.BuyerName)}</HVTNMHang><SDThoai>{X(inv.CustomerNntPhone)}</SDThoai><DCTDTu>{X(inv.EmailSend ?? inv.CustomerNntEmail)}</DCTDTu><STKNHang>{X(inv.CustomerNntAccNo)}</STKNHang><TNHang>{X(inv.CustomerNntBankName)}</TNHang>");
@@ -5850,10 +6113,17 @@ public class TvanService(AppDbContext db) : ITvanService
         sb.Append("          <DSHHDVu>\n");
         foreach (var d in inv.Details.OrderBy(x => x.Idx))
         {
-            sb.Append($"            <HHDVu><TChat>{X(d.InvoiceDtlType)}</TChat><STT>{d.Stt}</STT><MHHDVu>{X(d.SpecCode)}</MHHDVu><THHDVu>{X(d.SpecName)}</THHDVu><DVTinh>{X(d.UnitName ?? d.UnitCode)}</DVTinh><SLuong>{d.Qty:0.####}</SLuong><DGia>{d.UnitPrice:0.##}</DGia><TLCKhau>{d.DiscountRate:0.##}</TLCKhau><STCKhau>{d.ValDiscount:0.##}</STCKhau><ThTien>{d.ValInvoice:0.##}</ThTien><TSuat>{X(d.VatRateCode)}</TSuat><TThue>{d.ValTax:0.##}</TThue></HHDVu>\n");
+            sb.Append($"            <HHDVu><TChat>{MapTChat(d.InvoiceDtlType)}</TChat><STT>{d.Stt}</STT><MHHDVu>{X(d.SpecCode)}</MHHDVu><THHDVu>{X(d.SpecName)}</THHDVu><DVTinh>{X(d.UnitName ?? d.UnitCode)}</DVTinh><SLuong>{d.Qty:0.####}</SLuong><DGia>{d.UnitPrice:0.##}</DGia><TLCKhau>{d.DiscountRate:0.##}</TLCKhau><STCKhau>{d.ValDiscount:0.##}</STCKhau><ThTien>{d.ValInvoice:0.##}</ThTien><TSuat>{MapTSuat(d.VatRateCode)}</TSuat><TThue>{d.ValTax:0.##}</TThue></HHDVu>\n");
         }
         sb.Append("          </DSHHDVu>\n");
-        sb.Append($"          <TToan><TgTCThue>{inv.Amount:0.##}</TgTCThue><TgTThue>{inv.VatAmount:0.##}</TgTThue><TgTTTBSo>{inv.Total:0.##}</TgTTTBSo><TgTTTBChu>{X(amountWords)}</TgTTTBChu></TToan>\n");
+        var rateGroups = inv.Details.GroupBy(x => MapTSuat(x.VatRateCode)).ToList();
+        sb.Append("          <TToan><THTTLTSuat>");
+        if (rateGroups.Count == 0)
+            sb.Append($"<LTSuat><TSuat>{MapTSuat($"VAT{inv.VatRate:0}")}</TSuat><ThTien>{inv.Amount:0.##}</ThTien><TThue>{inv.VatAmount:0.##}</TThue></LTSuat>");
+        foreach (var g in rateGroups)
+            sb.Append($"<LTSuat><TSuat>{g.Key}</TSuat><ThTien>{g.Sum(x => x.ValInvoice):0.##}</ThTien><TThue>{g.Sum(x => x.ValTax):0.##}</TThue></LTSuat>");
+        sb.Append("</THTTLTSuat>");
+        sb.Append($"<TgTCThue>{inv.Amount:0.##}</TgTCThue><TgTThue>{inv.VatAmount:0.##}</TgTThue><TgTTTBSo>{inv.Total:0.##}</TgTTTBSo><TgTTTBChu>{X(amountWords)}</TgTTTBChu></TToan>\n");
         sb.Append("        </NDHDon>\n      </DLHDon>\n");
         sb.Append($"      <DSCKS><NBan><SerialNumber>{X(caSerial)}</SerialNumber><SigningTime>{signDate:yyyy-MM-ddTHH:mm:ssZ}</SigningTime><Issuer>{X(inv.Nnt?.CaOrg ?? "VinaTVAN CA")}</Issuer></NBan></DSCKS>\n");
         sb.Append("    </HDon>\n  </DLieu>\n</TDiep>");

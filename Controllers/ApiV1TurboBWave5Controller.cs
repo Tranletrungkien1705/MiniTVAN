@@ -8,6 +8,7 @@ namespace MiniTVAN.Controllers;
 /// API v1 cho 11 màn port 1:1 Turbo-B Wave 5 (SendMail*, ShowAllInvoiceTempGroup, Hist_RegisterServices/Template, NVAT &amp; MauDong_*).
 /// </summary>
 [ApiController]
+[Microsoft.AspNetCore.Authorization.Authorize]
 [Route("api/v1")]
 [Produces("application/json")]
 public class ApiV1TurboBWave5Controller(ITurboBWave5Service w5, ITurboBWave4Service w4) : ControllerBase
