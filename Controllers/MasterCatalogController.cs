@@ -89,7 +89,7 @@ public class MasterCatalogController(AppDbContext db) : ControllerBase
             [new("groupCode", "Mã nhóm", Required: true), new("groupName", "Tên nhóm quyền", Required: true), new("mst", "MST", DefaultVal: "0101243150"), new("flagActive", "Trạng thái", DefaultVal: "1")]),
         new("sys-user", "Tài khoản người dùng (Sys_User)", "Sys_User", "Sys_User/ChangePassword.cshtml; ShowPopupChangePassword.cshtml; ShowPopupChangePasswordCheckOld.cshtml",
             [new("userCode", "Tài khoản"), new("userName", "Họ và tên"), new("eMail", "Email"), new("phoneNo", "Điện thoại"), new("mst", "MST"), new("departmentCode", "Phòng ban"), new("flagSysAdmin", "Admin"), new("flagActive", "Trạng thái")],
-            [new("userCode", "Tài khoản (UserCode)", Required: true), new("userName", "Họ và tên", Required: true), new("password", "Mật khẩu", DefaultVal: "123456"), new("eMail", "Email"), new("phoneNo", "Điện thoại"), new("mst", "MST", DefaultVal: "0101243150"), new("departmentCode", "Phòng ban", DefaultVal: "IT"), new("position", "Chức vụ"), new("flagSysAdmin", "Admin (1/0)", DefaultVal: "0"), new("flagActive", "Trạng thái", DefaultVal: "1")]),
+            [new("userCode", "Tài khoản (UserCode)", Required: true), new("userName", "Họ và tên", Required: true), new("password", "Mật khẩu (≥ 8 ký tự)", Required: true), new("eMail", "Email"), new("phoneNo", "Điện thoại"), new("mst", "MST", Required: true), new("departmentCode", "Phòng ban", DefaultVal: "IT"), new("position", "Chức vụ"), new("flagSysAdmin", "Admin (1/0)", DefaultVal: "0"), new("flagActive", "Trạng thái", DefaultVal: "1")]),
         new("sys-access", "Phân quyền chức năng (Sys_Access)", "Sys_Access", "Sys_Access/GetFunction.cshtml; ShowDetailData.cshtml",
             [new("groupCode", "Mã nhóm"), new("objectCode", "Mã chức năng / Menu"), new("logLUDTimeUTC", "Cập nhật lúc"), new("logLUBy", "Người cập nhật")],
             [new("groupCode", "Mã nhóm", Required: true, DefaultVal: "GRP_ADMIN"), new("objectCode", "Mã chức năng / Menu", Required: true)]),
@@ -628,8 +628,13 @@ public class MasterCatalogController(AppDbContext db) : ControllerBase
                     return (false, "Cần nhập Tài khoản và Họ tên.", 0);
                 if (await db.SysUserAccounts.AnyAsync(x => x.UserCode == code))
                     return (false, $"Tài khoản '{code}' đã tồn tại.", 0);
-                var pwd = SNull(b, "password") ?? "123456";
-                var e = new SysUserAccount { UserCode = code, UserName = name, UserPasswordHash = TurboBService.HashPassword(pwd), EMail = SNull(b, "eMail") ?? code, PhoneNo = SNull(b, "phoneNo"), MST = SNull(b, "mst") ?? "0101243150", DepartmentCode = SNull(b, "departmentCode"), Position = SNull(b, "position"), FlagSysAdmin = SNull(b, "flagSysAdmin") ?? "0", FlagActive = SNull(b, "flagActive") ?? "1", LogLUDTimeUTC = nowStr, LogLUBy = actor };
+                var pwd = SNull(b, "password");
+                if (string.IsNullOrWhiteSpace(pwd) || pwd.Length < 8)
+                    return (false, "Cần nhập Mật khẩu (tối thiểu 8 ký tự).", 0);
+                var userMst = SNull(b, "mst");
+                if (string.IsNullOrWhiteSpace(userMst))
+                    return (false, "Cần nhập MST đơn vị.", 0);
+                var e = new SysUserAccount { UserCode = code, UserName = name, UserPasswordHash = TurboBService.HashPassword(pwd), EMail = SNull(b, "eMail") ?? code, PhoneNo = SNull(b, "phoneNo"), MST = userMst, DepartmentCode = SNull(b, "departmentCode"), Position = SNull(b, "position"), FlagSysAdmin = SNull(b, "flagSysAdmin") ?? "0", FlagActive = SNull(b, "flagActive") ?? "1", LogLUDTimeUTC = nowStr, LogLUBy = actor };
                 db.SysUserAccounts.Add(e);
                 await db.SaveChangesAsync();
                 return (true, $"Đã thêm tài khoản '{code}'.", e.Id);

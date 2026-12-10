@@ -13,18 +13,21 @@ import { Flash } from '../components/UiKit'
  * @param {{ onLoginSuccess: (user: object) => void, ssoInfo?: object }} props
  */
 export default function LoginPage({ onLoginSuccess, ssoInfo }) {
-  const [userCodeLogin, setUserCodeLogin] = useState('admin@dongdo.vn')
-  const [passwordLogin, setPasswordLogin] = useState('123456')
+  const [userCodeLogin, setUserCodeLogin] = useState('')
+  const [passwordLogin, setPasswordLogin] = useState('')
   const [showPass, setShowPass] = useState(false)
   const [rememberMe, setRememberMe] = useState(true)
   const [loading, setLoading] = useState(false)
   const [msg, setMsg] = useState(null)
 
-  const ssoAuthority = (ssoInfo?.ssoAuthority || 'https://minisso.onrender.com').replace(/\/$/, '')
+  // P0: form đăng nhập nội bộ chỉ bật ở build dev; production chỉ dùng SSO.
+  const allowLocalLogin = !!import.meta.env?.DEV
+
+  const ssoAuthority = (ssoInfo?.ssoAuthority || '').replace(/\/$/, '')
   const returnTo = typeof window !== 'undefined' ? `${window.location.pathname}${window.location.search}` || '/' : '/'
   const ssoLoginHref = `/api/auth/sso/login?returnTo=${encodeURIComponent(returnTo)}`
-  const ssoRegisterHref = ssoInfo?.ssoRegisterUrl || `${ssoAuthority}/register`
-  const ssoPortalHref = ssoInfo?.ssoPortalUrl || `${ssoAuthority}/portal`
+  const ssoRegisterHref = ssoInfo?.ssoRegisterUrl || (ssoAuthority ? `${ssoAuthority}/register` : '')
+  const ssoPortalHref = ssoInfo?.ssoPortalUrl || (ssoAuthority ? `${ssoAuthority}/portal` : '')
 
   const handleLocalLogin = async (e) => {
     e.preventDefault()
@@ -35,7 +38,7 @@ export default function LoginPage({ onLoginSuccess, ssoInfo }) {
         userCode: res.userCode || userCodeLogin,
         userName: res.userName || userCodeLogin,
         email: res.email || res.userCode || userCodeLogin,
-        mst: res.mst || '0101243150',
+        mst: res.mst || '',
         roles: res.roles || ['Vận hành TVAN'],
       }
       localStorage.setItem('tvan_user', JSON.stringify(user))
@@ -71,15 +74,26 @@ export default function LoginPage({ onLoginSuccess, ssoInfo }) {
           </a>
 
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 12.5 }}>
-            <a href={ssoRegisterHref} target="_blank" rel="noreferrer" style={{ color: 'var(--brand)', fontWeight: 600 }}>
-              Đăng ký tài khoản mới →
-            </a>
-            <a href={ssoPortalHref} className="muted" style={{ textDecoration: 'none' }}>
-              ← Cổng Ứng dụng VinaCore
-            </a>
+            {ssoRegisterHref && (
+              <a href={ssoRegisterHref} target="_blank" rel="noreferrer" style={{ color: 'var(--brand)', fontWeight: 600 }}>
+                Đăng ký tài khoản mới →
+              </a>
+            )}
+            {ssoPortalHref && (
+              <a href={ssoPortalHref} className="muted" style={{ textDecoration: 'none' }}>
+                ← Cổng Ứng dụng VinaCore
+              </a>
+            )}
           </div>
         </div>
 
+        <div style={{ marginTop: 12 }}>
+          <Link to="/lookup" className="btn gray xs" style={{ textDecoration: 'none' }}>
+            Tra cứu HĐ (Không cần ĐN)
+          </Link>
+        </div>
+
+        {allowLocalLogin && (
         <details style={{ marginTop: 16, paddingTop: 12, borderTop: '1px solid var(--border)' }}>
           <summary className="muted" style={{ cursor: 'pointer', fontSize: 12.5, fontWeight: 600 }}>
             Đăng nhập nội bộ (Tài khoản cục bộ VinaTVAN)
@@ -93,7 +107,6 @@ export default function LoginPage({ onLoginSuccess, ssoInfo }) {
                 name="userCodeLogin"
                 value={userCodeLogin}
                 onChange={e => setUserCodeLogin(e.target.value)}
-                placeholder="admin@dongdo.vn"
                 required
               />
             </div>
@@ -106,7 +119,7 @@ export default function LoginPage({ onLoginSuccess, ssoInfo }) {
                   type={showPass ? 'text' : 'password'}
                   value={passwordLogin}
                   onChange={e => setPasswordLogin(e.target.value)}
-                  placeholder="123456"
+                  autoComplete="current-password"
                   required
                   style={{ paddingRight: 40 }}
                 />
@@ -135,29 +148,8 @@ export default function LoginPage({ onLoginSuccess, ssoInfo }) {
             </button>
           </form>
 
-          <div style={{ marginTop: 12 }}>
-            <div className="muted" style={{ fontSize: 11.5, marginBottom: 6 }}>Tài khoản mẫu:</div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-              <button
-                type="button"
-                className="btn gray xs"
-                onClick={() => { setUserCodeLogin('admin@dongdo.vn'); setPasswordLogin('123456') }}
-              >
-                Admin Đông Đô
-              </button>
-              <button
-                type="button"
-                className="btn gray xs"
-                onClick={() => { setUserCodeLogin('ketoan@dongdo.vn'); setPasswordLogin('123456') }}
-              >
-                Kế toán Thuế
-              </button>
-              <Link to="/lookup" className="btn gray xs" style={{ textDecoration: 'none' }}>
-                Tra cứu HĐ (Không cần ĐN)
-              </Link>
-            </div>
-          </div>
         </details>
+        )}
       </div>
     </div>
   )

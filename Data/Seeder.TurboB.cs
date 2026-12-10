@@ -79,7 +79,12 @@ public static partial class Seeder
 
         if (!await db.SysUserAccounts.AnyAsync())
         {
-            var defaultHash = TurboBService.HashPassword("123456");
+            // P0: không hard-code mật khẩu seed. Lấy từ biến môi trường TVAN_SEED_PASSWORD;
+            // nếu thiếu thì sinh ngẫu nhiên (không ai biết) -> tài khoản chỉ đăng nhập qua SSO.
+            var seedPassword = Environment.GetEnvironmentVariable("TVAN_SEED_PASSWORD");
+            if (string.IsNullOrWhiteSpace(seedPassword))
+                seedPassword = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(24));
+            var defaultHash = TurboBService.HashPassword(seedPassword);
             db.SysUserAccounts.AddRange(
                 new SysUserAccount
                 {

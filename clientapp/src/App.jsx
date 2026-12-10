@@ -9,7 +9,7 @@ import { api } from './api'
 import { CATALOG_REGISTRY } from './data/catalogRegistry'
 import { CommandPalette, Icon } from './components/EnterprisePrimitives'
 import { Modal } from './components/UiKit'
-import { VinaAppRail, VinaCopilotDrawer, VinaPageExportProvider, useVinaPageExportContext } from './vinacore-ui/index.js'
+import { VinaAppRail, VinaLanguageSwitcher, VinaCopilotDrawer, VinaPageExportProvider, useVinaPageExportContext } from './vinacore-ui/index.js'
 import DashboardPage from './pages/DashboardPage'
 import InvoicesPage from './pages/InvoicesPage'
 import NntsPage from './pages/NntsPage'
@@ -537,6 +537,7 @@ function Shell({ user, ssoInfo, onLogout }) {
         </div>
 
         <div className="vtvan-top-right">
+          <VinaLanguageSwitcher />
           <button type="button" className="vtvan-top-btn" onClick={() => setCmdOpen(true)} title="Tìm nhanh chức năng (Ctrl+K)">
             <Icon name="search" size={14} />
             <span>Tìm nhanh</span>
