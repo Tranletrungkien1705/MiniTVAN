@@ -1,6 +1,6 @@
 /**
  * App.jsx — Khung điều hướng 1 sidebar trái thu gọn + Mobile Drawer cho VinaTVAN Enterprise.
- * - Top Navbar (56px, #1d4ed8): Ngữ cảnh trang, Xuất Excel (.xlsx) / In PDF theo màn hình, XML TT78 / Hilo, Ctrl+K, Portal & MiniSSO.
+ * - Top Navbar (56px, #1d4ed8): Ngữ cảnh trang, Xuất Excel (.xlsx) / In PDF theo màn hình, Ctrl+K, Portal & MiniSSO.
  * - Sidebar trái thu gọn với đầy đủ 7 phân hệ nghiệp vụ & bộ lọc nhanh.
  */
 import React, { useEffect, useMemo, useState } from 'react'
@@ -46,41 +46,41 @@ function catItem(id, icon, overrideLabel) {
 const OVERVIEW_PROCESS_TIERS = [
   {
     key: 'ov-t1',
-    title: '1. Tổ chức NNT, CKS & Quota (B1–B2)',
+    title: '1. Người nộp thuế, Chữ ký số & Hạn mức',
     items: [
       { to: '/', label: 'Tổng quan Điều hành', icon: 'dashboard', end: true },
-      { to: '/nnts', label: 'Khai báo NNT & Chữ ký số', icon: 'key' },
-      { to: '/register-service', label: 'Cấp phép Quota, Gói & VNPay', icon: 'finance' },
-      { to: '/network-provisioning', label: 'Cấp phát Network & Tích hợp', icon: 'layers', count: 14 },
+      { to: '/nnts', label: 'Khai báo người nộp thuế & Chữ ký số', icon: 'key' },
+      { to: '/register-service', label: 'Gói cước & Thanh toán VNPay', icon: 'finance' },
+      { to: '/network-provisioning', label: 'Cấp phát mạng lưới & Tích hợp', icon: 'layers', count: 14 },
     ],
   },
   {
     key: 'ov-t2',
-    title: '2. Tiếp nhận XML & Kiểm định (B3–B4)',
+    title: '2. Tiếp nhận & Kiểm tra hóa đơn',
     items: [
-      { to: '/invoices', label: 'Hóa đơn Điện tử (1VAT / NVAT)', icon: 'order' },
+      { to: '/invoices', label: 'Hóa đơn điện tử', icon: 'order' },
       { to: '/temp-invoices', label: 'Mẫu hóa đơn & Dải số', icon: 'layers' },
-      { to: '/hilo-inspector', label: 'Kiểm định 12 tiêu chí & Ký số', icon: 'shield', end: true },
-      { to: '/lookup', label: 'Tra cứu Hóa đơn Mã CQT', icon: 'qr' },
+      { to: '/hilo-inspector', label: 'Kiểm tra hóa đơn & Ký số', icon: 'shield', end: true },
+      { to: '/lookup', label: 'Tra cứu hóa đơn', icon: 'qr' },
     ],
   },
   {
     key: 'ov-t3',
-    title: '3. Truyền nhận CQT & 202/204 (B5–B6)',
+    title: '3. Truyền nhận Cơ quan thuế',
     items: [
-      { to: '/catalog/log-truyen-nhan', label: 'Nhật ký Truyền nhận (100→103)', icon: 'chart' },
-      { to: '/catalog/td400', label: 'Thông điệp TD400 & Outbox', icon: 'shield' },
-      { to: '/hilo-inspector?code=204', label: 'Phản hồi 202/204 & Retry', icon: 'shield' },
-      { to: '/legal-docs', label: 'Biên bản ĐC/Hủy/TT & 04/SS', icon: 'order', count: 4 },
+      { to: '/catalog/log-truyen-nhan', label: 'Nhật ký truyền nhận', icon: 'chart' },
+      { to: '/catalog/td400', label: 'Thông điệp gửi đi', icon: 'shield' },
+      { to: '/hilo-inspector?code=204', label: 'Phản hồi lỗi & gửi lại', icon: 'shield' },
+      { to: '/legal-docs', label: 'Biên bản & Văn bản pháp lý', icon: 'order', count: 4 },
     ],
   },
   {
     key: 'ov-t4',
-    title: '4. Báo cáo GTGT & Master TVAN (B7)',
+    title: '4. Báo cáo & Danh mục',
     items: [
-      { to: '/reports', label: 'BC-26/AC, BK-01/GTGT & CSV', icon: 'chart', count: 4 },
-      { to: '/master-catalog', label: 'Danh mục Master TVAN', icon: 'layers', count: 23 },
-      { to: '/screens-directory', label: `Bản đồ ${TOTAL_MANIFEST_SCREENS} Màn hình React`, icon: 'grid', count: TOTAL_MANIFEST_SCREENS },
+      { to: '/reports', label: 'Báo cáo thuế & Xuất CSV', icon: 'chart', count: 4 },
+      { to: '/master-catalog', label: 'Danh mục dùng chung', icon: 'layers', count: 23 },
+      { to: '/screens-directory', label: `Danh sách màn hình`, icon: 'grid', count: TOTAL_MANIFEST_SCREENS },
       { to: '/email-templates', label: 'Mẫu Email & Nhật ký gửi', icon: 'mail' },
     ],
   },
@@ -94,12 +94,12 @@ const MODULE_DEFS = [
     tiers: OVERVIEW_PROCESS_TIERS,
     items: [
       { to: '/', label: 'Tổng quan Điều hành', icon: 'dashboard', end: true },
-      { to: '/hilo-inspector', label: 'XML TT78 2.1.0 & Hilo CQT', icon: 'shield' },
-      { to: '/master-catalog', label: 'Danh mục Master TVAN', icon: 'layers', count: 23 },
-      { to: '/screens-directory', label: `Bản đồ ${TOTAL_MANIFEST_SCREENS} Màn hình React`, icon: 'grid', count: TOTAL_MANIFEST_SCREENS },
-      { to: '/legal-docs', label: 'Biên bản & QĐ Pháp lý TT78', icon: 'order', count: 4 },
-      { to: '/network-provisioning', label: 'Cấp phát Network & Tích hợp', icon: 'layers', count: 14 },
-      { to: '/lookup', label: 'Tra cứu Hóa đơn Mã CQT', icon: 'qr' },
+      { to: '/hilo-inspector', label: 'Hóa đơn & Cơ quan thuế', icon: 'shield' },
+      { to: '/master-catalog', label: 'Danh mục dùng chung', icon: 'layers', count: 23 },
+      { to: '/screens-directory', label: `Danh sách màn hình`, icon: 'grid', count: TOTAL_MANIFEST_SCREENS },
+      { to: '/legal-docs', label: 'Biên bản & Quyết định pháp lý', icon: 'order', count: 4 },
+      { to: '/network-provisioning', label: 'Cấp phát mạng lưới & Tích hợp', icon: 'layers', count: 14 },
+      { to: '/lookup', label: 'Tra cứu hóa đơn', icon: 'qr' },
       { to: '/register-service', label: 'Gói bản quyền, KM & VNPay', icon: 'finance' },
       catItem('promotions', 'layers'),
     ].filter(Boolean),
@@ -111,80 +111,80 @@ const MODULE_DEFS = [
     tiers: [
       {
         key: 'mst-1',
-        title: '1. Tổ chức NNT & Chữ ký số (B1)',
+        title: '1. Người nộp thuế & Chữ ký số',
         items: [
-          { to: '/master-catalog', label: 'Tổng hợp 23 Danh mục Master', icon: 'layers', count: 23, end: true },
-          { to: '/master-catalog/nnt-cks', label: 'Mst_NNT — Chữ ký số (CKS)', icon: 'key' },
-          { to: '/master-catalog/nnt-list', label: 'Mst_NNT — Danh sách NNT', icon: 'building' },
-          { to: '/master-catalog/nnt-stop-service', label: 'Mst_NNT — Ngừng dịch vụ', icon: 'shield' },
-          { to: '/master-catalog/nnt-admin', label: 'Mst_NNT — Quản trị Admin', icon: 'settings' },
-          { to: '/master-catalog/mst-nnttype', label: 'Mst_NNTType — Phân loại NNT', icon: 'building' },
-          { to: '/master-catalog/mst-dealer', label: 'Mst_Dealer — Đại lý TVAN', icon: 'building' },
+          { to: '/master-catalog', label: 'Tổng hợp danh mục', icon: 'layers', count: 23, end: true },
+          { to: '/master-catalog/nnt-cks', label: 'Chữ ký số (CKS)', icon: 'key' },
+          { to: '/master-catalog/nnt-list', label: 'Danh sách NNT', icon: 'building' },
+          { to: '/master-catalog/nnt-stop-service', label: 'Ngừng dịch vụ', icon: 'shield' },
+          { to: '/master-catalog/nnt-admin', label: 'Quản trị Admin', icon: 'settings' },
+          { to: '/master-catalog/mst-nnttype', label: 'Phân loại NNT', icon: 'building' },
+          { to: '/master-catalog/mst-dealer', label: 'Đại lý', icon: 'building' },
         ],
       },
       {
         key: 'mst-2',
-        title: '2. Mẫu HĐ & Địa bàn Thuế (B2)',
+        title: '2. Mẫu hóa đơn & Địa bàn thuế',
         items: [
-          { to: '/master-catalog/invoice-temp-group', label: 'InvoiceTempGroup — Nhóm mẫu HĐ', icon: 'layers' },
-          { to: '/master-catalog/temp-invoice', label: 'Invoice_TempInvoice — Mẫu hóa đơn', icon: 'order' },
-          { to: '/master-catalog/invoice-type', label: 'Invoice_TempInvoice — Loại HĐ', icon: 'order' },
-          { to: '/master-catalog/mst-govtaxid', label: 'LoadData/AdminBase — Cơ quan thuế', icon: 'building' },
-          { to: '/master-catalog/mst-province', label: 'Mst_Province — Tỉnh / Thành phố', icon: 'building' },
-          { to: '/master-catalog/mst-district', label: 'LoadData/AdminBase — Quận/Huyện', icon: 'building' },
-          { to: '/master-catalog/mst-country', label: 'Mst_Country — Quốc gia', icon: 'building' },
+          { to: '/master-catalog/invoice-temp-group', label: 'Nhóm mẫu hóa đơn', icon: 'layers' },
+          { to: '/master-catalog/temp-invoice', label: 'Mẫu hóa đơn', icon: 'order' },
+          { to: '/master-catalog/invoice-type', label: 'Loại hóa đơn', icon: 'order' },
+          { to: '/master-catalog/mst-govtaxid', label: 'Cơ quan thuế', icon: 'building' },
+          { to: '/master-catalog/mst-province', label: 'Tỉnh / Thành phố', icon: 'building' },
+          { to: '/master-catalog/mst-district', label: 'Quận/Huyện', icon: 'building' },
+          { to: '/master-catalog/mst-country', label: 'Quốc gia', icon: 'building' },
         ],
       },
       {
         key: 'mst-3',
-        title: '3. Truyền nhận GTH & ESign (B3–B6)',
+        title: '3. Truyền nhận & Ký số',
         items: [
-          { to: '/master-catalog/td400-esign', label: 'Mst_GuiTongHop — TD400 ESign', icon: 'shield' },
-          { to: '/master-catalog/gth-items', label: 'Mst_GuiTongHop — Dữ liệu GTH', icon: 'layers' },
-          { to: '/master-catalog/gth-logs', label: 'Mst_GuiTongHop — Nhật ký CQT', icon: 'chart' },
-          { to: '/master-catalog/mst-customer-nnttype', label: 'Mst_CustomerNNTType — Loại KH', icon: 'users' },
+          { to: '/master-catalog/td400-esign', label: 'Ký số tờ khai', icon: 'shield' },
+          { to: '/master-catalog/gth-items', label: 'Dữ liệu gửi tổng hợp', icon: 'layers' },
+          { to: '/master-catalog/gth-logs', label: 'Nhật ký Cơ quan thuế', icon: 'chart' },
+          { to: '/master-catalog/mst-customer-nnttype', label: 'Loại KH', icon: 'users' },
         ],
       },
       {
         key: 'mst-4',
-        title: '4. Phân quyền & Bản đồ (B7)',
+        title: '4. Phân quyền & Danh sách màn hình',
         items: [
-          { to: '/master-catalog/sys-group', label: 'Sys_Group — Nhóm quyền', icon: 'shield' },
-          { to: '/master-catalog/sys-user', label: 'Sys_User — Người dùng', icon: 'users' },
-          { to: '/master-catalog/sys-access', label: 'Sys_Access — Phân quyền', icon: 'key' },
-          { to: '/master-catalog/sys-module', label: 'Sys_Modules — Phân hệ', icon: 'settings' },
-          { to: '/master-catalog/mst-department', label: 'Mst_Department — Phòng ban', icon: 'users' },
-          { to: '/master-catalog/map-user-notify', label: 'Map_UserInNotifyType — TB User', icon: 'mail' },
-          { to: '/screens-directory', label: `Bản đồ ${TOTAL_MANIFEST_SCREENS} Màn hình React`, icon: 'grid', count: TOTAL_MANIFEST_SCREENS },
+          { to: '/master-catalog/sys-group', label: 'Nhóm quyền', icon: 'shield' },
+          { to: '/master-catalog/sys-user', label: 'Người dùng', icon: 'users' },
+          { to: '/master-catalog/sys-access', label: 'Phân quyền', icon: 'key' },
+          { to: '/master-catalog/sys-module', label: 'Phân hệ', icon: 'settings' },
+          { to: '/master-catalog/mst-department', label: 'Phòng ban', icon: 'users' },
+          { to: '/master-catalog/map-user-notify', label: 'TB User', icon: 'mail' },
+          { to: '/screens-directory', label: `Danh sách màn hình`, icon: 'grid', count: TOTAL_MANIFEST_SCREENS },
         ],
       },
     ],
     items: [
-      { to: '/master-catalog', label: 'Tổng hợp 23 Danh mục Master', icon: 'layers', count: 23, end: true },
-      { to: '/master-catalog/nnt-cks', label: 'Mst_NNT — Chữ ký số (CKS)', icon: 'key' },
-      { to: '/master-catalog/nnt-list', label: 'Mst_NNT — Danh sách NNT', icon: 'building' },
-      { to: '/master-catalog/nnt-stop-service', label: 'Mst_NNT — Ngừng dịch vụ', icon: 'shield' },
-      { to: '/master-catalog/nnt-admin', label: 'Mst_NNT — Quản trị Admin', icon: 'settings' },
-      { to: '/master-catalog/td400-esign', label: 'Mst_GuiTongHop — TD400 ESign', icon: 'shield' },
-      { to: '/master-catalog/gth-items', label: 'Mst_GuiTongHop — Dữ liệu GTH', icon: 'layers' },
-      { to: '/master-catalog/gth-logs', label: 'Mst_GuiTongHop — Nhật ký CQT', icon: 'chart' },
-      { to: '/master-catalog/mst-district', label: 'LoadData/AdminBase — Quận/Huyện', icon: 'building' },
-      { to: '/master-catalog/mst-govtaxid', label: 'LoadData/AdminBase — Cơ quan thuế', icon: 'building' },
-      { to: '/master-catalog/mst-province', label: 'Mst_Province — Tỉnh / Thành phố', icon: 'building' },
-      { to: '/master-catalog/mst-dealer', label: 'Mst_Dealer — Đại lý TVAN', icon: 'building' },
-      { to: '/master-catalog/mst-department', label: 'Mst_Department — Phòng ban', icon: 'users' },
-      { to: '/master-catalog/mst-country', label: 'Mst_Country — Quốc gia', icon: 'building' },
-      { to: '/master-catalog/mst-nnttype', label: 'Mst_NNTType — Phân loại NNT', icon: 'building' },
-      { to: '/master-catalog/mst-customer-nnttype', label: 'Mst_CustomerNNTType — Loại KH', icon: 'users' },
-      { to: '/master-catalog/invoice-temp-group', label: 'InvoiceTempGroup — Nhóm mẫu HĐ', icon: 'layers' },
-      { to: '/master-catalog/temp-invoice', label: 'Invoice_TempInvoice — Mẫu hóa đơn', icon: 'order' },
-      { to: '/master-catalog/invoice-type', label: 'Invoice_TempInvoice — Loại HĐ', icon: 'order' },
-      { to: '/master-catalog/sys-group', label: 'Sys_Group — Nhóm quyền', icon: 'shield' },
-      { to: '/master-catalog/sys-user', label: 'Sys_User — Người dùng', icon: 'users' },
-      { to: '/master-catalog/sys-access', label: 'Sys_Access — Phân quyền', icon: 'key' },
-      { to: '/master-catalog/sys-module', label: 'Sys_Modules — Phân hệ', icon: 'settings' },
-      { to: '/master-catalog/map-user-notify', label: 'Map_UserInNotifyType — TB User', icon: 'mail' },
-      { to: '/screens-directory', label: `Bản đồ ${TOTAL_MANIFEST_SCREENS} Màn hình React`, icon: 'grid', count: TOTAL_MANIFEST_SCREENS },
+      { to: '/master-catalog', label: 'Tổng hợp danh mục', icon: 'layers', count: 23, end: true },
+      { to: '/master-catalog/nnt-cks', label: 'Chữ ký số (CKS)', icon: 'key' },
+      { to: '/master-catalog/nnt-list', label: 'Danh sách NNT', icon: 'building' },
+      { to: '/master-catalog/nnt-stop-service', label: 'Ngừng dịch vụ', icon: 'shield' },
+      { to: '/master-catalog/nnt-admin', label: 'Quản trị Admin', icon: 'settings' },
+      { to: '/master-catalog/td400-esign', label: 'Ký số tờ khai', icon: 'shield' },
+      { to: '/master-catalog/gth-items', label: 'Dữ liệu gửi tổng hợp', icon: 'layers' },
+      { to: '/master-catalog/gth-logs', label: 'Nhật ký Cơ quan thuế', icon: 'chart' },
+      { to: '/master-catalog/mst-district', label: 'Quận/Huyện', icon: 'building' },
+      { to: '/master-catalog/mst-govtaxid', label: 'Cơ quan thuế', icon: 'building' },
+      { to: '/master-catalog/mst-province', label: 'Tỉnh / Thành phố', icon: 'building' },
+      { to: '/master-catalog/mst-dealer', label: 'Đại lý', icon: 'building' },
+      { to: '/master-catalog/mst-department', label: 'Phòng ban', icon: 'users' },
+      { to: '/master-catalog/mst-country', label: 'Quốc gia', icon: 'building' },
+      { to: '/master-catalog/mst-nnttype', label: 'Phân loại NNT', icon: 'building' },
+      { to: '/master-catalog/mst-customer-nnttype', label: 'Loại KH', icon: 'users' },
+      { to: '/master-catalog/invoice-temp-group', label: 'Nhóm mẫu hóa đơn', icon: 'layers' },
+      { to: '/master-catalog/temp-invoice', label: 'Mẫu hóa đơn', icon: 'order' },
+      { to: '/master-catalog/invoice-type', label: 'Loại hóa đơn', icon: 'order' },
+      { to: '/master-catalog/sys-group', label: 'Nhóm quyền', icon: 'shield' },
+      { to: '/master-catalog/sys-user', label: 'Người dùng', icon: 'users' },
+      { to: '/master-catalog/sys-access', label: 'Phân quyền', icon: 'key' },
+      { to: '/master-catalog/sys-module', label: 'Phân hệ', icon: 'settings' },
+      { to: '/master-catalog/map-user-notify', label: 'TB User', icon: 'mail' },
+      { to: '/screens-directory', label: `Danh sách màn hình`, icon: 'grid', count: TOTAL_MANIFEST_SCREENS },
     ],
   },
   {
@@ -194,35 +194,35 @@ const MODULE_DEFS = [
     tiers: [
       {
         key: 'inv-1',
-        title: '1. Danh mục Người mua & Hàng hóa (B1–B2)',
+        title: '1. Danh mục Người mua & Hàng hóa',
         items: [catItem('customers', 'users'), catItem('product-ids', 'warehouse'), catItem('invoice-types', 'order')].filter(Boolean),
       },
       {
         key: 'inv-2',
-        title: '2. Mẫu HĐ & Lưới thiết kế (B2)',
+        title: '2. Mẫu hóa đơn & Thiết kế bảng',
         items: [
           { to: '/temp-invoices', label: 'Mẫu hóa đơn & Nhóm mẫu', icon: 'layers' },
-          { to: '/invoice-cell-templates', label: 'Thiết kế Lưới & Cột Hóa đơn', icon: 'grid' },
+          { to: '/invoice-cell-templates', label: 'Thiết kế bảng hóa đơn', icon: 'grid' },
           catItem('invoice-temp-groups', 'layers'),
           catItem('templates-mau-nvat', 'grid'),
         ].filter(Boolean),
       },
       {
         key: 'inv-3',
-        title: '3. Lập & Phát hành XML TT78 (B3)',
-        items: [{ to: '/invoices', label: 'Hóa đơn Điện tử (1VAT / NVAT)', icon: 'order' }],
+        title: '3. Lập & Phát hành hóa đơn',
+        items: [{ to: '/invoices', label: 'Hóa đơn điện tử', icon: 'order' }],
       },
       {
         key: 'inv-4',
-        title: '4. Điều chỉnh & Văn bản 04/SS (B6)',
-        items: [{ to: '/legal-docs', label: 'Biên bản ĐC / Hủy / TT & QĐ TT78', icon: 'order' }],
+        title: '4. Điều chỉnh & Văn bản pháp lý',
+        items: [{ to: '/legal-docs', label: 'Biên bản điều chỉnh / hủy & Quyết định', icon: 'order' }],
       },
     ],
     items: [
-      { to: '/invoices', label: 'Hóa đơn Điện tử (1VAT / NVAT)', icon: 'order' },
-      { to: '/legal-docs', label: 'Biên bản ĐC / Hủy / TT & QĐ TT78', icon: 'order' },
+      { to: '/invoices', label: 'Hóa đơn điện tử', icon: 'order' },
+      { to: '/legal-docs', label: 'Biên bản điều chỉnh / hủy & Quyết định', icon: 'order' },
       { to: '/temp-invoices', label: 'Mẫu hóa đơn & Nhóm mẫu', icon: 'layers' },
-      { to: '/invoice-cell-templates', label: 'Thiết kế Lưới & Cột Hóa đơn', icon: 'grid' },
+      { to: '/invoice-cell-templates', label: 'Thiết kế bảng hóa đơn', icon: 'grid' },
       catItem('customers', 'users'),
       catItem('product-ids', 'warehouse'),
       catItem('invoice-temp-groups', 'layers'),
@@ -237,35 +237,35 @@ const MODULE_DEFS = [
     tiers: [
       {
         key: 'tv-1',
-        title: '1. Cấp phát Network & Đầu vào (B1–B3)',
+        title: '1. Cấp phát mạng lưới & Đầu vào',
         items: [
-          { to: '/network-provisioning', label: 'Cấp phát Network & Đối tác TVAN', icon: 'layers' },
+          { to: '/network-provisioning', label: 'Cấp phát mạng lưới & Đối tác', icon: 'layers' },
           catItem('input-invoices', 'order'),
           catItem('dms-invoices', 'warehouse'),
         ].filter(Boolean),
       },
       {
         key: 'tv-2',
-        title: '2. Kiểm định & Hàng đợi Hilo CQT (B4–B5)',
-        items: [{ to: '/hilo-inspector', label: 'Hilo CQT & Queue 202/203/204/301', icon: 'shield', end: true }],
+        title: '2. Kiểm tra & Hàng đợi Cơ quan thuế',
+        items: [{ to: '/hilo-inspector', label: 'Hàng đợi gửi/nhận Cơ quan thuế', icon: 'shield', end: true }],
       },
       {
         key: 'tv-3',
-        title: '3. Thông điệp TD400 & GTH (B5)',
+        title: '3. Thông điệp & Gửi tổng hợp',
         items: [catItem('td400', 'shield'), catItem('invoice-gth', 'layers')].filter(Boolean),
       },
       {
         key: 'tv-4',
-        title: '4. Phản hồi 204 & Nhật ký CQT (B6–B7)',
+        title: '4. Phản hồi lỗi & Nhật ký Cơ quan thuế',
         items: [
-          { to: '/hilo-inspector?code=204', label: 'Xử lý Lỗi 204 & Retry CQT', icon: 'shield' },
+          { to: '/hilo-inspector?code=204', label: 'Xử lý lỗi phản hồi & gửi lại', icon: 'shield' },
           catItem('log-truyen-nhan', 'chart'),
         ].filter(Boolean),
       },
     ],
     items: [
-      { to: '/hilo-inspector', label: 'Hilo CQT & Queue 202/203/204/301', icon: 'shield' },
-      { to: '/network-provisioning', label: 'Cấp phát Network & Đối tác TVAN', icon: 'layers' },
+      { to: '/hilo-inspector', label: 'Hàng đợi gửi/nhận Cơ quan thuế', icon: 'shield' },
+      { to: '/network-provisioning', label: 'Cấp phát mạng lưới & Đối tác', icon: 'layers' },
       catItem('input-invoices', 'order'),
       catItem('dms-invoices', 'warehouse'),
       catItem('invoice-gth', 'layers'),
@@ -280,12 +280,12 @@ const MODULE_DEFS = [
     tiers: [
       {
         key: 'cks-1',
-        title: '1. Tổ chức NNT & Chữ ký số (B1)',
+        title: '1. Người nộp thuế & Chữ ký số',
         items: [{ to: '/nnts', label: 'Người nộp thuế & Chữ ký số', icon: 'key' }],
       },
       {
         key: 'cks-2',
-        title: '2. Phân loại Đối tượng & Đại lý (B1–B2)',
+        title: '2. Phân loại Đối tượng & Đại lý',
         items: [catItem('mst-nnttypes', 'building'), catItem('mst-customer-nnttypes', 'users'), catItem('mst-dealers', 'building')].filter(Boolean),
       },
     ],
@@ -303,7 +303,7 @@ const MODULE_DEFS = [
     tiers: [
       {
         key: 'rep-1',
-        title: '1. Báo cáo Thuế & Sử dụng HĐ (B7)',
+        title: '1. Báo cáo thuế & Sử dụng hóa đơn',
         items: [{ to: '/reports', label: 'Trung tâm Báo cáo & Xuất CSV', icon: 'chart', count: 4 }],
       },
       {
@@ -330,12 +330,12 @@ const MODULE_DEFS = [
     tiers: [
       {
         key: 'adm-1',
-        title: '1. Người dùng & Phân quyền RBAC',
+        title: '1. Người dùng & Phân quyền',
         items: [catItem('sys-users', 'users'), catItem('sys-groups', 'shield'), catItem('sys-modules', 'settings')].filter(Boolean),
       },
       {
         key: 'adm-2',
-        title: '2. Địa bàn & Cơ quan Thuế CQT',
+        title: '2. Địa bàn & Cơ quan thuế',
         items: [catItem('mst-provinces', 'building'), catItem('mst-districts', 'building'), catItem('mst-govtaxids', 'building'), catItem('mst-countries', 'building')].filter(Boolean),
       },
       {
@@ -421,14 +421,8 @@ function Shell({ user, ssoInfo, onLogout }) {
     return hit?.key
   }, [activeModule, loc.pathname])
 
-  const [openModules, setOpenModules] = useState(() => ({ [activeModule.key]: true }))
-  const [openTiers, setOpenTiers] = useState(() => (activeTierKey ? { [activeTierKey]: true } : {}))
-  useEffect(() => {
-    setOpenModules(prev => (prev[activeModule.key] ? prev : { ...prev, [activeModule.key]: true }))
-    if (activeTierKey) {
-      setOpenTiers(prev => (prev[activeTierKey] ? prev : { ...prev, [activeTierKey]: true }))
-    }
-  }, [activeModule.key, activeTierKey])
+  const [openModules, setOpenModules] = useState({})
+  const [openTiers, setOpenTiers] = useState({})
 
   const paletteItems = useMemo(() => {
     const list = []
@@ -534,7 +528,7 @@ function Shell({ user, ssoInfo, onLogout }) {
           <div className="vtvan-brand-mark">V</div>
           <div>
             <div className="vtvan-brand-name">VinaTVAN</div>
-            <div className="vtvan-brand-sub">Hóa đơn Điện tử TT78</div>
+            <div className="vtvan-brand-sub">Hóa đơn điện tử</div>
           </div>
         </Link>
 
@@ -713,7 +707,7 @@ function Shell({ user, ssoInfo, onLogout }) {
                 <Icon name="building" size={13} />
                 <b>[{tenantBadge}] {displayName}</b> · MST {user?.mst || '0101243150'}
               </span>
-              <NavLink to="/lookup" className="btn ghost sm">Tra cứu CQT</NavLink>
+              <NavLink to="/lookup" className="btn ghost sm">Tra cứu hóa đơn</NavLink>
               <NavLink to="/invoices" className="btn sm">+ Lập Hóa đơn</NavLink>
             </div>
           </div>

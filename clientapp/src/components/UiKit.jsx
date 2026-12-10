@@ -76,6 +76,19 @@ export function Modal({ title, onClose, size = '', top = false, footer, children
   )
 }
 
+/** Modal xem chi tiết một bản ghi (chỉ đọc) — dùng cho nhấp đúp hàng bảng. */
+export function RecordDetailModal({ title, item, onClose }) {
+  return (
+    <Modal title={title} size="wide" onClose={onClose}>
+      <div className="dl">
+        {Object.entries(item || {}).filter(([, v]) => v === null || typeof v !== "object").map(([k, v]) => (
+          <div key={k} className="dl-item"><span className="k">{k}</span><span className="v">{v === null || v === undefined || v === "" ? "—" : String(v)}</span></div>
+        ))}
+      </div>
+    </Modal>
+  )
+}
+
 export function Pager({ page, pageSize, total, onPage, onPageSize }) {
   const ps = pageSize || 15
   const pages = Math.max(1, Math.ceil((total || 0) / ps))

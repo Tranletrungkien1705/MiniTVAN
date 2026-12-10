@@ -176,7 +176,7 @@ export default function ServiceRegisterPage() {
               <tbody>
                 {orders.length === 0 && <tr><td colSpan={8} className="center muted">Chưa có đơn hàng gói cước.</td></tr>}
                 {orders.map(o => (
-                  <tr key={o.id} className="clickable" onClick={() => setPickedRecord({ title: `Chi tiết Đơn hàng ${o.orderCode}`, item: o })}>
+                  <tr key={o.id} className="clickable" onClick={() => setPickedRecord({ title: `Chi tiết Đơn hàng ${o.orderCode}`, item: o })} onDoubleClick={() => setPickedRecord({ title: `Chi tiết Đơn hàng ${o.orderCode}`, item: o })} title="Nhấp đúp để xem chi tiết">
                     <td className="mono"><b>{o.orderCode}</b></td>
                     <td className="mono">{o.taxCode}</td>
                     <td>{o.packageName} ({o.packageCode})</td>
@@ -222,7 +222,7 @@ export default function ServiceRegisterPage() {
               <tbody>
                 {promoProducts.length === 0 && <tr><td colSpan={6} className="center muted">Chưa có sản phẩm khuyến mãi.</td></tr>}
                 {promoProducts.map((sp, i) => (
-                  <tr key={i} className="clickable" onClick={() => setPickedRecord({ title: `Chi tiết Khuyến mãi ${sp.prmCode}`, item: sp })}>
+                  <tr key={i} className="clickable" onClick={() => setPickedRecord({ title: `Chi tiết Khuyến mãi ${sp.prmCode}`, item: sp })} onDoubleClick={() => setPickedRecord({ title: `Chi tiết Khuyến mãi ${sp.prmCode}`, item: sp })} title="Nhấp đúp để xem chi tiết">
                     <td className="mono"><b>{sp.prmCode}</b></td>
                     <td className="mono">{sp.refCode}</td>
                     <td>{sp.productName}</td>
@@ -252,7 +252,7 @@ export default function ServiceRegisterPage() {
               <tbody>
                 {vnpTxs.length === 0 && <tr><td colSpan={7} className="center muted">Chưa có giao dịch VNPay nào được ghi nhận.</td></tr>}
                 {vnpTxs.map(t => (
-                  <tr key={t.id} className="clickable" onClick={() => setPickedRecord({ title: `Giao dịch VNPay ${t.vnpTxnRef}`, item: t })}>
+                  <tr key={t.id} className="clickable" onClick={() => setPickedRecord({ title: `Giao dịch VNPay ${t.vnpTxnRef}`, item: t })} onDoubleClick={() => setPickedRecord({ title: `Giao dịch VNPay ${t.vnpTxnRef}`, item: t })} title="Nhấp đúp để xem chi tiết">
                     <td className="mono"><b>{t.vnpTxnRef}</b></td>
                     <td>{t.vnpBankCode || '—'}</td>
                     <td className="mono">{t.vnpTransactionNo || '—'}</td>
@@ -286,7 +286,7 @@ export default function ServiceRegisterPage() {
             <tbody>
               {networks.length === 0 && <tr><td colSpan={8} className="center muted">Chưa có hồ sơ đăng ký mạng lưới.</td></tr>}
               {networks.map(n => (
-                <tr key={n.id} className="clickable" onClick={() => setPickedRecord({ title: `Hồ sơ Mạng lưới ${n.mst}`, item: n })}>
+                <tr key={n.id} className="clickable" onClick={() => setPickedRecord({ title: `Hồ sơ Mạng lưới ${n.mst}`, item: n })} onDoubleClick={() => setPickedRecord({ title: `Hồ sơ Mạng lưới ${n.mst}`, item: n })} title="Nhấp đúp để xem chi tiết">
                   <td className="mono"><b>{n.mst}</b></td>
                   <td>{n.orgName}</td>
                   <td><span className="pill">{n.registrationType || 'NETWORK'}</span></td>
@@ -318,7 +318,7 @@ export default function ServiceRegisterPage() {
             <tbody>
               {hists.length === 0 && <tr><td colSpan={6} className="center muted">Chưa có lịch sử đăng ký dịch vụ.</td></tr>}
               {hists.map((h, idx) => (
-                <tr key={h.histId || idx} className="clickable" onClick={() => setPickedRecord({ title: `Lịch sử ĐK Dịch vụ ${h.histId}`, item: h })}>
+                <tr key={h.histId || idx} className="clickable" onClick={() => setPickedRecord({ title: `Lịch sử ĐK Dịch vụ ${h.histId}`, item: h })} onDoubleClick={() => setPickedRecord({ title: `Lịch sử ĐK Dịch vụ ${h.histId}`, item: h })} title="Nhấp đúp để xem chi tiết">
                   <td className="mono">{h.histId}</td>
                   <td className="mono">{h.mst}</td>
                   <td>{h.regType || '—'}</td>

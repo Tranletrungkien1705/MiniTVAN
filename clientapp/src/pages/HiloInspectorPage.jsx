@@ -5,7 +5,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { api, buildTableExportPayload, fmtDateTime } from '../api'
 import { Icon } from '../components/EnterprisePrimitives'
-import { Flash, Pager, StatusBadge } from '../components/UiKit'
+import { Flash, Pager, RecordDetailModal, StatusBadge } from '../components/UiKit'
 import { useVinaPageExport } from '../vinacore-ui/index.js'
 
 export default function HiloInspectorPage() {
@@ -33,6 +33,7 @@ export default function HiloInspectorPage() {
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(15)
 
+  const [detailRec, setDetailRec] = useState(null)
   const [busy, setBusy] = useState('')
   const [msg, setMsg] = useState(null)
 
@@ -377,7 +378,7 @@ export default function HiloInspectorPage() {
                 <tr><td colSpan={9} className="center muted" style={{ padding: 20 }}>Chưa có thông điệp truyền nhận.</td></tr>
               )}
               {pagedQueue.map(item => (
-                <tr key={item.id}>
+                <tr key={item.id} className="clickable" onDoubleClick={() => setDetailRec(item)} title="Nhấp đúp để xem chi tiết">
                   <td className="mono" style={{ fontSize: 11.5 }}>{item.mtDiep}</td>
                   <td>
                     <span className="pill">{item.messageType}</span>{' '}
@@ -421,6 +422,7 @@ export default function HiloInspectorPage() {
           onPageSize={(nextSize) => { setPageSize(nextSize); setPage(1) }}
         />
       </div>
+      {detailRec && <RecordDetailModal title={`Thông điệp ${detailRec.mtDiep || detailRec.id}`} item={detailRec} onClose={() => setDetailRec(null)} />}
     </div>
   )
 }

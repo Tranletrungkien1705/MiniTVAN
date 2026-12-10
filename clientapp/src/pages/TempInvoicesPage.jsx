@@ -136,7 +136,7 @@ export default function TempInvoicesPage() {
               {loading && <tr><td colSpan={9} className="center muted" style={{ padding: 20 }}>Đang tải...</td></tr>}
               {!loading && rows.length === 0 && <tr><td colSpan={9} className="center muted" style={{ padding: 20 }}>Chưa có mẫu hóa đơn.</td></tr>}
               {!loading && rows.map(t => (
-                <tr key={t.id} className="clickable" onClick={() => setPickedTemp(t)}>
+                <tr key={t.id} className="clickable" onClick={() => setPickedTemp(t)} onDoubleClick={() => setPickedTemp(t)} title="Nhấp đúp để xem chi tiết">
                   <td className="mono"><b>{t.tInvoiceCode}</b></td>
                   <td>{t.tInvoiceName}</td>
                   <td className="mono">{t.mst || t.nntMst || '—'}</td>
@@ -184,7 +184,7 @@ export default function TempInvoicesPage() {
             <tbody>
               {groups.length === 0 && <tr><td colSpan={8} className="center muted">Chưa có nhóm mẫu nào.</td></tr>}
               {groups.map(g => (
-                <tr key={g.id || g.invoiceTGroupCode} className="clickable" onClick={() => setGroupModal({ mode: 'update', item: g })}>
+                <tr key={g.id || g.invoiceTGroupCode} className="clickable" onClick={() => setGroupModal({ mode: 'update', item: g })} onDoubleClick={() => setGroupModal({ mode: 'update', item: g })} title="Nhấp đúp để xem chi tiết">
                   <td className="mono"><b>{g.invoiceTGroupCode}</b></td>
                   <td>{g.invoiceTGroupName}</td>
                   <td className="mono">{g.mst || '—'}</td>

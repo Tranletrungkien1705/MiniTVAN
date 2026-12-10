@@ -186,7 +186,7 @@ export default function InvoicesPage() {
               {loading && <tr><td colSpan={11} className="center muted" style={{ padding: 20 }}>Đang tải...</td></tr>}
               {!loading && rows.length === 0 && <tr><td colSpan={11} className="center muted" style={{ padding: 20 }}>Chưa có hóa đơn nào.</td></tr>}
               {!loading && rows.map(i => (
-                <tr key={i.id} className="clickable" onClick={() => setOpenId(i.id)}>
+                <tr key={i.id} className="clickable" onClick={() => setOpenId(i.id)} onDoubleClick={() => setOpenId(i.id)} title="Nhấp đúp để xem chi tiết">
                   <td className="mono">{i.formNo || '1'} / <b>{i.symbol}</b></td>
                   <td className="mono"><b>{i.no || '—'}</b></td>
                   <td className="tnum">{fmtDate(i.issuedDate)}</td>

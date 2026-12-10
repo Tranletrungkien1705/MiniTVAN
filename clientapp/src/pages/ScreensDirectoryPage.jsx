@@ -1,11 +1,12 @@
 import React, { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { api, buildTableExportPayload } from '../api'
 import { Flash, Pager } from '../components/UiKit'
 import { TVAN_SCREENS_MANIFEST } from '../data/screensManifest'
 import { useVinaPageExport } from '../vinacore-ui/index.js'
 
 export default function ScreensDirectoryPage() {
+  const nav = useNavigate()
   const [q, setQ] = useState('')
   const [folder, setFolder] = useState('')
   const [page, setPage] = useState(1)
@@ -130,7 +131,7 @@ export default function ScreensDirectoryPage() {
               </tr>
             )}
             {pagedRows.map(item => (
-              <tr key={item.index}>
+              <tr key={item.index} className="clickable" onDoubleClick={() => nav(item.reactRoute)} title="Nhấp đúp để mở màn hình">
                 <td className="mono">{item.index}</td>
                 <td className="mono">{item.folder}</td>
                 <td style={{ minWidth: 220 }}>

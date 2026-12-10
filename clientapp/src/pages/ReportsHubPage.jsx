@@ -145,7 +145,7 @@ export default function ReportsHubPage() {
                 <tr><td colSpan={Math.max(1, cols.length)} className="center muted" style={{ padding: 20 }}>Chưa có dữ liệu khớp bộ lọc.</td></tr>
               )}
               {rows.map((r, idx) => (
-                <tr key={idx} className="clickable" onClick={() => setPickedRow(r)}>
+                <tr key={idx} className="clickable" onClick={() => setPickedRow(r)} onDoubleClick={() => setPickedRow(r)} title="Nhấp đúp để xem chi tiết">
                   {cols.map(c => <td key={c}>{r[c] === null || r[c] === undefined || r[c] === '' ? '—' : String(r[c])}</td>)}
                 </tr>
               ))}

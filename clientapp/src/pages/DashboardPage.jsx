@@ -310,7 +310,7 @@ export default function DashboardPage() {
                       <tr><td colSpan={4} className="center muted" style={{ padding: 16 }}>Chưa có hóa đơn.</td></tr>
                     )}
                     {recentInvoices.map(i => (
-                      <tr key={i.id} className="clickable" onClick={() => nav(`/invoices?id=${i.id}`)}>
+                      <tr key={i.id} className="clickable" onClick={() => nav(`/invoices?id=${i.id}`)} onDoubleClick={() => nav(`/invoices?id=${i.id}`)} title="Nhấp đúp để xem chi tiết">
                         <td className="mono"><b>{i.symbol}</b> · {i.no || '—'}</td>
                         <td>{i.buyerName}</td>
                         <td className="right tnum"><b>{fmtMoney(i.total)}</b></td>
@@ -342,7 +342,7 @@ export default function DashboardPage() {
                       <tr><td colSpan={4} className="center muted" style={{ padding: 14 }}>Chưa có thông điệp TCT.</td></tr>
                     )}
                     {recentMsgs.map((m, idx) => (
-                      <tr key={idx} className="clickable" onClick={() => setPickedMsg(m)}>
+                      <tr key={idx} className="clickable" onClick={() => setPickedMsg(m)} onDoubleClick={() => setPickedMsg(m)} title="Nhấp đúp để xem chi tiết">
                         <td><span className={`badge ${m.dir === 'TCT phản hồi' ? 'success' : 'info'}`}>{m.dir}</span></td>
                         <td className="mono"><b>{m.code || '—'}</b></td>
                         <td>{m.text}</td>
@@ -366,7 +366,7 @@ export default function DashboardPage() {
                   </thead>
                   <tbody>
                     {(summary?.rows || []).map((r, idx) => (
-                      <tr key={idx} className="clickable" onClick={() => nav('/register-service')}>
+                      <tr key={idx} className="clickable" onClick={() => nav('/register-service')} onDoubleClick={() => nav('/register-service')} title="Nhấp đúp để xem chi tiết">
                         <td className="mono"><b>{r.reportType || 'ALL'}</b></td>
                         <td className="right tnum">{fmtNum(r.totalQty)}</td>
                         <td className="right tnum">{fmtNum(r.totalQtyUsed)}</td>

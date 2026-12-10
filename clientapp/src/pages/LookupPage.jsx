@@ -173,7 +173,7 @@ export default function LookupPage() {
             </thead>
             <tbody>
               {list.map(i => (
-                <tr key={i.id} className="clickable" onClick={() => nav(`/invoices?id=${i.id}`)}>
+                <tr key={i.id} className="clickable" onClick={() => nav(`/invoices?id=${i.id}`)} onDoubleClick={() => nav(`/invoices?id=${i.id}`)} title="Nhấp đúp để xem chi tiết">
                   <td className="mono">{i.invoiceCode || '—'}</td>
                   <td>{i.symbol}</td>
                   <td className="mono">{i.no}</td>

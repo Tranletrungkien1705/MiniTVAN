@@ -146,7 +146,7 @@ export default function InvoiceTemplatesBuilderPage() {
             </thead>
             <tbody>
               {cells.map(c => (
-                <tr key={c.id} className="clickable" onClick={() => setEditing({ ...c })}>
+                <tr key={c.id} className="clickable" onClick={() => setEditing({ ...c })} onDoubleClick={() => setEditing({ ...c })} title="Nhấp đúp để xem chi tiết">
                   <td className="center mono">{c.displayOrder}</td>
                   <td className="mono"><b>{c.templateKey}</b></td>
                   <td>

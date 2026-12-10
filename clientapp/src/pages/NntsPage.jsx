@@ -100,7 +100,7 @@ export default function NntsPage() {
               {loading && <tr><td colSpan={8} className="center muted" style={{ padding: 20 }}>Đang tải...</td></tr>}
               {!loading && rows.length === 0 && <tr><td colSpan={8} className="center muted" style={{ padding: 20 }}>Chưa có NNT nào.</td></tr>}
               {!loading && rows.map(n => (
-                <tr key={n.id} className="clickable" onClick={() => setOpenNnt(n)}>
+                <tr key={n.id} className="clickable" onClick={() => setOpenNnt(n)} onDoubleClick={() => setOpenNnt(n)} title="Nhấp đúp để xem chi tiết">
                   <td className="mono"><b>{n.mst}</b></td>
                   <td>
                     <div><b>{n.name}</b></div>
@@ -314,7 +314,7 @@ function NntDetailModal({ nnt, onClose, onChanged }) {
               <tbody>
                 {cksList.length === 0 && <tr><td colSpan={6} className="center muted">Chưa có chứng thư số nào.</td></tr>}
                 {cksList.map(c => (
-                  <tr key={c.id} className="clickable" onClick={() => setPickedSub({ kind: 'Chữ ký số', item: c })}>
+                  <tr key={c.id} className="clickable" onClick={() => setPickedSub({ kind: 'Chữ ký số', item: c })} onDoubleClick={() => setPickedSub({ kind: 'Chữ ký số', item: c })} title="Nhấp đúp để xem chi tiết">
                     <td className="mono">{c.caNumber}</td>
                     <td>{c.caOrg}</td>
                     <td>{c.subject || '—'}</td>
@@ -352,7 +352,7 @@ function NntDetailModal({ nnt, onClose, onChanged }) {
               <tbody>
                 {stops.length === 0 && <tr><td colSpan={5} className="center muted">Chưa có yêu cầu ngừng dịch vụ.</td></tr>}
                 {stops.map(s => (
-                  <tr key={s.id} className="clickable" onClick={() => setPickedSub({ kind: 'Yêu cầu ngừng dịch vụ', item: s })}>
+                  <tr key={s.id} className="clickable" onClick={() => setPickedSub({ kind: 'Yêu cầu ngừng dịch vụ', item: s })} onDoubleClick={() => setPickedSub({ kind: 'Yêu cầu ngừng dịch vụ', item: s })} title="Nhấp đúp để xem chi tiết">
                     <td className="mono">{s.mst}</td>
                     <td>{s.serviceStopReason}</td>
                     <td>{s.serviceStopDetails}</td>

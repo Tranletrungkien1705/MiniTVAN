@@ -151,7 +151,7 @@ export default function FileManagerPage() {
                 <tr><td colSpan={8} className="center muted" style={{ padding: 20 }}>Chưa có tệp tin nào trong thư mục này.</td></tr>
               )}
               {!loading && items.map(it => (
-                <tr key={it.id} className="clickable" onClick={() => setPicked(it)}>
+                <tr key={it.id} className="clickable" onClick={() => setPicked(it)} onDoubleClick={() => setPicked(it)} title="Nhấp đúp để xem chi tiết">
                   <td className="mono"><b>{it.fileCode}</b></td>
                   <td>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>

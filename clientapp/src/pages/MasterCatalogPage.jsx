@@ -224,7 +224,7 @@ export default function MasterCatalogPage() {
                 <tr><td colSpan={columns.length + 2} className="center muted" style={{ padding: 20 }}>Chưa có dữ liệu phù hợp.</td></tr>
               )}
               {!loading && rows.map(row => (
-                <tr key={row.id} className="clickable" onClick={() => setDetailRow(row)}>
+                <tr key={row.id} className="clickable" onClick={() => setDetailRow(row)} onDoubleClick={() => setDetailRow(row)} title="Nhấp đúp để xem chi tiết">
                   <td className="mono">{row.id}</td>
                   {columns.map(c => {
                     const val = row[c.key]

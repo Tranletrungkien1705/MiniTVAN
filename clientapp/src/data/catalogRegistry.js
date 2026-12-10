@@ -79,7 +79,7 @@ export const CATALOG_REGISTRY = [
   {
     id: 'templates-mau-nvat',
     code: 'Invoice_TempConfig',
-    title: 'Mẫu thiết kế nVAT',
+    title: 'Mẫu thiết kế hóa đơn',
     group: '2. Khách hàng, Hàng hóa & Mẫu',
     path: '/templates/mau-nvat',
     keyParam: 'id',
@@ -125,7 +125,7 @@ export const CATALOG_REGISTRY = [
   {
     id: 'input-invoices',
     code: 'Invoice_Input',
-    title: 'Hóa đơn đầu vào (Xác minh CQT)',
+    title: 'Hóa đơn đầu vào (đã xác minh)',
     group: '3. Đầu vào, DMS & Truyền nhận CQT',
     path: '/input-invoices',
     keyParam: 'id',
@@ -179,7 +179,7 @@ export const CATALOG_REGISTRY = [
   {
     id: 'invoice-gth',
     code: 'Mst_GuiTongHop',
-    title: 'Bảng tổng hợp dữ liệu (GTH)',
+    title: 'Bảng tổng hợp dữ liệu',
     group: '3. Đầu vào, DMS & Truyền nhận CQT',
     path: '/mst-guitonghop/invoice-gth',
     keyParam: 'id',
@@ -208,7 +208,7 @@ export const CATALOG_REGISTRY = [
   {
     id: 'td400',
     code: 'Mst_GuiTongHop/TD400',
-    title: 'Thông điệp TD400 gửi CQT',
+    title: 'Thông điệp gửi Cơ quan thuế',
     group: '3. Đầu vào, DMS & Truyền nhận CQT',
     path: '/mst-guitonghop/td400',
     createPath: '/mst-guitonghop/td400/esign',
@@ -232,7 +232,7 @@ export const CATALOG_REGISTRY = [
   {
     id: 'log-truyen-nhan',
     code: 'Mst_GuiTongHopInfo',
-    title: 'Nhật ký truyền nhận CQT',
+    title: 'Nhật ký truyền nhận',
     group: '3. Đầu vào, DMS & Truyền nhận CQT',
     path: '/mst-guitonghop/log-truyen-nhan',
     keyParam: 'id',
@@ -297,7 +297,7 @@ export const CATALOG_REGISTRY = [
   {
     id: 'mst-govtaxids',
     code: 'Mst_GovTaxID',
-    title: 'Cơ quan thuế (CQT)',
+    title: 'Cơ quan thuế',
     group: '4. Danh mục Địa bàn & Đối tác',
     listPath: '/mst-govtaxids/list',
     path: '/mst-govtaxids',
@@ -321,7 +321,7 @@ export const CATALOG_REGISTRY = [
   {
     id: 'mst-dealers',
     code: 'Mst_Dealer',
-    title: 'Đại lý / Đối tác T-VAN',
+    title: 'Đại lý / Đối tác',
     group: '4. Danh mục Địa bàn & Đối tác',
     path: '/mst-dealers',
     keyParam: 'dlCode',
@@ -383,7 +383,7 @@ export const CATALOG_REGISTRY = [
   {
     id: 'mst-nnttypes',
     code: 'Mst_NNTType',
-    title: 'Phân loại NNT',
+    title: 'Phân loại người nộp thuế',
     group: '4. Danh mục Địa bàn & Đối tác',
     path: '/mst-nnttypes',
     keyParam: 'nntType',

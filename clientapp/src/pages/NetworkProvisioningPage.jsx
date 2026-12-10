@@ -6,7 +6,7 @@
 import React, { useEffect, useState } from 'react'
 import { api, buildTableExportPayload, fmtDateTime, fmtMoney, fmtNum } from '../api'
 import { Icon } from '../components/EnterprisePrimitives'
-import { Flash, Modal, Pager, StatusBadge } from '../components/UiKit'
+import { Flash, Modal, Pager, RecordDetailModal, StatusBadge } from '../components/UiKit'
 import { useVinaPageExport } from '../vinacore-ui/index.js'
 
 const TABS = [
@@ -45,6 +45,7 @@ export default function NetworkProvisioningPage() {
     networkId: ''
   })
   const [licForm, setLicForm] = useState({ mst: '0101243150', qty: 500, userCode: '' })
+  const [detailRec, setDetailRec] = useState(null)
   const [netModal, setNetModal] = useState(null)
 
   // Tab 2: CKS
@@ -431,7 +432,7 @@ export default function NetworkProvisioningPage() {
                 </thead>
                 <tbody>
                   {networks.map(n => (
-                    <tr key={n.id}>
+                    <tr key={n.id} className="clickable" onDoubleClick={() => setNetModal({ mode: "edit", row: { ...n } })} title="Nhấp đúp để xem chi tiết">
                       <td className="mono"><b>{n.networkID}</b></td>
                       <td>{n.networkName}</td>
                       <td className="mono">{n.mst}</td>
@@ -469,7 +470,7 @@ export default function NetworkProvisioningPage() {
                 </thead>
                 <tbody>
                   {jobs.map(j => (
-                    <tr key={j.id}>
+                    <tr key={j.id} className="clickable" onDoubleClick={() => setDetailRec({ title: `Tiến trình ${j.jobCode}`, item: j })} title="Nhấp đúp để xem chi tiết">
                       <td className="mono"><b>{j.jobCode}</b></td>
                       <td className="mono">{j.networkID}</td>
                       <td className="mono">{j.mst}</td>
@@ -510,7 +511,7 @@ export default function NetworkProvisioningPage() {
                 </thead>
                 <tbody>
                   {cksRows.map(c => (
-                    <tr key={c.id}>
+                    <tr key={c.id} className="clickable" onDoubleClick={() => setCksModal({ mode: "edit", row: { ...c } })} title="Nhấp đúp để xem chi tiết">
                       <td className="mono"><b>{c.mst}</b></td>
                       <td>{c.nntName}</td>
                       <td className="mono">{c.caNumber}</td>
@@ -565,7 +566,7 @@ export default function NetworkProvisioningPage() {
                 </thead>
                 <tbody>
                   {logRows.map(l => (
-                    <tr key={l.id} className="clickable" onClick={() => setHubLog(l)}>
+                    <tr key={l.id} className="clickable" onClick={() => setHubLog(l)} onDoubleClick={() => setHubLog(l)} title="Nhấp đúp để xem chi tiết">
                       <td className="mono"><b>{l.messageRefCode}</b></td>
                       <td className="mono">{l.messageAction}</td>
                       <td className="mono">{l.mstSeller}</td>
@@ -637,7 +638,7 @@ export default function NetworkProvisioningPage() {
                 </thead>
                 <tbody>
                   {integRows.map(it => (
-                    <tr key={it.id}>
+                    <tr key={it.id} className="clickable" onDoubleClick={() => setDetailRec({ title: `Tích hợp ${it.orgCode}`, item: it })} title="Nhấp đúp để xem chi tiết">
                       <td className="mono"><b>{it.orgCode}</b></td>
                       <td className="mono">{it.networkID}</td>
                       <td className="mono">{it.msttctN_In}</td>
@@ -672,7 +673,7 @@ export default function NetworkProvisioningPage() {
                 </thead>
                 <tbody>
                   {extLogs.map(x => (
-                    <tr key={x.id}>
+                    <tr key={x.id} className="clickable" onDoubleClick={() => setDetailRec({ title: `Nhật ký ${x.refCode}`, item: x })} title="Nhấp đúp để xem chi tiết">
                       <td><span className="pill">{x.provider}</span></td>
                       <td className="mono">{x.direction}</td>
                       <td className="mono">{x.refCode}</td>
@@ -732,7 +733,7 @@ export default function NetworkProvisioningPage() {
                 <tbody>
                   {loading && <tr><td colSpan={6} className="center muted">Đang tải dữ liệu...</td></tr>}
                   {!loading && cfgRows.map(r => (
-                    <tr key={r.id}>
+                    <tr key={r.id} className="clickable" onDoubleClick={() => setDetailRec({ title: `Chi tiết #${r.id}`, item: r })} title="Nhấp đúp để xem chi tiết">
                       <td className="mono">{r.id}</td>
                       <td className="mono">
                         <b>{r.messageTplCode || r.orgCode || r.columnCode || r.typeCode || r.paymentMethodCode || r.solutionCode || r.orderNo}</b>
@@ -779,6 +780,7 @@ export default function NetworkProvisioningPage() {
       </div>
 
       {/* Modal CRUD Network */}
+      {detailRec && <RecordDetailModal title={detailRec.title} item={detailRec.item} onClose={() => setDetailRec(null)} />}
       {netModal && (
         <Modal
           title={netModal.mode === 'create' ? 'Thêm MstSv_Mst_Network' : `Sửa Network ${netModal.row.networkID}`}

@@ -241,7 +241,7 @@ export default function EmailTemplatesPage() {
               <tbody>
                 {logs.length === 0 && <tr><td colSpan={7} className="center muted">Chưa có nhật ký gửi email.</td></tr>}
                 {logs.map(l => (
-                  <tr key={l.id} className="clickable" onClick={() => setPickedLog(l)}>
+                  <tr key={l.id} className="clickable" onClick={() => setPickedLog(l)} onDoubleClick={() => setPickedLog(l)} title="Nhấp đúp để xem chi tiết">
                     <td className="mono"><b>{l.mailLogCode}</b></td>
                     <td><span className="pill">{l.templateType}</span></td>
                     <td>{l.recipientEmail}</td>
