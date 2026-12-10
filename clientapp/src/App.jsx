@@ -9,7 +9,7 @@ import { api } from './api'
 import { CATALOG_REGISTRY } from './data/catalogRegistry'
 import { CommandPalette, Icon } from './components/EnterprisePrimitives'
 import { Modal } from './components/UiKit'
-import { VinaCopilotDrawer, VinaPageExportProvider, useVinaPageExportContext } from './vinacore-ui/index.js'
+import { VinaAppRail, VinaCopilotDrawer, VinaPageExportProvider, useVinaPageExportContext } from './vinacore-ui/index.js'
 import DashboardPage from './pages/DashboardPage'
 import InvoicesPage from './pages/InvoicesPage'
 import NntsPage from './pages/NntsPage'
@@ -508,14 +508,16 @@ function Shell({ user, ssoInfo, onLogout }) {
   const displayName = user?.userName || user?.userCode || 'Người dùng'
 
   return (
-    <div className="vtvan-shell">
+    <div style={{ display: 'flex', width: '100%', minHeight: '100vh' }}>
+    <VinaAppRail activeKey="INVOICE" userInitial={(displayName || 'U').trim().charAt(0).toUpperCase()} />
+    <div className="vtvan-shell" style={{ flex: 1, minWidth: 0 }}>
       <header className="vtvan-topbar">
         <button
           type="button"
           className="vc-hamburger-btn"
           onClick={() => setMobileNavOpen(v => !v)}
           aria-label="Mở menu điều hướng"
-          style={{ background: 'rgba(255,255,255,0.16)', color: '#fff', borderColor: 'rgba(255,255,255,0.28)' }}
+          style={{ background: '#fff', color: '#0e223d', borderColor: '#e2e8f0' }}
         >
           ☰
         </button>
@@ -767,6 +769,7 @@ function Shell({ user, ssoInfo, onLogout }) {
           </div>
         </Modal>
       )}
+    </div>
     </div>
   )
 }

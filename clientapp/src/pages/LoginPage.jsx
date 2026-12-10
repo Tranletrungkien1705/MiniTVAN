@@ -15,6 +15,7 @@ import { Flash } from '../components/UiKit'
 export default function LoginPage({ onLoginSuccess, ssoInfo }) {
   const [userCodeLogin, setUserCodeLogin] = useState('admin@dongdo.vn')
   const [passwordLogin, setPasswordLogin] = useState('123456')
+  const [showPass, setShowPass] = useState(false)
   const [rememberMe, setRememberMe] = useState(true)
   const [loading, setLoading] = useState(false)
   const [msg, setMsg] = useState(null)
@@ -98,15 +99,27 @@ export default function LoginPage({ onLoginSuccess, ssoInfo }) {
             </div>
             <div style={{ marginBottom: 10 }}>
               <label htmlFor="tvan-login-pass">Mật khẩu</label>
-              <input
-                id="tvan-login-pass"
-                name="passwordLogin"
-                type="password"
-                value={passwordLogin}
-                onChange={e => setPasswordLogin(e.target.value)}
-                placeholder="123456"
-                required
-              />
+              <div style={{ position: 'relative' }}>
+                <input
+                  id="tvan-login-pass"
+                  name="passwordLogin"
+                  type={showPass ? 'text' : 'password'}
+                  value={passwordLogin}
+                  onChange={e => setPasswordLogin(e.target.value)}
+                  placeholder="123456"
+                  required
+                  style={{ paddingRight: 40 }}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPass(s => !s)}
+                  title={showPass ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                  aria-label={showPass ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                  style={{ position: 'absolute', right: 6, top: '50%', transform: 'translateY(-50%)', border: 0, background: 'none', cursor: 'pointer', fontSize: 16, lineHeight: 1 }}
+                >
+                  {showPass ? '🙈' : '👁'}
+                </button>
+              </div>
             </div>
             <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12, fontWeight: 400, cursor: 'pointer' }}>
               <input
