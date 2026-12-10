@@ -5,9 +5,7 @@ const CACHE_PREFIX = 'vc_i18n_cache_v2_';
 const CONFIG_CACHE_KEY = 'vc_sys_config_cache_v2';
 const LANGS_CACHE_KEY = 'vc_i18n_langs_cache_v2';
 const CACHE_TTL_MS = 5 * 60 * 1000;
-const DEFAULT_SSO_ORIGIN =
-  (typeof import.meta !== 'undefined' && import.meta.env?.VITE_SSO_ORIGIN) ||
-  'https://minisso-pw2f.onrender.com';
+import { getCachedSsoAuthority, loadSsoAuthority } from '../security/ssoAuthority';
 
 const I18nContext = createContext({
   lang: 'vi',
@@ -24,11 +22,8 @@ function resolveSsoApiOrigin(ssoOrigin) {
     if (window.__VINACORE_CONFIG__?.ssoBaseUrl) {
       return String(window.__VINACORE_CONFIG__.ssoBaseUrl).replace(/\/+$/, '');
     }
-    const h = window.location.hostname;
-    const isLocalSso = (h === '127.0.0.1' || h === 'localhost') && window.location.port === '5099';
-    if (h.includes('minisso') || isLocalSso) return '';
   }
-  return DEFAULT_SSO_ORIGIN;
+  return getCachedSsoAuthority();
 }
 
 export function VinaI18nProvider({ children, ssoOrigin = '', defaultLang = 'vi' }) {
@@ -80,7 +75,13 @@ export function VinaI18nProvider({ children, ssoOrigin = '', defaultLang = 'vi' 
     return {};
   });
 
-  const base = resolveSsoApiOrigin(ssoOrigin);
+  const [base, setBase] = useState(() => resolveSsoApiOrigin(ssoOrigin));
+  useEffect(() => {
+    if (ssoOrigin) return;
+    let alive = true;
+    loadSsoAuthority().then((a) => { if (alive && a) setBase(a); });
+    return () => { alive = false; };
+  }, [ssoOrigin]);
 
   const loadAll = useCallback(async (targetLang, bypassCache = false) => {
     const code = /^[a-z]{2,8}(-[a-z]{2,4})?$/i.test(String(targetLang || ''))

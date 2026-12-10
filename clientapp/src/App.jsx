@@ -6,6 +6,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { Link, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { api } from './api'
+import { getCachedSsoAuthority } from './vinacore-ui/security/ssoAuthority'
 import { CATALOG_REGISTRY } from './data/catalogRegistry'
 import { CommandPalette, Icon } from './components/EnterprisePrimitives'
 import { Modal } from './components/UiKit'
@@ -358,7 +359,6 @@ const MODULE_DEFS = [
   },
 ]
 
-const SSO_REGISTER_URL = 'https://minisso.onrender.com/register'
 
 /** Chỉ các màn hình dạng bảng/báo cáo/chứng từ mới được hiển thị thanh Xuất Excel / PDF. */
 const EXPORT_ROUTE_PREFIXES = [
@@ -496,7 +496,7 @@ function Shell({ user, ssoInfo, onLogout }) {
     }
   }
 
-  const ssoAuthority = (ssoInfo?.authority || 'https://minisso.onrender.com').replace(/\/+$/, '')
+  const ssoAuthority = (ssoInfo?.ssoAuthority || ssoInfo?.authority || getCachedSsoAuthority() || '').replace(/\/+$/, '')
   const portalHref = ssoInfo?.portalUrl || `${ssoAuthority}/portal`
   const tenantBadge = user?.tenant || 'default'
   const displayName = user?.userName || user?.userCode || 'Người dùng'
@@ -905,7 +905,7 @@ export default function App() {
             Đăng nhập tập trung qua MiniSSO
           </button>
           <div style={{ marginTop: 12 }}>
-            <a href={SSO_REGISTER_URL} target="_blank" rel="noopener noreferrer">Đăng ký tài khoản mới</a>
+            <a href={`${(ssoInfo?.ssoAuthority || getCachedSsoAuthority() || '').replace(/\/+$/, '')}/register`} target="_blank" rel="noopener noreferrer">Đăng ký tài khoản mới</a>
           </div>
         </div>
       </div>

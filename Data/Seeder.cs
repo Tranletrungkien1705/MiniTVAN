@@ -22,6 +22,11 @@ public static partial class Seeder
             await db.SaveChangesAsync();
         }
 
+        var aspEnv = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT");
+        var isProd = !string.IsNullOrWhiteSpace(aspEnv) && aspEnv.Equals("Production", StringComparison.OrdinalIgnoreCase);
+        if (isProd && Environment.GetEnvironmentVariable("ALLOW_DEMO_SEED") != "1")
+            return; // Production: skip demo data (MST 0101243150) unless ALLOW_DEMO_SEED=1
+
         if (!await db.Nnts.AnyAsync())
         {
             var seller = new Nnt

@@ -696,7 +696,7 @@ public interface ITvanService
     Task<(bool ok, string msg, Invoice? inv)> UpdateInvoicePartialAsync(int id, InvoicePartialUpdateInput input, string? actor = null);
     Task<(bool ok, string msg, Invoice? inv)> MarkPrintConvertedAsync(int id, string? actor = null);
     string BuildInvoiceXml(Invoice inv);
-    byte[] BuildInvoicePdfBytes(InvoiceRenderModel model);
+    byte[] BuildInvoicePdfBytes(InvoiceRenderModel model, IReadOnlyDictionary<string, string>? labels = null);
     Task<(bool ok, string msg, int id)> CreateInvoiceAsync(Invoice inv);
     Task<(bool ok, string msg, Invoice? inv)> CreateInvoiceSsAsync(Invoice inv, List<InvoiceDtl>? details, bool isCktm, string? actor = null);
     Task<(bool ok, string msg, Invoice? inv)> CreateInvoiceCktmAsync(Invoice inv, List<InvoiceDtl>? details, string? actor = null);
@@ -6131,37 +6131,39 @@ public class TvanService(AppDbContext db) : ITvanService
         return SignXmlWithXAdesBes(sb.ToString(), caSerial, inv.Nnt?.Name, signDate);
     }
 
-    public byte[] BuildInvoicePdfBytes(InvoiceRenderModel model)
+    public byte[] BuildInvoicePdfBytes(InvoiceRenderModel model, IReadOnlyDictionary<string, string>? labels = null)
     {
+        var lbl = labels ?? InvoiceI18n.Defaults("vi");
+        string L(string k) => lbl.TryGetValue(k, out var v) ? v : (InvoiceI18n.Defaults("vi").TryGetValue(k, out var d) ? d : k);
         var inv = model.Invoice;
         var seller = model.Seller;
-        var noStr = string.IsNullOrWhiteSpace(inv.No) ? "Chưa cấp số" : inv.No;
+        var noStr = string.IsNullOrWhiteSpace(inv.No) ? L("no_number") : inv.No;
         using var pdf = new PdfSharpWriter(
-            "HÓA ĐƠN GIÁ TRỊ GIA TĂNG (BẢN THỂ HIỆN TT78/2021)",
-            $"Mẫu số: {inv.FormNo ?? "1"} · Ký hiệu: {inv.Symbol} · Số HĐ: {noStr}",
-            $"Mã tra cứu: {inv.InvoiceCode}\nMã CQT: {inv.TctCode ?? "Chưa cấp"}",
-            $"MiniTVAN · Hóa đơn {inv.Symbol}-{noStr} · Ký số: {inv.SerialNumberCa ?? "—"}",
+            L("title"),
+            $"{L("form_no")}: {inv.FormNo ?? "1"} · {L("symbol")}: {inv.Symbol} · {L("inv_no")}: {noStr}",
+            $"{L("lookup_code")}: {inv.InvoiceCode}\n{L("cqt_code")}: {inv.TctCode ?? L("not_issued")}",
+            $"MiniTVAN · {L("footer")} {inv.Symbol}-{noStr} · {L("sign_serial")}: {inv.SerialNumberCa ?? "—"}",
             landscape: false);
 
         pdf.AddKpiRow(
         [
-            ("Ngày lập", inv.IssuedDate.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture), $"Trạng thái: {inv.Status}"),
-            ("Tiền chưa thuế", $"{model.TotalWithoutTax:N0} đ", $"KCT: {model.ValGoodsNotTaxable:N0} | 0%: {model.ValGoodsNotChargeTax:N0}"),
-            ("Thuế GTGT", $"{model.TotalTax:N0} đ", $"5%: {model.ValVat5:N0} | 8%: {model.ValVat8:N0} | 10%: {model.ValVat10:N0}"),
-            ("Tổng thanh toán", $"{model.TotalPayment:N0} {inv.CurrencyCode}", "Chuẩn TT78 2.1.0")
+            (L("issue_date"), inv.IssuedDate.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture), $"{L("status")}: {inv.Status}"),
+            (L("subtotal"), $"{model.TotalWithoutTax:N0} đ", $"{L("not_taxable")}: {model.ValGoodsNotTaxable:N0} | {L("zero_pct")}: {model.ValGoodsNotChargeTax:N0}"),
+            (L("vat"), $"{model.TotalTax:N0} đ", $"5%: {model.ValVat5:N0} | 8%: {model.ValVat8:N0} | 10%: {model.ValVat10:N0}"),
+            (L("total_payment"), $"{model.TotalPayment:N0} {inv.CurrencyCode}", L("standard"))
         ]);
 
-        pdf.AddSectionHeading("I. THÔNG TIN NGƯỜI BÁN & NGƯỜI MUA");
-        pdf.AddLabeledParagraph("Đơn vị bán hàng:", $"{seller?.Name ?? "—"} (MST: {seller?.Mst ?? "—"})");
+        pdf.AddSectionHeading(L("sec_parties"));
+        pdf.AddLabeledParagraph(L("seller"), $"{seller?.Name ?? "—"} ({L("tax_code")}: {seller?.Mst ?? "—"})");
         if (!string.IsNullOrWhiteSpace(seller?.Address))
-            pdf.AddLabeledParagraph("Địa chỉ người bán:", seller.Address);
-        pdf.AddLabeledParagraph("Họ tên / Đơn vị mua:", $"{inv.BuyerName} (MST: {inv.BuyerMst ?? "—"})");
+            pdf.AddLabeledParagraph(L("seller_addr"), seller.Address);
+        pdf.AddLabeledParagraph(L("buyer"), $"{inv.BuyerName} ({L("tax_code")}: {inv.BuyerMst ?? "—"})");
         if (!string.IsNullOrWhiteSpace(inv.BuyerAddress))
-            pdf.AddLabeledParagraph("Địa chỉ người mua:", inv.BuyerAddress);
-        pdf.AddLabeledParagraph("Hình thức thanh toán:", $"{inv.PaymentMethodCode} · Loại tiền: {inv.CurrencyCode}");
+            pdf.AddLabeledParagraph(L("buyer_addr"), inv.BuyerAddress);
+        pdf.AddLabeledParagraph(L("payment"), $"{inv.PaymentMethodCode} · {L("currency")}: {inv.CurrencyCode}");
         pdf.AddVerticalGap(4);
 
-        pdf.AddSectionHeading("II. CHI TIẾT HÀNG HÓA, DỊCH VỤ");
+        pdf.AddSectionHeading(L("sec_items"));
         var detailRows = inv.Details.OrderBy(x => x.Idx).Select((d, i) => (IReadOnlyList<string>)new[]
         {
             (i + 1).ToString(CultureInfo.InvariantCulture),
@@ -6176,19 +6178,19 @@ public class TvanService(AppDbContext db) : ITvanService
         }).ToList();
 
         pdf.AddTable(
-            ["STT", "Tên hàng hóa, dịch vụ", "ĐVT", "SL", "Đơn giá", "Thành tiền", "Thuế", "Tiền thuế", "Tổng cộng"],
+            [L("col_no"), L("col_name"), L("col_unit"), L("col_qty"), L("col_price"), L("col_amount"), L("col_vat"), L("col_tax"), L("col_total")],
             [0.4, 2.5, 0.7, 0.6, 1.0, 1.1, 0.6, 1.0, 1.15],
             detailRows,
             rightAlign: [false, false, false, true, true, true, true, true, true],
             centerAlign: [true, false, true, false, false, false, false, false, false],
-            emptyText: "Hóa đơn tổng hợp không có dòng chi tiết.");
+            emptyText: L("no_lines"));
 
-        pdf.AddLabeledParagraph("Tổng tiền viết bằng chữ:", model.AmountInWords);
-        pdf.AddLabeledParagraph("Chứng thư số người bán:", $"{inv.SerialNumberCa ?? "—"} · Ngày ký: {(inv.SignedDate?.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture) ?? "—")}");
+        pdf.AddLabeledParagraph(L("in_words"), model.AmountInWords);
+        pdf.AddLabeledParagraph(L("cert"), $"{inv.SerialNumberCa ?? "—"} · {L("signed_date")}: {(inv.SignedDate?.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture) ?? "—")}");
         pdf.AddVerticalGap(6);
         pdf.AddSignatureColumns(
-            "NGƯỜI MUA HÀNG", "(Ký, ghi rõ họ tên)", inv.CustomerNntBuyerName ?? inv.BuyerName,
-            "NGƯỜI BÁN HÀNG", "(Ký điện tử hợp lệ)", seller?.Name ?? "Đơn vị phát hành");
+            L("buyer_sig"), L("buyer_sig_hint"), inv.CustomerNntBuyerName ?? inv.BuyerName,
+            L("seller_sig"), L("seller_sig_hint"), seller?.Name ?? L("issuer"));
 
         return pdf.Finish();
     }

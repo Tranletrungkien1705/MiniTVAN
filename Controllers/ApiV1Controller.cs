@@ -1278,12 +1278,14 @@ public class ApiV1Controller(ITvanService svc, ICache cache, ITenantContext tena
     }
 
     [HttpGet("invoices/{id:int}/pdf")]
-    public async Task<IActionResult> DownloadInvoicePdf(int id)
+    public async Task<IActionResult> DownloadInvoicePdf(int id, [FromQuery] string? lang = null)
     {
         var render = await svc.GetInvoiceRenderAsync(id);
         if (render == null)
             return NotFound(new { ok = false, error = $"{ErridNTVAN.Invoice_Invoice_CheckDB_InvoiceNotFound}: Không tìm thấy hóa đơn." });
-        var bytes = svc.BuildInvoicePdfBytes(render);
+        var code = InvoiceI18n.ResolveLang(lang, Request.Headers["X-Vina-Lang"].FirstOrDefault());
+        var labels = await InvoiceI18n.LoadAsync(HttpContext.RequestServices.GetService<IHttpClientFactory>(), code, HttpContext.RequestAborted);
+        var bytes = svc.BuildInvoicePdfBytes(render, labels);
         var safeNo = string.IsNullOrWhiteSpace(render.Invoice.No) ? id.ToString() : render.Invoice.No;
         return File(bytes, "application/pdf", $"invoice-{render.Invoice.Symbol}-{safeNo}.pdf");
     }

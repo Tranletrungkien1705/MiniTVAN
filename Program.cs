@@ -55,7 +55,14 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 builder.Services.AddHttpClient();
 builder.Services.AddControllers();
 
-var ssoAuthority = Environment.GetEnvironmentVariable("SSO_AUTHORITY") ?? "https://minisso.onrender.com";
+var ssoAuthority = Environment.GetEnvironmentVariable("SSO_AUTHORITY");
+if (string.IsNullOrWhiteSpace(ssoAuthority))
+{
+    if (builder.Environment.IsProduction())
+        throw new InvalidOperationException("SSO_AUTHORITY is required in Production.");
+    ssoAuthority = "http://localhost:5099";
+}
+ssoAuthority = ssoAuthority.TrimEnd('/');
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(o =>
     {
