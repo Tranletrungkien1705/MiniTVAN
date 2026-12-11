@@ -44,8 +44,8 @@ export const CATALOG_REGISTRY = [
       { name: 'specCode', label: 'Mã quy cách', type: 'text' },
     ],
     fields: [
-      { name: 'productId', label: 'Mã sản phẩm (ProductID)', required: true },
-      { name: 'specCode', label: 'Mã hàng hóa (SpecCode)', required: true },
+      { name: 'productId', label: 'Mã sản phẩm', required: true },
+      { name: 'specCode', label: 'Mã hàng hóa', required: true },
       { name: 'msSpecName', label: 'Tên hàng hóa / dịch vụ', required: true },
       { name: 'mspUnitCode', label: 'Mã ĐVT', defaultVal: 'CAI' },
       { name: 'mspUnitName', label: 'Đơn vị tính', defaultVal: 'Chiếc' },
@@ -455,7 +455,7 @@ export const CATALOG_REGISTRY = [
       { name: 'flagActive', label: 'Trạng thái (1/0)', type: 'text' },
     ],
     fields: [
-      { name: 'userCode', label: 'Tài khoản (UserCode)', required: true },
+      { name: 'userCode', label: 'Tài khoản', required: true },
       { name: 'userName', label: 'Họ và tên', required: true },
       { name: 'password', label: 'Mật khẩu (khi tạo mới)', defaultVal: '' },
       { name: 'eMail', label: 'Email' },

@@ -475,7 +475,7 @@ function OrderModal({ packages, onClose, onSaved }) {
 
         {promos.length > 0 && (
           <div style={{ marginTop: 10, padding: 10, borderRadius: 8, background: 'var(--brand-soft)', border: '1px solid var(--brand-border)' }}>
-            <div style={{ fontWeight: 700, fontSize: 12.5, marginBottom: 6 }}>Khuyến mãi áp dụng tự động (LoadPromotion):</div>
+            <div style={{ fontWeight: 700, fontSize: 12.5, marginBottom: 6 }}>Khuyến mãi áp dụng tự động:</div>
             {promos.map((pr, idx) => (
               <div key={idx} className="row" style={{ justifyContent: 'space-between', fontSize: 12.5, marginBottom: 4 }}>
                 <span><b>{pr.prmCode}</b> — {pr.prmName}</span>

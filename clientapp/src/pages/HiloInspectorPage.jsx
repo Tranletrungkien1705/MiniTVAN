@@ -229,7 +229,7 @@ export default function HiloInspectorPage() {
             </select>
           </div>
           <div className="f-item" style={{ minWidth: 180 }}>
-            <label>Loại thông điệp gửi (MLTDiep)</label>
+            <label>Loại thông điệp gửi</label>
             <select value={msgType} onChange={e => setMsgType(e.target.value)}>
               <option value="200">200 — HĐ có mã CQT (202)</option>
               <option value="203">203 — HĐ không mã (203)</option>

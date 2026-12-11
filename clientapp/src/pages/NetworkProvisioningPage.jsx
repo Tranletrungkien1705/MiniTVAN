@@ -11,7 +11,7 @@ import { useVinaPageExport } from '../vinacore-ui/index.js'
 
 const TABS = [
   { key: 'gen', label: 'Cấp phát Network (ToolGenNetWork 11 bước)' },
-  { key: 'cks', label: 'Chữ ký số Tập trung (Mst_OrgCKS)' },
+  { key: 'cks', label: 'Chữ ký số Tập trung' },
   { key: 'logs', label: 'Nhật ký Thuế (Log_NKTN & invoiceHub)' },
   { key: 'integ', label: 'Tích hợp Đối tác (EFY / Hilo / ERP / ELTS)' },
   { key: 'config', label: 'Cấu hình Hóa đơn & Danh mục TVAN' },
@@ -159,7 +159,7 @@ export default function NetworkProvisioningPage() {
       ], `Tổng ${total} mạng lưới`, 'toolgennetwork-networks')
     }
     if (tab === 'cks') {
-      return buildTableExportPayload('Danh sách Chứng thư số (Mst_OrgCKS)', cksRows, [
+      return buildTableExportPayload('Danh sách Chứng thư số', cksRows, [
         { key: 'mst', label: 'MST' },
         { key: 'nntName', label: 'Đơn vị NNT' },
         { key: 'caNumber', label: 'Số Serial CKS' },
@@ -170,7 +170,7 @@ export default function NetworkProvisioningPage() {
       ], `Tổng ${total} chứng thư số`, 'mst-org-cks')
     }
     if (tab === 'logs') {
-      return buildTableExportPayload('Nhật ký Truyền nhận Thông điệp Thuế (Log_NKTN)', logRows, [
+      return buildTableExportPayload('Nhật ký Truyền nhận Thông điệp Thuế', logRows, [
         { key: 'messageRefCode', label: 'Mã tham chiếu' },
         { key: 'messageAction', label: 'Hành động' },
         { key: 'mstSeller', label: 'MST Bán' },
@@ -181,7 +181,7 @@ export default function NetworkProvisioningPage() {
       ], `Tổng ${total} bản ghi Log_NKTN`, 'log-nktn')
     }
     if (tab === 'integ') {
-      return buildTableExportPayload('Cấu hình Tích hợp TVAN (Mst_TVANInteg)', integRows, [
+      return buildTableExportPayload('Cấu hình Tích hợp TVAN', integRows, [
         { key: 'orgCode', label: 'MST Đơn vị' },
         { key: 'networkID', label: 'NetworkID' },
         { key: 'msttctN_In', label: 'MST TCTN Vào' },
@@ -247,7 +247,7 @@ export default function NetworkProvisioningPage() {
       <div className="card">
         <div className="card-header">
           <div>
-            <h2 className="card-title">Cấp phát Network (ToolGenNetWork) &amp; Quản trị Hệ sinh thái TVAN</h2>
+            <h2 className="card-title">Cấp phát Network &amp; Quản trị Hệ sinh thái TVAN</h2>
             <div className="muted">Tích hợp trọn vẹn 14 controller ToolGenNetWork &amp; 17 controller TVAN/WebAdmin mở rộng (Mst_OrgCKS, Log_NKTN, TVANInteg, EFY/Hilo/Accounting/ELTS)</div>
           </div>
           <div className="row">
@@ -352,7 +352,7 @@ export default function NetworkProvisioningPage() {
                     <input required value={genForm.orgName} onChange={e => setGenForm({ ...genForm, orgName: e.target.value })} placeholder="Công ty TNHH Thương mại ABC" />
                   </div>
                   <div>
-                    <label>Giải pháp (Sys_Solution)</label>
+                    <label>Giải pháp</label>
                     <select value={genForm.solutionCode} onChange={e => setGenForm({ ...genForm, solutionCode: e.target.value })}>
                       <option value="HDDT">HDDT — Hóa đơn ĐT TT78</option>
                       <option value="TVAN">TVAN — Truyền nhận CQT 2.1.0</option>
@@ -402,7 +402,7 @@ export default function NetworkProvisioningPage() {
                   </div>
                 </form>
 
-                <div className="section-h"><span>Bộ đếm Sequence (SeqController)</span></div>
+                <div className="section-h"><span>Bộ đếm Sequence</span></div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                   {seqs.map(s => (
                     <button
@@ -419,7 +419,7 @@ export default function NetworkProvisioningPage() {
               </div>
             </div>
 
-            <div className="section-h"><span>Danh sách Network (MstSv_Mst_Network)</span></div>
+            <div className="section-h"><span>Danh sách Network</span></div>
             <div className="table-wrap">
               <table>
                 <thead>
@@ -496,7 +496,7 @@ export default function NetworkProvisioningPage() {
           <div>
             <div className="toolbar">
               <button type="button" className="btn sm" onClick={() => setCksModal({ mode: 'create', row: { mst: '0101243150', caNumber: '', caOrg: 'VNPT-CA', subject: '', flagActive: '1' } })}>
-                + Thêm Chứng thư số (Mst_OrgCKS)
+                + Thêm Chứng thư số
               </button>
             </div>
             <div className="table-wrap">
@@ -710,7 +710,7 @@ export default function NetworkProvisioningPage() {
             </div>
             <Pager page={page} pageSize={pageSize} total={total} onPage={setPage} onPageSize={s => { setPageSize(s); setPage(1) }} />
 
-            <div className="section-h"><span>Nhật ký Đồng bộ Đối tác (ExternalTvanSyncLogs) &amp; Mst_Organization ({orgs.length})</span></div>
+            <div className="section-h"><span>Nhật ký Đồng bộ Đối tác &amp; Tổ chức ({orgs.length})</span></div>
             <div className="table-wrap">
               <table>
                 <thead>
@@ -867,7 +867,7 @@ export default function NetworkProvisioningPage() {
 
       {/* Modal CRUD CKS */}
       {cksModal && (
-        <Modal title={cksModal.mode === 'create' ? 'Thêm Chứng thư số (Mst_OrgCKS)' : `Cập nhật CKS ${cksModal.row.caNumber}`} onClose={() => setCksModal(null)}>
+        <Modal title={cksModal.mode === 'create' ? 'Thêm Chứng thư số' : `Cập nhật CKS ${cksModal.row.caNumber}`} onClose={() => setCksModal(null)}>
           <form onSubmit={async (e) => {
             e.preventDefault()
             try {
@@ -959,7 +959,7 @@ export default function NetworkProvisioningPage() {
             } catch (ex) { flash(false, ex.message) }
           }}>
             <div className="form-grid">
-              <div><label>MST Đơn vị (OrgCode) *</label><input required value={integModal.row.orgCode} onChange={e => setIntegModal({ ...integModal, row: { ...integModal.row, orgCode: e.target.value } })} /></div>
+              <div><label>MST Đơn vị *</label><input required value={integModal.row.orgCode} onChange={e => setIntegModal({ ...integModal, row: { ...integModal.row, orgCode: e.target.value } })} /></div>
               <div><label>NetworkID</label><input value={integModal.row.networkID} onChange={e => setIntegModal({ ...integModal, row: { ...integModal.row, networkID: e.target.value } })} /></div>
               <div><label>MST TCTN Đầu vào</label><input value={integModal.row.msttctN_In} onChange={e => setIntegModal({ ...integModal, row: { ...integModal.row, msttctN_In: e.target.value } })} /></div>
               <div><label>MST TCTN Đầu ra</label><input value={integModal.row.msttctN_Out} onChange={e => setIntegModal({ ...integModal, row: { ...integModal.row, msttctN_Out: e.target.value } })} /></div>

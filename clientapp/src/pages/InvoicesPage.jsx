@@ -1173,7 +1173,7 @@ function InvoiceSsModal({ mode, sourceInvoice, sourceDetails = [], onClose, onSa
               </select>
             </div>
           )}
-          <div><label>Hóa đơn gốc (RefNo)</label><input value={sourceInvoice.invoiceCode || sourceInvoice.tctCode || ''} readOnly /></div>
+          <div><label>Hóa đơn gốc</label><input value={sourceInvoice.invoiceCode || sourceInvoice.tctCode || ''} readOnly /></div>
           <div style={{ gridColumn: '1 / -1' }}><label>Lý do / Biên bản thỏa thuận *</label><input value={f.deleteReason} onChange={e => setF({ ...f, deleteReason: e.target.value })} required /></div>
           <div><label>Tên người mua</label><input value={f.buyerName} onChange={e => setF({ ...f, buyerName: e.target.value })} required /></div>
           <div><label>MST người mua</label><input value={f.buyerMst} onChange={e => setF({ ...f, buyerMst: e.target.value })} /></div>

@@ -10,7 +10,7 @@ const TVAN_SCREENS_MANIFEST_RAW = [
         "apiEndpoint": "/api/v1/invoices/search",
         "reactRoute": "/invoices",
         "columns": [
-            "Mã tra cứu (InvoiceCode)",
+            "Mã tra cứu",
             "Mẫu số / Ký hiệu",
             "Số HĐ",
             "MST Người mua",
@@ -68,7 +68,7 @@ const TVAN_SCREENS_MANIFEST_RAW = [
         "apiEndpoint": "/api/v1/invoices/search",
         "reactRoute": "/invoices",
         "columns": [
-            "Mã tra cứu (InvoiceCode)",
+            "Mã tra cứu",
             "Mẫu số / Ký hiệu",
             "Số HĐ",
             "MST Người mua",
@@ -88,7 +88,7 @@ const TVAN_SCREENS_MANIFEST_RAW = [
         "apiEndpoint": "/api/v1/invoices/search",
         "reactRoute": "/invoices",
         "columns": [
-            "Mã tra cứu (InvoiceCode)",
+            "Mã tra cứu",
             "Mẫu số / Ký hiệu",
             "Số HĐ",
             "MST Người mua",
@@ -108,7 +108,7 @@ const TVAN_SCREENS_MANIFEST_RAW = [
         "apiEndpoint": "/api/v1/invoices/search",
         "reactRoute": "/invoices",
         "columns": [
-            "Mã tra cứu (InvoiceCode)",
+            "Mã tra cứu",
             "Mẫu số / Ký hiệu",
             "Số HĐ",
             "MST Người mua",
@@ -245,14 +245,14 @@ const TVAN_SCREENS_MANIFEST_RAW = [
         "reactRoute": "/master-catalog/nnt-cks",
         "columns": [
             "MST",
-            "Tên đơn vị (NNTFullName)",
+            "Tên đơn vị",
             "Địa chỉ",
             "Cơ quan thuế",
             "Chữ ký số (CA)",
             "Gói dịch vụ",
             "Trạng thái TCT"
         ],
-        "description": "Hồ sơ Người nộp thuế, quản lý Chứng thư số (Mst_OrgCKS) và tờ khai ngừng dịch vụ."
+        "description": "Hồ sơ Người nộp thuế, quản lý Chứng thư số và tờ khai ngừng dịch vụ."
     },
     {
         "index": 18,
@@ -282,7 +282,7 @@ const TVAN_SCREENS_MANIFEST_RAW = [
         "apiEndpoint": "/api/v1/invoices/search",
         "reactRoute": "/invoices",
         "columns": [
-            "Mã tra cứu (InvoiceCode)",
+            "Mã tra cứu",
             "Mẫu số / Ký hiệu",
             "Số HĐ",
             "MST Người mua",
@@ -302,7 +302,7 @@ const TVAN_SCREENS_MANIFEST_RAW = [
         "apiEndpoint": "/api/v1/invoices/search",
         "reactRoute": "/invoices",
         "columns": [
-            "Mã tra cứu (InvoiceCode)",
+            "Mã tra cứu",
             "Mẫu số / Ký hiệu",
             "Số HĐ",
             "MST Người mua",
@@ -340,7 +340,7 @@ const TVAN_SCREENS_MANIFEST_RAW = [
         "apiEndpoint": "/api/v1/invoices/search",
         "reactRoute": "/invoices",
         "columns": [
-            "Mã tra cứu (InvoiceCode)",
+            "Mã tra cứu",
             "Mẫu số / Ký hiệu",
             "Số HĐ",
             "MST Người mua",
@@ -360,7 +360,7 @@ const TVAN_SCREENS_MANIFEST_RAW = [
         "apiEndpoint": "/api/v1/invoices/search",
         "reactRoute": "/invoices",
         "columns": [
-            "Mã tra cứu (InvoiceCode)",
+            "Mã tra cứu",
             "Mẫu số / Ký hiệu",
             "Số HĐ",
             "MST Người mua",
@@ -380,7 +380,7 @@ const TVAN_SCREENS_MANIFEST_RAW = [
         "apiEndpoint": "/api/v1/invoices/search",
         "reactRoute": "/invoices",
         "columns": [
-            "Mã tra cứu (InvoiceCode)",
+            "Mã tra cứu",
             "Mẫu số / Ký hiệu",
             "Số HĐ",
             "MST Người mua",
@@ -480,7 +480,7 @@ const TVAN_SCREENS_MANIFEST_RAW = [
         "apiEndpoint": "/api/v1/temp-invoices/reportbro-template",
         "reactRoute": "/temp-invoices",
         "columns": [
-            "Mã mẫu (TInvoiceCode)",
+            "Mã mẫu",
             "Tên mẫu",
             "Loại HĐ",
             "Mẫu số",
@@ -780,7 +780,7 @@ const TVAN_SCREENS_MANIFEST_RAW = [
         "apiEndpoint": "/api/v1/invoices/search",
         "reactRoute": "/invoices",
         "columns": [
-            "Mã tra cứu (InvoiceCode)",
+            "Mã tra cứu",
             "Mẫu số / Ký hiệu",
             "Số HĐ",
             "MST Người mua",
@@ -800,7 +800,7 @@ const TVAN_SCREENS_MANIFEST_RAW = [
         "apiEndpoint": "/api/v1/master-catalog/invoice-temp-group",
         "reactRoute": "/temp-invoices",
         "columns": [
-            "Mã mẫu (TInvoiceCode)",
+            "Mã mẫu",
             "Tên mẫu",
             "Loại HĐ",
             "Mẫu số",
@@ -839,14 +839,14 @@ const TVAN_SCREENS_MANIFEST_RAW = [
         "reactRoute": "/nnts",
         "columns": [
             "MST",
-            "Tên đơn vị (NNTFullName)",
+            "Tên đơn vị",
             "Địa chỉ",
             "Cơ quan thuế",
             "Chữ ký số (CA)",
             "Gói dịch vụ",
             "Trạng thái TCT"
         ],
-        "description": "Hồ sơ Người nộp thuế, quản lý Chứng thư số (Mst_OrgCKS) và tờ khai ngừng dịch vụ."
+        "description": "Hồ sơ Người nộp thuế, quản lý Chứng thư số và tờ khai ngừng dịch vụ."
     },
     {
         "index": 49,
@@ -876,7 +876,7 @@ const TVAN_SCREENS_MANIFEST_RAW = [
         "apiEndpoint": "/api/v1/master-catalog/mst-district",
         "reactRoute": "/master-catalog/mst-district",
         "columns": [
-            "Mã tra cứu (InvoiceCode)",
+            "Mã tra cứu",
             "Mẫu số / Ký hiệu",
             "Số HĐ",
             "MST Người mua",
@@ -916,7 +916,7 @@ const TVAN_SCREENS_MANIFEST_RAW = [
         "apiEndpoint": "/api/v1/temp-invoices/load-invoices",
         "reactRoute": "/temp-invoices",
         "columns": [
-            "Mã tra cứu (InvoiceCode)",
+            "Mã tra cứu",
             "Mẫu số / Ký hiệu",
             "Số HĐ",
             "MST Người mua",
@@ -936,7 +936,7 @@ const TVAN_SCREENS_MANIFEST_RAW = [
         "apiEndpoint": "/api/v1/master-catalog/invoice-type",
         "reactRoute": "/master-catalog/invoice-type",
         "columns": [
-            "Mã mẫu (TInvoiceCode)",
+            "Mã mẫu",
             "Tên mẫu",
             "Loại HĐ",
             "Mẫu số",
@@ -956,7 +956,7 @@ const TVAN_SCREENS_MANIFEST_RAW = [
         "apiEndpoint": "/api/v1/master-catalog/invoice-type",
         "reactRoute": "/master-catalog/invoice-type",
         "columns": [
-            "Mã mẫu (TInvoiceCode)",
+            "Mã mẫu",
             "Tên mẫu",
             "Loại HĐ",
             "Mẫu số",
@@ -976,7 +976,7 @@ const TVAN_SCREENS_MANIFEST_RAW = [
         "apiEndpoint": "/api/v1/invoices/load-mau-hd",
         "reactRoute": "/invoices",
         "columns": [
-            "Mã tra cứu (InvoiceCode)",
+            "Mã tra cứu",
             "Mẫu số / Ký hiệu",
             "Số HĐ",
             "MST Người mua",
@@ -1085,7 +1085,7 @@ const TVAN_SCREENS_MANIFEST_RAW = [
         "apiEndpoint": "/api/v1/product-ids",
         "reactRoute": "/catalog/product-ids",
         "columns": [
-            "Mã tra cứu (InvoiceCode)",
+            "Mã tra cứu",
             "Mẫu số / Ký hiệu",
             "Số HĐ",
             "MST Người mua",
@@ -1143,7 +1143,7 @@ const TVAN_SCREENS_MANIFEST_RAW = [
         "apiEndpoint": "/api/v1/master-catalog/mst-province",
         "reactRoute": "/master-catalog/mst-province",
         "columns": [
-            "Mã tra cứu (InvoiceCode)",
+            "Mã tra cứu",
             "Mẫu số / Ký hiệu",
             "Số HĐ",
             "MST Người mua",
@@ -1163,7 +1163,7 @@ const TVAN_SCREENS_MANIFEST_RAW = [
         "apiEndpoint": "/api/v1/invoices/tbody-template/NVAT",
         "reactRoute": "/invoice-cell-templates",
         "columns": [
-            "Mã tra cứu (InvoiceCode)",
+            "Mã tra cứu",
             "Mẫu số / Ký hiệu",
             "Số HĐ",
             "MST Người mua",
@@ -1183,7 +1183,7 @@ const TVAN_SCREENS_MANIFEST_RAW = [
         "apiEndpoint": "/api/v1/invoices/tbody-template/NVAT",
         "reactRoute": "/invoice-cell-templates",
         "columns": [
-            "Mã tra cứu (InvoiceCode)",
+            "Mã tra cứu",
             "Mẫu số / Ký hiệu",
             "Số HĐ",
             "MST Người mua",
@@ -1203,7 +1203,7 @@ const TVAN_SCREENS_MANIFEST_RAW = [
         "apiEndpoint": "/api/v1/invoices/tbody-template/NVAT",
         "reactRoute": "/invoice-cell-templates",
         "columns": [
-            "Mã tra cứu (InvoiceCode)",
+            "Mã tra cứu",
             "Mẫu số / Ký hiệu",
             "Số HĐ",
             "MST Người mua",
@@ -1223,7 +1223,7 @@ const TVAN_SCREENS_MANIFEST_RAW = [
         "apiEndpoint": "/api/v1/invoices/tbody-template/NVAT",
         "reactRoute": "/invoice-cell-templates",
         "columns": [
-            "Mã tra cứu (InvoiceCode)",
+            "Mã tra cứu",
             "Mẫu số / Ký hiệu",
             "Số HĐ",
             "MST Người mua",
@@ -1320,7 +1320,7 @@ const TVAN_SCREENS_MANIFEST_RAW = [
         "apiEndpoint": "/api/v1/invoices/tbody-template/1VAT",
         "reactRoute": "/invoice-cell-templates",
         "columns": [
-            "Mã tra cứu (InvoiceCode)",
+            "Mã tra cứu",
             "Mẫu số / Ký hiệu",
             "Số HĐ",
             "MST Người mua",
@@ -1340,7 +1340,7 @@ const TVAN_SCREENS_MANIFEST_RAW = [
         "apiEndpoint": "/api/v1/invoices/tbody-template/1VAT",
         "reactRoute": "/invoice-cell-templates",
         "columns": [
-            "Mã tra cứu (InvoiceCode)",
+            "Mã tra cứu",
             "Mẫu số / Ký hiệu",
             "Số HĐ",
             "MST Người mua",
@@ -1360,7 +1360,7 @@ const TVAN_SCREENS_MANIFEST_RAW = [
         "apiEndpoint": "/api/v1/invoices/tbody-template/1VAT",
         "reactRoute": "/invoice-cell-templates",
         "columns": [
-            "Mã tra cứu (InvoiceCode)",
+            "Mã tra cứu",
             "Mẫu số / Ký hiệu",
             "Số HĐ",
             "MST Người mua",
@@ -1380,7 +1380,7 @@ const TVAN_SCREENS_MANIFEST_RAW = [
         "apiEndpoint": "/api/v1/invoices/tbody-template/NVAT",
         "reactRoute": "/invoice-cell-templates",
         "columns": [
-            "Mã tra cứu (InvoiceCode)",
+            "Mã tra cứu",
             "Mẫu số / Ký hiệu",
             "Số HĐ",
             "MST Người mua",
@@ -1400,7 +1400,7 @@ const TVAN_SCREENS_MANIFEST_RAW = [
         "apiEndpoint": "/api/v1/invoices/tbody-template/NVAT",
         "reactRoute": "/invoice-cell-templates",
         "columns": [
-            "Mã tra cứu (InvoiceCode)",
+            "Mã tra cứu",
             "Mẫu số / Ký hiệu",
             "Số HĐ",
             "MST Người mua",
@@ -1460,7 +1460,7 @@ const TVAN_SCREENS_MANIFEST_RAW = [
         "apiEndpoint": "/api/v1/invoices/nvat",
         "reactRoute": "/invoices",
         "columns": [
-            "Mã tra cứu (InvoiceCode)",
+            "Mã tra cứu",
             "Mẫu số / Ký hiệu",
             "Số HĐ",
             "MST Người mua",
@@ -1615,7 +1615,7 @@ const TVAN_SCREENS_MANIFEST_RAW = [
         "apiEndpoint": "/api/v1/invoices/esign/list",
         "reactRoute": "/invoices",
         "columns": [
-            "Mã tra cứu (InvoiceCode)",
+            "Mã tra cứu",
             "Mẫu số / Ký hiệu",
             "Số HĐ",
             "MST Người mua",
@@ -1635,7 +1635,7 @@ const TVAN_SCREENS_MANIFEST_RAW = [
         "apiEndpoint": "/api/v1/master-catalog/td400-esign",
         "reactRoute": "/master-catalog/td400-esign",
         "columns": [
-            "Số BTH (SBTHDLieu)",
+            "Số bảng tổng hợp",
             "MST",
             "Loại kỳ",
             "Kỳ dữ liệu",
@@ -1655,7 +1655,7 @@ const TVAN_SCREENS_MANIFEST_RAW = [
         "apiEndpoint": "/api/v1/temp-invoices/esign/list",
         "reactRoute": "/temp-invoices",
         "columns": [
-            "Mã mẫu (TInvoiceCode)",
+            "Mã mẫu",
             "Tên mẫu",
             "Loại HĐ",
             "Mẫu số",
@@ -1675,7 +1675,7 @@ const TVAN_SCREENS_MANIFEST_RAW = [
         "apiEndpoint": "/api/v1/invoice/search-customers",
         "reactRoute": "/catalog/customers",
         "columns": [
-            "Mã tra cứu (InvoiceCode)",
+            "Mã tra cứu",
             "Mẫu số / Ký hiệu",
             "Số HĐ",
             "MST Người mua",
@@ -1910,14 +1910,14 @@ const TVAN_SCREENS_MANIFEST_RAW = [
         "reactRoute": "/master-catalog/nnt-stop-service",
         "columns": [
             "MST",
-            "Tên đơn vị (NNTFullName)",
+            "Tên đơn vị",
             "Địa chỉ",
             "Cơ quan thuế",
             "Chữ ký số (CA)",
             "Gói dịch vụ",
             "Trạng thái TCT"
         ],
-        "description": "Hồ sơ Người nộp thuế, quản lý Chứng thư số (Mst_OrgCKS) và tờ khai ngừng dịch vụ."
+        "description": "Hồ sơ Người nộp thuế, quản lý Chứng thư số và tờ khai ngừng dịch vụ."
     },
     {
         "index": 104,
@@ -2177,7 +2177,7 @@ const TVAN_SCREENS_MANIFEST_RAW = [
         "apiEndpoint": "/api/v1/invoices/search",
         "reactRoute": "/invoices",
         "columns": [
-            "Mã tra cứu (InvoiceCode)",
+            "Mã tra cứu",
             "Mẫu số / Ký hiệu",
             "Số HĐ",
             "MST Người mua",
@@ -2198,14 +2198,14 @@ const TVAN_SCREENS_MANIFEST_RAW = [
         "reactRoute": "/master-catalog/nnt-admin",
         "columns": [
             "MST",
-            "Tên đơn vị (NNTFullName)",
+            "Tên đơn vị",
             "Địa chỉ",
             "Cơ quan thuế",
             "Chữ ký số (CA)",
             "Gói dịch vụ",
             "Trạng thái TCT"
         ],
-        "description": "Hồ sơ Người nộp thuế, quản lý Chứng thư số (Mst_OrgCKS) và tờ khai ngừng dịch vụ."
+        "description": "Hồ sơ Người nộp thuế, quản lý Chứng thư số và tờ khai ngừng dịch vụ."
     },
     {
         "index": 119,
@@ -2444,7 +2444,7 @@ const TVAN_SCREENS_MANIFEST_RAW = [
     {
         "index": 127,
         "folder": "ToolGenNetWork",
-        "title": "ToolGenNetWork — Bộ đếm Seq & Cấp phát License (Sys_UserLicense)",
+        "title": "Khởi tạo Mạng lưới — Bộ đếm & Cấp phát License",
         "sourceFile": "SeqController.cs / InvoicelicenseController.cs / SysUserLicenseController.cs",
         "sourcePath": "2018.5.TVAN/ToolGenNetWork/V21/idN.TVAN.Biz.Web/Controllers/SeqController.cs",
         "provenance": "port 1:1 Seq & License Allocation",
@@ -2664,8 +2664,8 @@ const VI_TITLE_WORDS = [
     ['ShowDetailData', 'Hiện chi tiết dữ liệu'],
 ]
 const VI_COLUMN_WORDS = {
-    NetworkID: 'Mã mạng (NetworkID)',
-    CoreAddr: 'Địa chỉ lõi (CoreAddr)',
+    NetworkID: 'Mã mạng',
+    CoreAddr: 'Địa chỉ lõi',
     FlagActive: 'Cờ hoạt động',
 }
 const viTitle = (t = '') => {

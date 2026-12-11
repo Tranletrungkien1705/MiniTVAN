@@ -39,7 +39,7 @@ export default function TempInvoicesPage() {
 
   const buildTempExport = () => tab === 'groups'
     ? buildTableExportPayload(
-        'Danh sách Nhóm Mẫu Hóa đơn (InvoiceTempGroup)',
+        'Danh sách Nhóm Mẫu Hóa đơn',
         groups,
         [
           { key: 'invoiceTGroupCode', label: 'Mã nhóm mẫu' },
@@ -376,7 +376,7 @@ function TempGroupBuilderModal({ mode, initial, onClose, onSaved }) {
         </div>
 
         <div>
-          <label>Mã thiết kế HTML mẫu (InvoiceTGroupBody)</label>
+          <label>Mã thiết kế HTML mẫu</label>
           <textarea rows={3} className="mono" value={f.invoiceTGroupBody} onChange={e => setF({ ...f, invoiceTGroupBody: e.target.value })} />
         </div>
       </form>
