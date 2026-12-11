@@ -84,6 +84,11 @@ export async function downloadBlobFromApi(path, opts = {}) {
   else if (matchPlain?.[1]) fileName = matchPlain[1]
 
   const blobUrl = URL.createObjectURL(blob)
+  const isPdf = /\.pdf(\?|$)/i.test(fileName || '') || /\.pdf(\?|$)/i.test(path || '') || blob.type === 'application/pdf'
+  if (isPdf && typeof window !== 'undefined' && typeof window.__VINACORE_OPEN_PDF_PREVIEW__ === 'function') {
+    window.__VINACORE_OPEN_PDF_PREVIEW__({ url: blobUrl, title: opts?.body?.title || fileName, fileName, revokeOnClose: true })
+    return fileName
+  }
   if (opts.openInNewTab) {
     const win = window.open(blobUrl, '_blank', 'noopener,noreferrer')
     if (win) {
