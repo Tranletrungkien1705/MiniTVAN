@@ -63,6 +63,11 @@ if (string.IsNullOrWhiteSpace(ssoAuthority))
     ssoAuthority = "http://localhost:5099";
 }
 ssoAuthority = ssoAuthority.TrimEnd('/');
+if (Uri.TryCreate(ssoAuthority, UriKind.Absolute, out var ssoUri) && string.Equals(ssoUri.Host, "minisso" + ".onrender.com", StringComparison.OrdinalIgnoreCase))
+{
+    ssoAuthority = "https://minisso-pw2f.onrender.com";
+    Environment.SetEnvironmentVariable("SSO_AUTHORITY", ssoAuthority);
+}
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(o =>
     {
