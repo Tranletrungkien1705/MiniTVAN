@@ -4,48 +4,67 @@
  * WorkflowStepper, CommandPalette (Ctrl+K), và SkeletonRows.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  LayoutDashboard,
+  FileText,
+  Car,
+  Warehouse,
+  CreditCard,
+  BarChart3,
+  ShieldCheck,
+  Users,
+  Settings,
+  Search,
+  Printer,
+  Wrench,
+  QrCode,
+  Layers,
+  Mail,
+  FolderOpen,
+  LayoutGrid,
+  Building2,
+  ChevronLeft,
+  ChevronRight,
+  ExternalLink,
+  LogOut,
+  KeyRound,
+  Clock,
+  Check,
+} from 'lucide-react'
+
+const ICON_MAP = {
+  dashboard: LayoutDashboard,
+  order: FileText,
+  car: Car,
+  warehouse: Warehouse,
+  finance: CreditCard,
+  chart: BarChart3,
+  shield: ShieldCheck,
+  users: Users,
+  settings: Settings,
+  search: Search,
+  printer: Printer,
+  wrench: Wrench,
+  qr: QrCode,
+  layers: Layers,
+  mail: Mail,
+  folder: FolderOpen,
+  grid: LayoutGrid,
+  building: Building2,
+  chevronLeft: ChevronLeft,
+  chevronRight: ChevronRight,
+  external: ExternalLink,
+  logout: LogOut,
+  key: KeyRound,
+}
 
 /**
- * Biểu tượng vector nét mảnh theo chuẩn SaaS doanh nghiệp.
- * @param {{ name: string, size?: number }} props
+ * Biểu tượng vector Lucide nét mảnh theo chuẩn VinaCore UI/UX Pro Max.
+ * @param {{ name: string, size?: number, strokeWidth?: number }} props
  */
-export function Icon({ name, size = 16 }) {
-  const props = {
-    width: size,
-    height: size,
-    viewBox: '0 0 24 24',
-    fill: 'none',
-    stroke: 'currentColor',
-    strokeWidth: 1.9,
-    strokeLinecap: 'round',
-    strokeLinejoin: 'round',
-  }
-  switch (name) {
-    case 'dashboard': return <svg {...props}><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
-    case 'order':     return <svg {...props}><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/></svg>
-    case 'car':       return <svg {...props}><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9L18 10l-2-4H8L6 10l-2.5 1.1C2.7 11.3 2 12.1 2 13v3c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg>
-    case 'warehouse': return <svg {...props}><path d="M22 8.35V20a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8.35A2 2 0 0 1 3.26 6.5l8-3.2a2 2 0 0 1 1.48 0l8 3.2A2 2 0 0 1 22 8.35Z"/><path d="M6 18h12"/><path d="M6 14h12"/></svg>
-    case 'finance':   return <svg {...props}><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/><path d="M6 15h4"/></svg>
-    case 'chart':     return <svg {...props}><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
-    case 'shield':    return <svg {...props}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
-    case 'users':     return <svg {...props}><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-    case 'settings':  return <svg {...props}><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-    case 'search':    return <svg {...props}><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-    case 'printer':   return <svg {...props}><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
-    case 'wrench':    return <svg {...props}><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
-    case 'qr':        return <svg {...props}><rect x="3" y="3" width="6" height="6"/><rect x="15" y="3" width="6" height="6"/><rect x="3" y="15" width="6" height="6"/><path d="M15 15h2v2h-2z"/><path d="M19 19h2v2h-2z"/><path d="M15 19h2v2h-2z"/><path d="M19 15h2v2h-2z"/></svg>
-    case 'layers':    return <svg {...props}><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
-    case 'mail':      return <svg {...props}><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
-    case 'folder':    return <svg {...props}><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
-    case 'grid':      return <svg {...props}><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg>
-    case 'building':  return <svg {...props}><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01"/><path d="M16 6h.01"/><path d="M8 10h.01"/><path d="M16 10h.01"/><path d="M8 14h.01"/><path d="M16 14h.01"/></svg>
-    case 'chevronLeft':  return <svg {...props}><polyline points="15 18 9 12 15 6"/></svg>
-    case 'chevronRight': return <svg {...props}><polyline points="9 18 15 12 9 6"/></svg>
-    case 'external':     return <svg {...props}><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-    case 'logout':       return <svg {...props}><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-    case 'key':          return <svg {...props}><path d="m21 2-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0 3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
-    default:          return <svg {...props}><circle cx="12" cy="12" r="9"/><path d="M12 8v4l2.5 2.5"/></svg>
-  }
+export function Icon({ name, size = 18, strokeWidth = 1.85 }) {
+  const Comp = ICON_MAP[name] || Clock
+  return <Comp size={size} strokeWidth={strokeWidth} aria-hidden="true" style={{ flexShrink: 0 }} />
 }
 
 /**
@@ -145,7 +164,7 @@ export function WorkflowStepper({ steps = [], currentIdx = 0 }) {
         const cls = i < currentIdx ? 'done' : i === currentIdx ? 'active' : ''
         return (
           <div key={i} className={`step-node ${cls}`}>
-            <div className="step-dot">{i < currentIdx ? '✓' : i + 1}</div>
+            <div className="step-dot">{i < currentIdx ? <Check size={14} strokeWidth={2.2} aria-hidden="true" /> : i + 1}</div>
             <span className="step-label">{s}</span>
             {i < steps.length - 1 && <div className="step-line" />}
           </div>

@@ -4,6 +4,7 @@
  */
 import React, { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { Eye, EyeOff } from 'lucide-react'
 import { api } from '../api'
 import { Icon } from '../components/EnterprisePrimitives'
 import { Flash } from '../components/UiKit'
@@ -128,9 +129,9 @@ export default function LoginPage({ onLoginSuccess, ssoInfo }) {
                   onClick={() => setShowPass(s => !s)}
                   title={showPass ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                   aria-label={showPass ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                  style={{ position: 'absolute', right: 6, top: '50%', transform: 'translateY(-50%)', border: 0, background: 'none', cursor: 'pointer', fontSize: 16, lineHeight: 1 }}
+                  style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', border: 0, background: 'none', cursor: 'pointer', color: '#475569', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 4 }}
                 >
-                  {showPass ? '🙈' : '👁'}
+                  {showPass ? <EyeOff size={18} strokeWidth={1.85} aria-hidden="true" /> : <Eye size={18} strokeWidth={1.85} aria-hidden="true" />}
                 </button>
               </div>
             </div>

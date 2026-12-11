@@ -53,8 +53,8 @@ export default function DashboardPage() {
   useEffect(() => { load() }, [])
 
   const barData = barMode === 'monthly'
-    ? (analytics?.monthly || []).map(m => ({ label: m.label, value: m.count, color: '#1d4ed8' }))
-    : (analytics?.byNnt || []).map(n => ({ label: n.label, value: n.count, color: '#0284c7' }))
+    ? (analytics?.monthly || []).map(m => ({ label: m.label, value: m.count, color: '#00703c' }))
+    : (analytics?.byNnt || []).map(n => ({ label: n.label, value: n.count, color: '#0f766e' }))
 
   const st = analytics?.statusCounts || {}
   const donutSlices = [

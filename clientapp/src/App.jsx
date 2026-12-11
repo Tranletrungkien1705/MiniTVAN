@@ -1,16 +1,42 @@
 /**
- * App.jsx — Khung điều hướng 1 sidebar trái thu gọn + Mobile Drawer cho VinaTVAN Enterprise.
- * - Top Navbar (56px, #1d4ed8): Ngữ cảnh trang, Xuất Excel (.xlsx) / In PDF theo màn hình, Ctrl+K, Portal & MiniSSO.
- * - Sidebar trái thu gọn với đầy đủ 7 phân hệ nghiệp vụ & bộ lọc nhanh.
+ * App.jsx — Khung điều hướng VinaCore UI/UX Pro Max: 1 Sidebar trái thu gọn + Topbar Hub + Mobile Drawer cho VinaTVAN Enterprise.
+ * - Clean White Sticky Topbar: Mobile toggle, Sidebar toggle, App Switcher Hub, Brand, Context, Ctrl+K, Notification Bell, Language Switcher, Session & Logout.
+ * - Single Collapsible Left Sidebar với đầy đủ 7 phân hệ nghiệp vụ (mặc định thu gọn) & bộ lọc nhanh.
  */
 import React, { useEffect, useMemo, useState } from 'react'
 import { Link, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import {
+  Menu,
+  PanelLeftOpen,
+  PanelLeftClose,
+  X,
+  ChevronDown,
+  ChevronRight,
+  FileCheck2,
+  Search,
+  UserCircle2,
+  LogOut,
+  ExternalLink,
+  Building2,
+  FileSpreadsheet,
+  Printer,
+} from 'lucide-react'
 import { api } from './api'
 import { getCachedSsoAuthority } from './vinacore-ui/security/ssoAuthority'
 import { CATALOG_REGISTRY } from './data/catalogRegistry'
 import { CommandPalette, Icon } from './components/EnterprisePrimitives'
 import { Modal } from './components/UiKit'
-import { VinaAppRail, VinaLanguageSwitcher, VinaCopilotDrawer, VinaPageExportProvider, useVinaPageExportContext } from './vinacore-ui/index.js'
+import {
+  VinaAppSwitcherButton,
+  VinaNotifBell,
+  VinaRowDetailHost,
+  VinaLanguageSwitcher,
+  VinaCopilotDrawer,
+  VinaPageExportProvider,
+  useVinaPageExportContext,
+} from './vinacore-ui/index.js'
+
+const IC = { size: 18, strokeWidth: 1.85, 'aria-hidden': true }
 import DashboardPage from './pages/DashboardPage'
 import InvoicesPage from './pages/InvoicesPage'
 import NntsPage from './pages/NntsPage'
@@ -502,59 +528,62 @@ function Shell({ user, ssoInfo, onLogout }) {
   const displayName = user?.userName || user?.userCode || 'Người dùng'
 
   return (
-    <div style={{ display: 'flex', width: '100%', minHeight: '100vh' }}>
-    <VinaAppRail activeKey="INVOICE" userInitial={(displayName || 'U').trim().charAt(0).toUpperCase()} />
-    <div className="vtvan-shell" style={{ flex: 1, minWidth: 0 }}>
-      <header className="vtvan-topbar">
-        <button
-          type="button"
-          className="vc-hamburger-btn"
-          onClick={() => setMobileNavOpen(v => !v)}
-          aria-label="Mở menu điều hướng"
-          style={{ background: '#fff', color: '#0e223d', borderColor: '#e2e8f0' }}
-        >
-          ☰
-        </button>
-        <button
-          type="button"
-          className="vtvan-top-btn vtvan-desktop-toggle"
-          onClick={() => setSidebarCollapsed(c => !c)}
-          title={sidebarCollapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
-          aria-label={sidebarCollapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
-        >
-          {sidebarCollapsed ? '☰' : '⇄'}
-        </button>
-        <Link to="/" className="vtvan-brand" title="Trang chủ VinaTVAN" onClick={() => setMobileNavOpen(false)}>
-          <div className="vtvan-brand-mark">V</div>
-          <div>
-            <div className="vtvan-brand-name">VinaTVAN</div>
-            <div className="vtvan-brand-sub">Hóa đơn điện tử</div>
-          </div>
-        </Link>
-
-        <div className="vc-top-context" title={`${activeModule.title} / ${activeItem.label}`}>
-          {activeModule.title} / <b>{activeItem.label}</b>
-        </div>
-
-        <div className="vtvan-top-right">
-          <VinaLanguageSwitcher />
-          <button type="button" className="vtvan-top-btn" onClick={() => setCmdOpen(true)} title="Tìm nhanh chức năng (Ctrl+K)">
-            <Icon name="search" size={14} />
-            <span>Tìm nhanh</span>
-            <span className="vtvan-kbd">Ctrl+K</span>
+    <div className="vtvan-shell">
+      <VinaRowDetailHost />
+      <header className="vtvan-topbar vc-topbar">
+        <div className="vtvan-top-left">
+          <button
+            type="button"
+            className="vc-hamburger-btn"
+            onClick={() => setMobileNavOpen(v => !v)}
+            aria-label="Mở menu điều hướng"
+            aria-expanded={mobileNavOpen}
+          >
+            <Menu {...IC} />
           </button>
           <button
             type="button"
-            className="vtvan-top-btn"
+            className="vc-tb-btn vc-tb-icon vtvan-desktop-toggle"
+            onClick={() => setSidebarCollapsed(c => !c)}
+            title={sidebarCollapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
+            aria-label={sidebarCollapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
+          >
+            {sidebarCollapsed ? <PanelLeftOpen {...IC} /> : <PanelLeftClose {...IC} />}
+          </button>
+          <VinaAppSwitcherButton />
+          <Link to="/" className="vtvan-brand" title="Trang chủ VinaTVAN" onClick={() => setMobileNavOpen(false)}>
+            <div className="vtvan-brand-mark"><FileCheck2 {...IC} /></div>
+            <div style={{ minWidth: 0 }}>
+              <div className="vtvan-brand-name">VinaTVAN</div>
+              <div className="vtvan-brand-sub">Hóa đơn điện tử</div>
+            </div>
+          </Link>
+
+          <div className="vc-top-context" title={`${activeModule.title} / ${activeItem.label}`}>
+            {activeModule.title} / <b>{activeItem.label}</b>
+          </div>
+        </div>
+
+        <div className="vtvan-top-right">
+          <button type="button" className="vc-tb-btn vtvan-cmd-btn" onClick={() => setCmdOpen(true)} title="Tìm nhanh chức năng (Ctrl+K)">
+            <Search {...IC} />
+            <span className="vtvan-top-label">Tìm nhanh</span>
+            <span className="vtvan-kbd">Ctrl+K</span>
+          </button>
+          <VinaNotifBell />
+          <VinaLanguageSwitcher />
+          <button
+            type="button"
+            className="vc-tb-btn vtvan-user-btn"
             onClick={() => setSessionModalOpen(true)}
             title="Thông tin phiên đăng nhập MiniSSO"
           >
-            <Icon name="users" size={14} />
-            <span>[{tenantBadge}] {displayName}</span>
+            <UserCircle2 {...IC} />
+            <span className="vtvan-top-label">[{tenantBadge}] {displayName}</span>
           </button>
-          <button type="button" className="vtvan-top-btn" onClick={onLogout} title="Đăng xuất MiniSSO">
-            <Icon name="logout" size={14} />
-            <span>Đăng xuất</span>
+          <button type="button" className="vc-tb-btn vtvan-logout-btn" onClick={onLogout} title="Đăng xuất MiniSSO" aria-label="Đăng xuất">
+            <LogOut {...IC} />
+            <span className="vtvan-top-label">Đăng xuất</span>
           </button>
         </div>
       </header>
@@ -576,9 +605,8 @@ function Shell({ user, ssoInfo, onLogout }) {
                 className="vc-sidebar-close"
                 onClick={() => setMobileNavOpen(false)}
                 aria-label="Đóng menu"
-                style={{ background: '#f1f5f9', color: '#0f172a', border: '1px solid var(--border)' }}
               >
-                ✕
+                <X {...IC} />
               </button>
             </div>
           </div>
@@ -609,10 +637,12 @@ function Shell({ user, ssoInfo, onLogout }) {
                     aria-expanded={isOpen}
                   >
                     <span className="vtvan-mod-toggle-left">
-                      <Icon name={mod.icon || 'layers'} size={15} />
+                      <Icon name={mod.icon || 'layers'} size={18} strokeWidth={1.85} />
                       <span>{mod.title}</span>
                     </span>
-                    <span className="vtvan-acc-chev" aria-hidden="true">{isOpen ? '▾' : '▸'}</span>
+                    <span className="vtvan-acc-chev" aria-hidden="true">
+                      {isOpen ? <ChevronDown size={16} strokeWidth={1.85} /> : <ChevronRight size={16} strokeWidth={1.85} />}
+                    </span>
                   </button>
                   {isOpen && (
                     <div className="vtvan-mod-items">
@@ -626,8 +656,11 @@ function Shell({ user, ssoInfo, onLogout }) {
                             onClick={() => toggleTier(tier.key)}
                             aria-expanded={tierOpen}
                           >
-                            <span>{tierOpen ? '▾' : '▸'} {tier.title}</span>
-                            <span>{tier.items.length}</span>
+                            <span className="vtvan-subsec-left">
+                              {tierOpen ? <ChevronDown size={14} strokeWidth={1.85} aria-hidden="true" /> : <ChevronRight size={14} strokeWidth={1.85} aria-hidden="true" />}
+                              <span>{tier.title}</span>
+                            </span>
+                            <span className="vtvan-subsec-count">{tier.items.length}</span>
                           </button>
                           {tierOpen && tier.items.map(it => (
                             <NavLink
@@ -638,7 +671,7 @@ function Shell({ user, ssoInfo, onLogout }) {
                               onClick={() => setMobileNavOpen(false)}
                               className={({ isActive }) => `vtvan-sublink ${isSidebarLinkActive(it.to, isActive) ? 'active' : ''}`}
                             >
-                              <Icon name={it.icon || mod.icon || 'order'} size={15} />
+                              <Icon name={it.icon || mod.icon || 'order'} size={18} strokeWidth={1.85} />
                               <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.label}</span>
                               {it.count !== undefined && <span className="nav-badge">{it.count}</span>}
                             </NavLink>
@@ -688,7 +721,7 @@ function Shell({ user, ssoInfo, onLogout }) {
                   onClick={() => runPageExport('excel')}
                   title={exportConfig?.label ? `Xuất Excel (.xlsx): ${exportConfig.label}` : 'Xuất Excel (.xlsx) màn hình hiện tại'}
                 >
-                  <Icon name="order" size={13} />
+                  <FileSpreadsheet size={15} strokeWidth={1.85} aria-hidden="true" />
                   <span>{exportBusy === 'excel' ? 'Đang xuất...' : 'Xuất Excel (.xlsx)'}</span>
                 </button>
               )}
@@ -700,12 +733,12 @@ function Shell({ user, ssoInfo, onLogout }) {
                   onClick={() => runPageExport('pdf')}
                   title={exportConfig?.label ? `In / Tải PDF: ${exportConfig.label}` : 'In / Tải PDF màn hình hiện tại'}
                 >
-                  <Icon name="printer" size={13} />
+                  <Printer size={15} strokeWidth={1.85} aria-hidden="true" />
                   <span>{exportBusy === 'pdf' ? 'Đang xuất...' : 'In / Tải PDF'}</span>
                 </button>
               )}
               <span className="pill" title="Đơn vị & Tenant đang làm việc">
-                <Icon name="building" size={13} />
+                <Building2 size={14} strokeWidth={1.85} aria-hidden="true" />
                 <b>[{tenantBadge}] {displayName}</b> · MST {user?.mst || '0101243150'}
               </span>
               <NavLink to="/lookup" className="btn ghost sm">Tra cứu hóa đơn</NavLink>
@@ -738,7 +771,7 @@ function Shell({ user, ssoInfo, onLogout }) {
                 className="btn danger"
                 onClick={() => { setSessionModalOpen(false); onLogout() }}
               >
-                <Icon name="logout" size={14} /> Đăng xuất
+                <LogOut size={16} strokeWidth={1.85} aria-hidden="true" /> Đăng xuất
               </button>
             </>
           }
@@ -756,7 +789,7 @@ function Shell({ user, ssoInfo, onLogout }) {
           </div>
           <div className="row" style={{ gap: 8, marginTop: 10 }}>
             <a className="btn ghost sm" href={portalHref} target="_blank" rel="noopener noreferrer">
-              <Icon name="external" size={13} /> Mở Cổng ứng dụng VinaCore
+              <ExternalLink size={15} strokeWidth={1.85} aria-hidden="true" /> Mở Cổng ứng dụng VinaCore
             </a>
             <a className="btn ghost sm" href={`${ssoAuthority}/privacy-consent`} target="_blank" rel="noopener noreferrer">
               Quản lý Quyền riêng tư trên MiniSSO
@@ -764,7 +797,6 @@ function Shell({ user, ssoInfo, onLogout }) {
           </div>
         </Modal>
       )}
-    </div>
     </div>
   )
 }
@@ -875,10 +907,25 @@ export default function App() {
   if (isPublicRoute && !session.authenticated) {
     return (
       <VinaPageExportProvider>
-        <div style={{ maxWidth: 1120, margin: '28px auto', padding: '0 20px' }}>
-          <div style={{ marginBottom: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <Link to="/" className="btn ghost sm">← Về trang đăng nhập VinaTVAN</Link>
+        <VinaRowDetailHost />
+        <header className="vtvan-topbar vc-topbar">
+          <div className="vtvan-top-left">
+            <VinaAppSwitcherButton />
+            <Link to="/" className="vtvan-brand" title="VinaTVAN">
+              <div className="vtvan-brand-mark"><FileCheck2 {...IC} /></div>
+              <div style={{ minWidth: 0 }}>
+                <div className="vtvan-brand-name">VinaTVAN</div>
+                <div className="vtvan-brand-sub">Tra cứu Hóa đơn điện tử</div>
+              </div>
+            </Link>
           </div>
+          <div className="vtvan-top-right">
+            <VinaNotifBell />
+            <VinaLanguageSwitcher />
+            <button type="button" className="btn sm" onClick={startSsoLogin}>Đăng nhập MiniSSO</button>
+          </div>
+        </header>
+        <div style={{ maxWidth: 1120, margin: '20px auto', padding: '0 16px' }}>
           <LookupPage />
         </div>
       </VinaPageExportProvider>
