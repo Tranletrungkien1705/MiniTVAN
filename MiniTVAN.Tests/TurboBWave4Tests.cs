@@ -36,9 +36,14 @@ public class TurboBWave4Tests
     [Fact]
     public async Task W4_Screen01_02_03_Account_Login_Forget_Reset_GuardsAndRoundTrip()
     {
-        var (_, _, _, w4, conn) = await NewSvcsAsync();
+        var (db, _, _, w4, conn) = await NewSvcsAsync();
         using (conn)
         {
+            // Seeded accounts use random passwords by default (P0 SSO hardening); assign a known test-only password in this isolated in-memory DB.
+            var adminUser = await db.SysUserAccounts.FirstAsync(u => u.UserCode == "admin@dongdo.vn");
+            adminUser.UserPasswordHash = TurboBService.HashPassword("123456");
+            await db.SaveChangesAsync();
+
             // Empty / short password blocked
             var (badEmpty, msgEmpty, _, _) = await w4.LoginAsync(new AccountLoginReq { UserCodeLogin = "admin@dongdo.vn", PasswordLogin = "" });
             Assert.False(badEmpty);

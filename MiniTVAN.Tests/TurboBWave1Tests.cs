@@ -73,9 +73,14 @@ public class TurboBWave1Tests
     [Fact]
     public async Task Screen02_SysUser_ChangePassword_GuardsAndRoundTrip()
     {
-        var (_, tb, conn) = await NewSvcAsync();
+        var (db, tb, conn) = await NewSvcAsync();
         using (conn)
         {
+            // Seeded accounts use random passwords by default (P0 SSO hardening); assign a known test-only password in this isolated in-memory DB.
+            var adminUser = await db.SysUserAccounts.FirstAsync(u => u.UserCode == "admin@dongdo.vn");
+            adminUser.UserPasswordHash = TurboBService.HashPassword("123456");
+            await db.SaveChangesAsync();
+
             var (b1, e1) = await tb.ChangePasswordAsync("admin@dongdo.vn", "123", "abcdef", "abcdef");
             Assert.False(b1); Assert.Contains("6 ký tự", e1);
 

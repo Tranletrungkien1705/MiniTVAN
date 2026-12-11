@@ -262,6 +262,61 @@ public static partial class Seeder
             );
             await db.SaveChangesAsync();
         }
+
+        if (!await db.OsEfyTvanConfigs.AnyAsync())
+        {
+            db.OsEfyTvanConfigs.AddRange(
+                new OsEfyTvanConfig
+                {
+                    ConfigCode = "OSEFY_CORE_HN",
+                    SystemName = "Cổng Trung gian EFY-TVAN Khu vực Hà Nội",
+                    ProviderCode = "OSEFYTVAN",
+                    MstTvan = "0102519041",
+                    EndpointUrl = "https://tvan-gw.vinatvan.vn/efy/v2/tt78",
+                    SoapAction = "TransmitInvoiceTT78",
+                    ProtocolVersion = "TT78-2.1.0",
+                    TimeoutSeconds = 30,
+                    RetryCount = 3,
+                    FlagActive = "1",
+                    Remark = "Tuyến kết nối chính chuẩn Thông tư 78/2021 & Nghị định 70/2025",
+                    LogLUDTimeUTC = nowStr,
+                    LogLUBy = "seed"
+                },
+                new OsEfyTvanConfig
+                {
+                    ConfigCode = "OSHILO_UAT_CQT",
+                    SystemName = "Cổng Truyền nhận Hilo TVAN UAT Tổng cục Thuế",
+                    ProviderCode = "OSHILOTVAN",
+                    MstTvan = "0106713804",
+                    EndpointUrl = "https://tvandemo.hilo.com.vn/api/v2/tt78/transmit",
+                    SoapAction = "SendTctMessage200",
+                    ProtocolVersion = "TT78-2.1.0",
+                    TimeoutSeconds = 45,
+                    RetryCount = 5,
+                    FlagActive = "1",
+                    Remark = "Môi trường kiểm thử truyền nhận thông điệp 200/202/300/400",
+                    LogLUDTimeUTC = nowStr,
+                    LogLUBy = "seed"
+                },
+                new OsEfyTvanConfig
+                {
+                    ConfigCode = "VINATVAN_DIRECT",
+                    SystemName = "Hệ thống Trung gian VinaTVAN Core Gateway",
+                    ProviderCode = "VINATVAN",
+                    MstTvan = "0108999001",
+                    EndpointUrl = "https://tvan.vinatvan.vn/api/v2/gateway",
+                    SoapAction = "DispatchTctEnvelope",
+                    ProtocolVersion = "TT78-2.1.0",
+                    TimeoutSeconds = 30,
+                    RetryCount = 3,
+                    FlagActive = "1",
+                    Remark = "Cổng định tuyến mặc định và dự phòng chuyển mạch tự động",
+                    LogLUDTimeUTC = nowStr,
+                    LogLUBy = "seed"
+                }
+            );
+            await db.SaveChangesAsync();
+        }
     }
 
     private static async Task ExecDdlCommandAsync(AppDbContext db, string sql)
@@ -305,7 +360,8 @@ public static partial class Seeder
             @"CREATE TABLE IF NOT EXISTS ""MstSortColumnInvoices"" (""Id"" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL, ""NetworkID"" TEXT NOT NULL DEFAULT 'NET01', ""ColumnCode"" TEXT NOT NULL DEFAULT '', ""Idx"" INTEGER NOT NULL DEFAULT 0, ""ColumnName"" TEXT NOT NULL DEFAULT '', ""ColumnType"" TEXT NOT NULL DEFAULT 'STATIC', ""DBPhysicalType"" TEXT NOT NULL DEFAULT 'TEXT', ""FlagActive"" TEXT NOT NULL DEFAULT '1', ""LogLUDTimeUTC"" TEXT NULL, ""LogLUBy"" TEXT NULL);",
             @"CREATE TABLE IF NOT EXISTS ""LogTctTransactions"" (""Id"" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL, ""MessageRefCode"" TEXT NOT NULL DEFAULT '', ""MessageAction"" TEXT NOT NULL DEFAULT '', ""MSTSeller"" TEXT NOT NULL DEFAULT '', ""MSTBuyer"" TEXT NULL, ""InvoiceCode"" TEXT NULL, ""TypeCode"" TEXT NOT NULL DEFAULT '200', ""MessageStatus"" TEXT NOT NULL DEFAULT 'SENT', ""MessageResult"" TEXT NOT NULL DEFAULT '', ""Tag"" TEXT NULL, ""XmlDigest"" TEXT NULL, ""DetailText"" TEXT NULL, ""CreatedAt"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);",
             @"CREATE TABLE IF NOT EXISTS ""ExternalTvanSyncLogs"" (""Id"" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL, ""Provider"" TEXT NOT NULL DEFAULT 'OSEFYTVAN', ""Direction"" TEXT NOT NULL DEFAULT 'SEND', ""RefCode"" TEXT NOT NULL DEFAULT '', ""MST"" TEXT NULL, ""InvoiceNo"" TEXT NULL, ""Status"" TEXT NOT NULL DEFAULT 'SUCCESS', ""ResponseCode"" TEXT NOT NULL DEFAULT '200', ""Summary"" TEXT NULL, ""CreatedAt"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);",
-            @"CREATE TABLE IF NOT EXISTS ""MstOrderRecords"" (""Id"" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL, ""OrderNo"" TEXT NOT NULL DEFAULT '', ""MST"" TEXT NOT NULL DEFAULT '', ""CustomerName"" TEXT NOT NULL DEFAULT '', ""ProductName"" TEXT NOT NULL DEFAULT '', ""Qty"" INTEGER NOT NULL DEFAULT 1, ""Amount"" TEXT NOT NULL DEFAULT '0', ""PaymentMethodCode"" TEXT NOT NULL DEFAULT 'VNPAY', ""Status"" TEXT NOT NULL DEFAULT 'PAID', ""CreatedAt"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);"
+            @"CREATE TABLE IF NOT EXISTS ""MstOrderRecords"" (""Id"" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL, ""OrderNo"" TEXT NOT NULL DEFAULT '', ""MST"" TEXT NOT NULL DEFAULT '', ""CustomerName"" TEXT NOT NULL DEFAULT '', ""ProductName"" TEXT NOT NULL DEFAULT '', ""Qty"" INTEGER NOT NULL DEFAULT 1, ""Amount"" TEXT NOT NULL DEFAULT '0', ""PaymentMethodCode"" TEXT NOT NULL DEFAULT 'VNPAY', ""Status"" TEXT NOT NULL DEFAULT 'PAID', ""CreatedAt"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);",
+            @"CREATE TABLE IF NOT EXISTS ""OsEfyTvanConfigs"" (""Id"" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL, ""ConfigCode"" TEXT NOT NULL DEFAULT '', ""SystemName"" TEXT NOT NULL DEFAULT '', ""ProviderCode"" TEXT NOT NULL DEFAULT 'OSEFYTVAN', ""MstTvan"" TEXT NOT NULL DEFAULT '0108999001', ""EndpointUrl"" TEXT NOT NULL DEFAULT '', ""SoapAction"" TEXT NULL, ""ProtocolVersion"" TEXT NOT NULL DEFAULT 'TT78-2.1.0', ""TimeoutSeconds"" INTEGER NOT NULL DEFAULT 30, ""RetryCount"" INTEGER NOT NULL DEFAULT 3, ""FlagActive"" TEXT NOT NULL DEFAULT '1', ""Remark"" TEXT NULL, ""LogLUDTimeUTC"" TEXT NULL, ""LogLUBy"" TEXT NULL, ""CreatedAt"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);"
         };
         foreach (var s in stmts) await ExecDdlCommandAsync(db, s);
     }
@@ -352,7 +408,9 @@ public static partial class Seeder
             "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_LogTctTransactions_OrgId_MessageRefCode\" ON minitvan.\"LogTctTransactions\" (\"OrgId\", \"MessageRefCode\")",
             "CREATE TABLE IF NOT EXISTS minitvan.\"ExternalTvanSyncLogs\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"Provider\" text NOT NULL DEFAULT 'OSEFYTVAN', \"Direction\" text NOT NULL DEFAULT 'SEND', \"RefCode\" text NOT NULL DEFAULT '', \"MST\" text NULL, \"InvoiceNo\" text NULL, \"Status\" text NOT NULL DEFAULT 'SUCCESS', \"ResponseCode\" text NOT NULL DEFAULT '200', \"Summary\" text NULL, \"CreatedAt\" timestamp NOT NULL DEFAULT now())",
             "CREATE TABLE IF NOT EXISTS minitvan.\"MstOrderRecords\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"OrderNo\" text NOT NULL DEFAULT '', \"MST\" text NOT NULL DEFAULT '', \"CustomerName\" text NOT NULL DEFAULT '', \"ProductName\" text NOT NULL DEFAULT '', \"Qty\" int NOT NULL DEFAULT 1, \"Amount\" numeric(18,2) NOT NULL DEFAULT 0, \"PaymentMethodCode\" text NOT NULL DEFAULT 'VNPAY', \"Status\" text NOT NULL DEFAULT 'PAID', \"CreatedAt\" timestamp NOT NULL DEFAULT now())",
-            "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_MstOrderRecords_OrgId_OrderNo\" ON minitvan.\"MstOrderRecords\" (\"OrgId\", \"OrderNo\")"
+            "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_MstOrderRecords_OrgId_OrderNo\" ON minitvan.\"MstOrderRecords\" (\"OrgId\", \"OrderNo\")",
+            "CREATE TABLE IF NOT EXISTS minitvan.\"OsEfyTvanConfigs\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"ConfigCode\" text NOT NULL DEFAULT '', \"SystemName\" text NOT NULL DEFAULT '', \"ProviderCode\" text NOT NULL DEFAULT 'OSEFYTVAN', \"MstTvan\" text NOT NULL DEFAULT '0108999001', \"EndpointUrl\" text NOT NULL DEFAULT '', \"SoapAction\" text NULL, \"ProtocolVersion\" text NOT NULL DEFAULT 'TT78-2.1.0', \"TimeoutSeconds\" int NOT NULL DEFAULT 30, \"RetryCount\" int NOT NULL DEFAULT 3, \"FlagActive\" text NOT NULL DEFAULT '1', \"Remark\" text NULL, \"LogLUDTimeUTC\" text NULL, \"LogLUBy\" text NULL, \"CreatedAt\" timestamp NOT NULL DEFAULT now())",
+            "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_OsEfyTvanConfigs_OrgId_ConfigCode\" ON minitvan.\"OsEfyTvanConfigs\" (\"OrgId\", \"ConfigCode\")"
         };
         foreach (var s in stmts)
         {

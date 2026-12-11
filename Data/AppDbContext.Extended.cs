@@ -28,6 +28,7 @@ public partial class AppDbContext
     public DbSet<LogTctTransaction> LogTctTransactions => Set<LogTctTransaction>();
     public DbSet<ExternalTvanSyncLog> ExternalTvanSyncLogs => Set<ExternalTvanSyncLog>();
     public DbSet<MstOrderRecord> MstOrderRecords => Set<MstOrderRecord>();
+    public DbSet<OsEfyTvanConfig> OsEfyTvanConfigs => Set<OsEfyTvanConfig>();
 
     private void OnModelCreatingExtended(ModelBuilder b)
     {
@@ -131,6 +132,11 @@ public partial class AppDbContext
         {
             e.Property(x => x.Amount).HasPrecision(18, 2);
             e.HasIndex(x => new { x.OrgId, x.OrderNo }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<OsEfyTvanConfig>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.ConfigCode }).IsUnique();
             e.HasQueryFilter(x => x.OrgId == _orgId);
         });
     }

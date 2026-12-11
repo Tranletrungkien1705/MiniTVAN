@@ -57,8 +57,10 @@ export default function NetworkProvisioningPage() {
   const [logFilters, setLogFilters] = useState({ typeCode: '', messageStatus: '', mstSeller: '' })
   const [hubLog, setHubLog] = useState(null)
 
-  // Tab 4: TVANInteg & Gateways
+  // Tab 4: TVANInteg, OSEFYTVAN & Gateways
   const [integRows, setIntegRows] = useState([])
+  const [osEfyRows, setOsEfyRows] = useState([])
+  const [osEfyModal, setOsEfyModal] = useState(null)
   const [extLogs, setExtLogs] = useState([])
   const [orgs, setOrgs] = useState([])
   const [integModal, setIntegModal] = useState(null)
@@ -97,20 +99,22 @@ export default function NetworkProvisioningPage() {
         setSeqs(seqRes.items || [])
         setLicenses(licRes.items || [])
       } else if (t === 'cks') {
-        const r = await api.extCksList({ q: kw, page: p, pageSize: ps })
+        const r = await api.tvanExtraCksList({ q: kw, page: p, pageSize: ps })
         setCksRows(r.items || [])
         setTotal(r.total || 0)
       } else if (t === 'logs') {
-        const r = await api.extLogNktn({ q: kw, ...logFilters, page: p, pageSize: ps })
+        const r = await api.tvanExtraLogNktnList({ q: kw, ...logFilters, page: p, pageSize: ps })
         setLogRows(r.items || [])
         setTotal(r.total || 0)
       } else if (t === 'integ') {
-        const [iRes, lRes, oRes] = await Promise.all([
-          api.extTvanInteg({ q: kw, page: p, pageSize: ps }),
+        const [iRes, efyRes, lRes, oRes] = await Promise.all([
+          api.tvanExtraTvanIntegList({ q: kw, page: p, pageSize: ps }),
+          api.tvanExtraOsEfyList({ q: kw, page: 1, pageSize: 25 }),
           api.extExternalLogs({ q: kw, page: 1, pageSize: 15 }),
           api.extOrganizations({ q: kw, page: 1, pageSize: 15 }),
         ])
         setIntegRows(iRes.items || [])
+        setOsEfyRows(efyRes.items || [])
         setTotal(iRes.total || 0)
         setExtLogs(lRes.items || [])
         setOrgs(oRes.items || [])
@@ -199,7 +203,7 @@ export default function NetworkProvisioningPage() {
   const handleRunGenNetwork = async (e) => {
     e.preventDefault()
     try {
-      const r = await api.npGenNetwork({
+      const r = await api.tvanExtraGenNetworkProvision({
         ...genForm,
         licenseQty: Number(genForm.licenseQty) || 1000
       })
@@ -522,7 +526,7 @@ export default function NetworkProvisioningPage() {
                       <td>
                         <div className="row">
                           <button type="button" className="btn ghost xs" onClick={() => setCksModal({ mode: 'edit', row: { ...c } })}>Sửa</button>
-                          <button type="button" className="btn danger xs" onClick={() => runGatewayAction(() => api.extCksDelete(c.id), 'Xóa CKS')}>Xóa</button>
+                          <button type="button" className="btn danger xs" onClick={() => runGatewayAction(() => api.tvanExtraCksDelete(c.id), 'Xóa CKS')}>Xóa</button>
                         </div>
                       </td>
                     </tr>
@@ -617,6 +621,56 @@ export default function NetworkProvisioningPage() {
             </div>
 
             <div className="section-h">
+              <span>Cấu hình Hệ thống Trung gian TVAN (OSEFYTVAN — {osEfyRows.length})</span>
+              <button
+                type="button"
+                className="btn sm"
+                onClick={() => setOsEfyModal({
+                  mode: 'create',
+                  row: { configCode: '', systemName: '', providerCode: 'OSEFYTVAN', mstTvan: '0108999001', endpointUrl: 'https://tvan-gw.vinatvan.vn/efy/v2/tt78', protocolVersion: 'TT78-2.1.0', timeoutSeconds: 30, retryCount: 3, flagActive: '1', remark: '' }
+                })}
+              >
+                + Thêm cấu hình OSEFYTVAN
+              </button>
+            </div>
+            <div className="table-wrap" style={{ marginBottom: 14 }}>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Mã cấu hình</th>
+                    <th>Tên hệ thống trung gian</th>
+                    <th>Đối tác</th>
+                    <th>MST TVAN</th>
+                    <th>Endpoint URL</th>
+                    <th>Chuẩn / Timeout</th>
+                    <th>TT</th>
+                    <th>Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {osEfyRows.map(cfg => (
+                    <tr key={cfg.id} className="clickable" onDoubleClick={() => setOsEfyModal({ mode: 'edit', row: { ...cfg } })} title="Nhấp đúp để chỉnh sửa">
+                      <td className="mono"><b>{cfg.configCode}</b></td>
+                      <td>{cfg.systemName}</td>
+                      <td><span className="pill">{cfg.providerCode}</span></td>
+                      <td className="mono">{cfg.mstTvan}</td>
+                      <td className="mono" style={{ fontSize: 11.5 }}>{cfg.endpointUrl}</td>
+                      <td className="mono" style={{ fontSize: 11.5 }}>{cfg.protocolVersion} · {cfg.timeoutSeconds}s / {cfg.retryCount}x</td>
+                      <td><StatusBadge value={cfg.flagActive} /></td>
+                      <td>
+                        <div className="row">
+                          <button type="button" className="btn ghost xs" onClick={() => runGatewayAction(() => api.tvanExtraOsEfyTestSync(cfg.id), `Test ${cfg.configCode}`)}>Test</button>
+                          <button type="button" className="btn ghost xs" onClick={() => setOsEfyModal({ mode: 'edit', row: { ...cfg } })}>Sửa</button>
+                          <button type="button" className="btn danger xs" onClick={() => runGatewayAction(() => api.tvanExtraOsEfyDelete(cfg.id), 'Xóa OSEFYTVAN')}>Xóa</button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="section-h">
               <span>Cấu hình Tuyến Truyền nhận Mst_TVANInteg</span>
               <button type="button" className="btn sm" onClick={() => setIntegModal({ mode: 'create', row: { orgCode: '', networkID: 'NET0001', msttctN_In: '0108999001', msttctN_Out: '0106713804', integrationMode: 'TCT_HILO_2.1.0', endpointUrl: '', flagActive: '1' } })}>
                 + Thêm tuyến TVANInteg
@@ -647,7 +701,7 @@ export default function NetworkProvisioningPage() {
                       <td className="mono" style={{ fontSize: 11.5 }}>{it.endpointUrl}</td>
                       <td><StatusBadge value={it.flagActive} /></td>
                       <td>
-                        <button type="button" className="btn danger xs" onClick={() => runGatewayAction(() => api.extTvanIntegDelete(it.id), 'Xóa TVANInteg')}>Xóa</button>
+                        <button type="button" className="btn danger xs" onClick={() => runGatewayAction(() => api.tvanExtraTvanIntegDelete(it.id), 'Xóa TVANInteg')}>Xóa</button>
                       </td>
                     </tr>
                   ))}
@@ -818,8 +872,8 @@ export default function NetworkProvisioningPage() {
             e.preventDefault()
             try {
               const r = cksModal.mode === 'create'
-                ? await api.extCksCreate(cksModal.row)
-                : await api.extCksUpdate(cksModal.row.id, cksModal.row)
+                ? await api.tvanExtraCksCreate(cksModal.row)
+                : await api.tvanExtraCksUpdate(cksModal.row.id, cksModal.row)
               flash(true, r.msg)
               setCksModal(null)
               loadOverview()
@@ -855,13 +909,50 @@ export default function NetworkProvisioningPage() {
         </Modal>
       )}
 
+      {/* Modal CRUD OSEFYTVAN */}
+      {osEfyModal && (
+        <Modal title={osEfyModal.mode === 'create' ? 'Thêm Cấu hình Hệ thống Trung gian OSEFYTVAN' : `Cập nhật ${osEfyModal.row.configCode}`} onClose={() => setOsEfyModal(null)}>
+          <form onSubmit={async (e) => {
+            e.preventDefault()
+            try {
+              const payload = {
+                ...osEfyModal.row,
+                timeoutSeconds: Number(osEfyModal.row.timeoutSeconds) || 30,
+                retryCount: Number(osEfyModal.row.retryCount) || 3,
+              }
+              const r = osEfyModal.mode === 'create'
+                ? await api.tvanExtraOsEfyCreate(payload)
+                : await api.tvanExtraOsEfyUpdate(osEfyModal.row.id, payload)
+              flash(true, r.msg)
+              setOsEfyModal(null)
+              loadTab('integ', page, pageSize, q, cfgSub)
+            } catch (ex) { flash(false, ex.message) }
+          }}>
+            <div className="form-grid">
+              <div><label>Mã cấu hình *</label><input required disabled={osEfyModal.mode === 'edit'} value={osEfyModal.row.configCode || ''} onChange={e => setOsEfyModal({ ...osEfyModal, row: { ...osEfyModal.row, configCode: e.target.value } })} placeholder="VD: OSEFY_HN_01" /></div>
+              <div><label>Đối tác TVAN</label><select value={osEfyModal.row.providerCode || 'OSEFYTVAN'} onChange={e => setOsEfyModal({ ...osEfyModal, row: { ...osEfyModal.row, providerCode: e.target.value } })}><option value="OSEFYTVAN">OSEFYTVAN</option><option value="OSHILOTVAN">OSHILOTVAN</option><option value="VINATVAN">VINATVAN</option></select></div>
+              <div style={{ gridColumn: '1 / -1' }}><label>Tên hệ thống trung gian *</label><input required value={osEfyModal.row.systemName || ''} onChange={e => setOsEfyModal({ ...osEfyModal, row: { ...osEfyModal.row, systemName: e.target.value } })} /></div>
+              <div><label>MST Tổ chức TVAN</label><input value={osEfyModal.row.mstTvan || ''} onChange={e => setOsEfyModal({ ...osEfyModal, row: { ...osEfyModal.row, mstTvan: e.target.value } })} /></div>
+              <div><label>Chuẩn giao thức</label><input value={osEfyModal.row.protocolVersion || 'TT78-2.1.0'} onChange={e => setOsEfyModal({ ...osEfyModal, row: { ...osEfyModal.row, protocolVersion: e.target.value } })} /></div>
+              <div style={{ gridColumn: '1 / -1' }}><label>Endpoint URL</label><input value={osEfyModal.row.endpointUrl || ''} onChange={e => setOsEfyModal({ ...osEfyModal, row: { ...osEfyModal.row, endpointUrl: e.target.value } })} /></div>
+              <div><label>Timeout (giây)</label><input type="number" min="5" max="300" value={osEfyModal.row.timeoutSeconds ?? 30} onChange={e => setOsEfyModal({ ...osEfyModal, row: { ...osEfyModal.row, timeoutSeconds: e.target.value } })} /></div>
+              <div><label>Số lần thử lại (Retry)</label><input type="number" min="0" max="10" value={osEfyModal.row.retryCount ?? 3} onChange={e => setOsEfyModal({ ...osEfyModal, row: { ...osEfyModal.row, retryCount: e.target.value } })} /></div>
+            </div>
+            <div className="row" style={{ justifyContent: 'flex-end' }}>
+              <button type="button" className="btn gray" onClick={() => setOsEfyModal(null)}>Hủy</button>
+              <button type="submit" className="btn">Lưu cấu hình</button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
       {/* Modal Create TVANInteg */}
       {integModal && (
         <Modal title="Thêm Tuyến Tích hợp Mst_TVANInteg" onClose={() => setIntegModal(null)}>
           <form onSubmit={async (e) => {
             e.preventDefault()
             try {
-              const r = await api.extTvanIntegCreate(integModal.row)
+              const r = await api.tvanExtraTvanIntegCreate(integModal.row)
               flash(true, r.msg)
               setIntegModal(null)
               loadTab('integ', page, pageSize, q, cfgSub)

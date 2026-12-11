@@ -1,66 +1,88 @@
 /**
- * LegalDocsPage.jsx — Kết xuất 4 mẫu Biên bản & Quyết định Pháp lý TT78/NĐ123/NĐ70
- * dưới dạng PDF (PdfSharpCore Unicode) & Word (.docx OOXML) kèm xem trước trực tiếp.
+ * LegalDocsPage.jsx — Kết xuất 4 mẫu Biên bản & Quyết định Pháp lý chuẩn TT78 / TT32 / NĐ123 / NĐ70
+ * (/api/v1/legal-templates & /api/v1/legal-docs) dưới dạng PDF A4 Unicode (xem trước qua
+ * window.__VINACORE_OPEN_PDF_PREVIEW__) & Word OpenXML (.docx).
  */
 import React, { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { api, fmtMoney } from '../api'
+import { api, fmtMoney, qs } from '../api'
 import { Icon } from '../components/EnterprisePrimitives'
 import { Flash } from '../components/UiKit'
 import { useVinaPageExport } from '../vinacore-ui/index.js'
 
-const DOC_TEMPLATES = [
+const DOC_TEMPLATES_FALLBACK = [
   {
+    code: 'MauBienBanDieuChinhHoaDon',
     type: 'bien-ban-dieu-chinh',
     previewType: 'dieu-chinh',
-    title: 'Biên bản Điều chỉnh Hóa đơn',
-    source: 'MauBienBanDieuChinhHoaDon.docx',
-    desc: 'Lập biên bản thỏa thuận điều chỉnh sai sót thông tin / số tiền hóa đơn ĐT giữa Bên A & Bên B.',
+    name: 'Biên bản điều chỉnh Hóa đơn điện tử',
+    decreeRef: 'Nghị định 123/2020/NĐ-CP, Nghị định 70/2025/NĐ-CP & Thông tư 78/2021/TT-BTC',
+    description: 'Lập biên bản thỏa thuận điều chỉnh sai sót thông tin / số tiền hóa đơn ĐT giữa Bên A & Bên B.',
     needsInvoice: true,
     hasBeforeAfter: true,
   },
   {
+    code: 'MauBienBanHuyHoaDon',
     type: 'bien-ban-huy',
     previewType: 'huy',
-    title: 'Biên bản Hủy Hóa đơn',
-    source: 'MauBienBanHuyHoaDon.docx',
-    desc: 'Xác nhận thu hồi & hủy bỏ hóa đơn viết sai, kèm bảng chi tiết hàng hóa và tổng tiền bằng chữ.',
+    name: 'Biên bản thỏa thuận hủy Hóa đơn điện tử',
+    decreeRef: 'Nghị định 123/2020/NĐ-CP, Thông tư 78/2021/TT-BTC & Thông tư 32/2025/TT-BTC',
+    description: 'Xác nhận thu hồi & hủy bỏ hóa đơn viết sai, kèm bảng chi tiết hàng hóa và tổng tiền bằng chữ.',
     needsInvoice: true,
     hasBeforeAfter: false,
   },
   {
+    code: 'MauBienBanThayTheHoaDon',
     type: 'bien-ban-thay-the',
     previewType: 'thay-the',
-    title: 'Biên bản Thay thế Hóa đơn',
-    source: 'MauBienBanThayTheHoaDon.docx',
-    desc: 'Đối chiếu cặp hóa đơn thu hồi & hóa đơn thay thế chuẩn Nghị định 123/2020 & Nghị định 70/2025.',
+    name: 'Biên bản thay thế Hóa đơn điện tử',
+    decreeRef: 'Nghị định 123/2020/NĐ-CP, Nghị định 70/2025/NĐ-CP & Thông tư 32/2025/TT-BTC',
+    description: 'Đối chiếu cặp hóa đơn thu hồi & hóa đơn thay thế chuẩn Nghị định 123/2020 & Nghị định 70/2025.',
     needsInvoice: true,
     hasBeforeAfter: true,
   },
   {
+    code: 'QDSuDungHDDT',
     type: 'quyet-dinh-su-dung-hddt',
     previewType: 'quyet-dinh',
-    title: 'Quyết định Áp dụng HĐĐT',
-    source: 'QDSuDungHDDT.docx',
-    desc: 'Quyết định ban hành gồm 5 Điều về hạ tầng kỹ thuật, CKS, dải mẫu hóa đơn và hiệu lực áp dụng.',
+    name: 'Quyết định áp dụng Hóa đơn điện tử',
+    decreeRef: 'Nghị định 123/2020/NĐ-CP, Thông tư 78/2021/TT-BTC & Thông tư 32/2025/TT-BTC',
+    description: 'Quyết định ban hành gồm 5 Điều về hạ tầng kỹ thuật, CKS, dải mẫu hóa đơn và hiệu lực áp dụng.',
     needsInvoice: false,
     hasBeforeAfter: false,
   },
 ]
 
+const META_BY_CODE = Object.fromEntries(DOC_TEMPLATES_FALLBACK.map(t => [t.code, t]))
+
 export default function LegalDocsPage() {
   const [searchParams] = useSearchParams()
-  const initialType = searchParams.get('type') || 'bien-ban-dieu-chinh'
+  const initialType = searchParams.get('type') || ''
+  const initialCode = searchParams.get('code') || ''
   const initialInvoiceId = searchParams.get('invoiceId') || ''
 
-  const [docType, setDocType] = useState(
-    DOC_TEMPLATES.some(t => t.type === initialType) ? initialType : 'bien-ban-dieu-chinh'
-  )
+  const resolveInitialCode = () => {
+    if (initialCode && META_BY_CODE[initialCode]) return initialCode
+    const byType = DOC_TEMPLATES_FALLBACK.find(t => t.type === initialType)
+    return byType ? byType.code : 'MauBienBanDieuChinhHoaDon'
+  }
+
+  const [templates, setTemplates] = useState(DOC_TEMPLATES_FALLBACK)
+  const [selectedCode, setSelectedCode] = useState(resolveInitialCode)
   const [invoices, setInvoices] = useState([])
   const [nnts, setNnts] = useState([])
   const [invoiceId, setInvoiceId] = useState(initialInvoiceId)
   const [nntId, setNntId] = useState('')
 
+  // Tham số tùy chỉnh trực tiếp cho 4 mẫu pháp lý (/api/v1/legal-templates/{code}/pdf|docx)
+  const [sellerName, setSellerName] = useState('')
+  const [sellerTaxCode, setSellerTaxCode] = useState('')
+  const [buyerName, setBuyerName] = useState('')
+  const [buyerTaxCode, setBuyerTaxCode] = useState('')
+  const [invoiceSymbol, setInvoiceSymbol] = useState('')
+  const [invoiceNo, setInvoiceNo] = useState('')
+  const [invoiceDate, setInvoiceDate] = useState('')
+  const [decisionNo, setDecisionNo] = useState('')
   const [reason, setReason] = useState('')
   const [beforeContent, setBeforeContent] = useState('')
   const [afterContent, setAfterContent] = useState('')
@@ -69,22 +91,29 @@ export default function LegalDocsPage() {
   const [regNo, setRegNo] = useState('')
   const [applyDate, setApplyDate] = useState('')
   const [formNo, setFormNo] = useState('')
-  const [symbol, setSymbol] = useState('')
 
   const [model, setModel] = useState(null)
   const [loading, setLoading] = useState(false)
-  const [downloading, setDownloading] = useState('')
+  const [busyKey, setBusyKey] = useState('')
   const [msg, setMsg] = useState(null)
 
-  const tpl = useMemo(() => DOC_TEMPLATES.find(t => t.type === docType) || DOC_TEMPLATES[0], [docType])
+  const tpl = useMemo(() => {
+    const found = templates.find(t => t.code === selectedCode) || templates[0]
+    const fallback = META_BY_CODE[found?.code] || DOC_TEMPLATES_FALLBACK[0]
+    return { ...fallback, ...found }
+  }, [templates, selectedCode])
 
   useEffect(() => {
     let cancelled = false
     Promise.all([
+      api.legalTemplatesList().catch(() => null),
       api.invoicesSearch({ page: 1, pageSize: 50 }).catch(() => ({ items: [] })),
       api.nnts('').catch(() => ({ items: [] })),
-    ]).then(([invRes, nntRes]) => {
+    ]).then(([tplRes, invRes, nntRes]) => {
       if (cancelled) return
+      if (tplRes?.items?.length) {
+        setTemplates(tplRes.items.map(it => ({ ...(META_BY_CODE[it.code] || {}), ...it })))
+      }
       const invList = invRes.items || []
       const nntList = nntRes.items || []
       setInvoices(invList)
@@ -95,26 +124,49 @@ export default function LegalDocsPage() {
     return () => { cancelled = true }
   }, [initialInvoiceId])
 
-  const buildQueryParams = () => ({
-    type: tpl.previewType,
-    invoiceId: tpl.needsInvoice ? invoiceId : undefined,
-    nntId: !tpl.needsInvoice ? nntId : undefined,
-    reason,
-    beforeContent: tpl.hasBeforeAfter ? beforeContent : undefined,
-    afterContent: tpl.hasBeforeAfter ? afterContent : undefined,
-    repA,
-    repB,
-    regNo: !tpl.needsInvoice ? regNo : undefined,
-    applyDate: !tpl.needsInvoice ? applyDate : undefined,
-    formNo: !tpl.needsInvoice ? formNo : undefined,
-    symbol: !tpl.needsInvoice ? symbol : undefined,
-  })
+  const buildTemplateParams = (codeOverride = selectedCode) => {
+    const meta = META_BY_CODE[codeOverride] || tpl
+    return {
+      invoiceId: meta.needsInvoice && invoiceId ? invoiceId : undefined,
+      nntId: !meta.needsInvoice && nntId ? nntId : undefined,
+      sellerName,
+      sellerTaxCode,
+      buyerName: meta.needsInvoice ? buyerName : undefined,
+      buyerTaxCode: meta.needsInvoice ? buyerTaxCode : undefined,
+      invoiceSymbol,
+      invoiceNo: meta.needsInvoice ? invoiceNo : undefined,
+      invoiceDate: meta.needsInvoice ? invoiceDate : undefined,
+      decisionNo,
+      reason: meta.needsInvoice ? reason : undefined,
+      beforeContent: meta.hasBeforeAfter ? beforeContent : undefined,
+      afterContent: meta.hasBeforeAfter ? afterContent : undefined,
+      repA,
+      repB: meta.needsInvoice ? repB : undefined,
+      regNo: !meta.needsInvoice ? regNo : undefined,
+      applyDate: !meta.needsInvoice ? applyDate : undefined,
+      formNo,
+    }
+  }
 
   const loadPreview = async () => {
     if (tpl.needsInvoice && !invoiceId) return
     setLoading(true)
     try {
-      const res = await api.legalDocPreview(buildQueryParams())
+      const res = await api.legalDocPreview({
+        type: tpl.previewType,
+        invoiceId: tpl.needsInvoice ? invoiceId : undefined,
+        nntId: !tpl.needsInvoice ? nntId : undefined,
+        mst: !tpl.needsInvoice && sellerTaxCode ? sellerTaxCode : undefined,
+        reason,
+        beforeContent: tpl.hasBeforeAfter ? beforeContent : undefined,
+        afterContent: tpl.hasBeforeAfter ? afterContent : undefined,
+        repA,
+        repB,
+        regNo: !tpl.needsInvoice ? regNo : undefined,
+        applyDate: !tpl.needsInvoice ? applyDate : undefined,
+        formNo: !tpl.needsInvoice ? formNo : undefined,
+        symbol: !tpl.needsInvoice ? invoiceSymbol : undefined,
+      })
       setModel(res.model)
     } catch (e) {
       setMsg({ ok: false, text: e.message })
@@ -127,30 +179,63 @@ export default function LegalDocsPage() {
     if ((tpl.needsInvoice && invoiceId) || (!tpl.needsInvoice && (nntId || nnts.length === 0))) {
       loadPreview()
     }
-  }, [docType, invoiceId, nntId])
+  }, [selectedCode, invoiceId, nntId])
 
-  const handleDownload = async (format, inline = false) => {
-    setDownloading(format)
+  const openOfficialPdfPreview = async (code = selectedCode, title = tpl.name) => {
+    setBusyKey(`pdf:${code}`)
     setMsg(null)
     try {
-      const p = buildQueryParams()
-      delete p.type
-      await api.legalDocDownload(docType, format, { ...p, invoiceId, inline })
-      setMsg({ ok: true, text: `Đã kết xuất ${tpl.title} (.${format}).` })
+      const params = buildTemplateParams(code)
+      const url = `/api/v1/legal-templates/${encodeURIComponent(code)}/pdf${qs({ ...params, inline: 'true' })}`
+      const res = await fetch(url, { credentials: 'same-origin' })
+      if (!res.ok) {
+        const text = await res.text()
+        let errMsg = `Lỗi HTTP ${res.status}`
+        try { errMsg = JSON.parse(text)?.error || errMsg } catch {}
+        throw new Error(errMsg)
+      }
+      const blob = await res.blob()
+      const blobUrl = URL.createObjectURL(blob)
+      const fileName = `${code}.pdf`
+      if (typeof window !== 'undefined' && typeof window.__VINACORE_OPEN_PDF_PREVIEW__ === 'function') {
+        window.__VINACORE_OPEN_PDF_PREVIEW__({
+          url: blobUrl,
+          title: `${title} (${code})`,
+          fileName,
+          revokeOnClose: true,
+        })
+      } else {
+        window.open(blobUrl, '_blank', 'noopener,noreferrer')
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 60000)
+      }
+      setMsg({ ok: true, text: `Đang hiển thị xem trước PDF cho mẫu ${title}.` })
     } catch (e) {
       setMsg({ ok: false, text: e.message })
     } finally {
-      setDownloading('')
+      setBusyKey('')
+    }
+  }
+
+  const downloadOfficialDocx = async (code = selectedCode, title = tpl.name) => {
+    setBusyKey(`docx:${code}`)
+    setMsg(null)
+    try {
+      await api.legalTemplateDownloadDocx(code, buildTemplateParams(code))
+      setMsg({ ok: true, text: `Đã tải bản Word (.docx) cho mẫu ${title}.` })
+    } catch (e) {
+      setMsg({ ok: false, text: e.message })
+    } finally {
+      setBusyKey('')
     }
   }
 
   useVinaPageExport({
-    label: tpl.title,
+    label: tpl.name,
     onExcel: () => {
       const payload = {
-        title: model?.title || tpl.title,
-        subtitle: model?.subtitle || tpl.source,
-        fileName: model?.fileSlug || docType,
+        title: model?.title || tpl.name,
+        subtitle: model?.subtitle || tpl.code,
+        fileName: model?.fileSlug || tpl.code,
         columns: ['Mục', 'Nội dung chi tiết'],
         rows: (model?.sections || []).flatMap(s => [
           [s.heading, ''],
@@ -159,50 +244,86 @@ export default function LegalDocsPage() {
       }
       return api.exportTableExcel(payload).catch(e => setMsg({ ok: false, text: e.message }))
     },
-    onPdf: () => handleDownload('pdf', true),
-  }, [tpl, model, docType, invoiceId, nntId, reason, beforeContent, afterContent, repA, repB, regNo, applyDate, formNo, symbol])
+    onPdf: () => openOfficialPdfPreview(selectedCode, tpl.name),
+  }, [tpl, model, selectedCode, invoiceId, nntId, sellerName, sellerTaxCode, buyerName, buyerTaxCode, invoiceSymbol, invoiceNo, invoiceDate, decisionNo, reason, beforeContent, afterContent, repA, repB, regNo, applyDate, formNo])
 
   return (
     <div>
       <div className="card">
         <div className="card-header">
           <div>
-            <h2 className="card-title">Biên bản &amp; Quyết định Pháp lý TT78 / NĐ123 / NĐ70 (PDF &amp; Word .docx)</h2>
-            <div className="muted">Khởi tạo động từ dữ liệu Hóa đơn &amp; Người nộp thuế thật — hỗ trợ xem trước, tải PDF Unicode (PdfSharpCore) và Word (.docx)</div>
+            <h2 className="card-title">4 Mẫu Văn bản Pháp lý TT78 / TT32 / NĐ123 / NĐ70 (PDF &amp; Word .docx)</h2>
+            <div className="muted">
+              Kết xuất trực tiếp PDF A4 Unicode (xem trước ngay trên trình duyệt) và bản Word OpenXML (.docx) chuẩn pháp lý từ dữ liệu Hóa đơn / NNT hoặc thông số tùy chỉnh
+            </div>
           </div>
           <div className="row">
             <button
               type="button"
-              className="btn sm"
-              disabled={downloading === 'docx' || (tpl.needsInvoice && !invoiceId)}
-              onClick={() => handleDownload('docx', false)}
+              className="btn ghost sm"
+              disabled={busyKey === `pdf:${selectedCode}`}
+              onClick={() => openOfficialPdfPreview(selectedCode, tpl.name)}
             >
-              <Icon name="order" size={14} /> {downloading === 'docx' ? 'Đang tạo .docx...' : 'Tải Word (.docx)'}
+              <Icon name="printer" size={14} /> {busyKey === `pdf:${selectedCode}` ? 'Đang tạo PDF...' : 'Xem trước PDF'}
+            </button>
+            <button
+              type="button"
+              className="btn sm"
+              disabled={busyKey === `docx:${selectedCode}`}
+              onClick={() => downloadOfficialDocx(selectedCode, tpl.name)}
+            >
+              <Icon name="order" size={14} /> {busyKey === `docx:${selectedCode}` ? 'Đang tạo .docx...' : 'Tải bản Word (.docx)'}
             </button>
           </div>
         </div>
 
         <Flash msg={msg} onClose={() => setMsg(null)} />
 
+        {/* 4 Official TT78/TT32 Template Cards */}
         <div className="kpi-grid" style={{ marginBottom: 14 }}>
-          {DOC_TEMPLATES.map(item => {
-            const active = item.type === docType
+          {templates.map(item => {
+            const active = item.code === selectedCode
             return (
               <div
-                key={item.type}
+                key={item.code}
                 className="kpi"
-                onClick={() => setDocType(item.type)}
+                onClick={() => setSelectedCode(item.code)}
                 style={{
                   borderColor: active ? 'var(--brand)' : 'var(--border)',
-                  background: active ? 'var(--brand-soft)' : 'var(--surface)'
+                  background: active ? 'var(--brand-soft)' : 'var(--surface)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                  gap: 8,
                 }}
               >
-                <div className="kpi-top">
-                  <span className="kpi-label" style={{ color: active ? 'var(--brand)' : undefined }}>{item.source}</span>
-                  {active && <span className="badge primary">Đang chọn</span>}
+                <div>
+                  <div className="kpi-top">
+                    <span className="kpi-label mono" style={{ color: active ? 'var(--brand)' : undefined }}>{item.code}</span>
+                    {active && <span className="badge primary">Đang chọn</span>}
+                  </div>
+                  <div style={{ fontWeight: 700, fontSize: 14.5, color: 'var(--text)', marginBottom: 4 }}>{item.name}</div>
+                  <div style={{ fontSize: 11.5, color: 'var(--brand)', fontWeight: 600, marginBottom: 4 }}>{item.decreeRef}</div>
+                  <div className="muted" style={{ fontSize: 12 }}>{item.description}</div>
                 </div>
-                <div style={{ fontWeight: 700, fontSize: 14.5, color: 'var(--text)' }}>{item.title}</div>
-                <div className="muted" style={{ fontSize: 12 }}>{item.desc}</div>
+                <div className="row" style={{ marginTop: 4 }} onClick={e => e.stopPropagation()}>
+                  <button
+                    type="button"
+                    className="btn ghost xs"
+                    disabled={busyKey === `pdf:${item.code}`}
+                    onClick={() => { setSelectedCode(item.code); openOfficialPdfPreview(item.code, item.name) }}
+                  >
+                    <Icon name="printer" size={13} /> Xem trước PDF
+                  </button>
+                  <button
+                    type="button"
+                    className="btn xs"
+                    disabled={busyKey === `docx:${item.code}`}
+                    onClick={() => { setSelectedCode(item.code); downloadOfficialDocx(item.code, item.name) }}
+                  >
+                    Tải bản Word (.docx)
+                  </button>
+                </div>
               </div>
             )
           })}
@@ -211,7 +332,7 @@ export default function LegalDocsPage() {
         <div className="dash-grid-2">
           <div className="card" style={{ marginBottom: 0 }}>
             <div className="section-h" style={{ marginTop: 0 }}>
-              <span>Tham số sinh văn bản</span>
+              <span>Tùy chỉnh thông tin mẫu: {tpl.code}</span>
               <button type="button" className="btn ghost xs" onClick={loadPreview} disabled={loading}>
                 {loading ? 'Đang cập nhật...' : 'Cập nhật xem trước'}
               </button>
@@ -219,7 +340,7 @@ export default function LegalDocsPage() {
 
             {tpl.needsInvoice ? (
               <div style={{ marginBottom: 12 }}>
-                <label>Chọn Hóa đơn trong cơ sở dữ liệu *</label>
+                <label>Chọn Hóa đơn mẫu trong cơ sở dữ liệu (tùy chọn)</label>
                 <select value={invoiceId} onChange={e => setInvoiceId(e.target.value)}>
                   {invoices.map(inv => (
                     <option key={inv.id} value={inv.id}>
@@ -230,7 +351,7 @@ export default function LegalDocsPage() {
               </div>
             ) : (
               <div style={{ marginBottom: 12 }}>
-                <label>Chọn Người nộp thuế (NNT) ban hành quyết định *</label>
+                <label>Chọn Người nộp thuế (NNT) ban hành quyết định</label>
                 <select value={nntId} onChange={e => setNntId(e.target.value)}>
                   {nnts.map(n => (
                     <option key={n.id} value={n.id}>
@@ -243,12 +364,48 @@ export default function LegalDocsPage() {
 
             <div className="form-grid">
               <div>
-                <label>Đại diện Bên A (Bán / Ban hành)</label>
+                <label>Tên đơn vị bán / ban hành</label>
+                <input value={sellerName} onChange={e => setSellerName(e.target.value)} placeholder="Mặc định theo NNT trong CSDL" />
+              </div>
+              <div>
+                <label>Mã số thuế đơn vị bán</label>
+                <input value={sellerTaxCode} onChange={e => setSellerTaxCode(e.target.value)} placeholder="VD: 0101243150" />
+              </div>
+              {tpl.needsInvoice && (
+                <>
+                  <div>
+                    <label>Tên đơn vị mua (Bên B)</label>
+                    <input value={buyerName} onChange={e => setBuyerName(e.target.value)} placeholder="Mặc định theo hóa đơn đã chọn" />
+                  </div>
+                  <div>
+                    <label>Mã số thuế Bên B</label>
+                    <input value={buyerTaxCode} onChange={e => setBuyerTaxCode(e.target.value)} placeholder="VD: 0309112233" />
+                  </div>
+                  <div>
+                    <label>Ký hiệu hóa đơn</label>
+                    <input value={invoiceSymbol} onChange={e => setInvoiceSymbol(e.target.value)} placeholder="VD: 1C26TAA" />
+                  </div>
+                  <div>
+                    <label>Số hóa đơn</label>
+                    <input value={invoiceNo} onChange={e => setInvoiceNo(e.target.value)} placeholder="VD: 00000128" />
+                  </div>
+                  <div>
+                    <label>Ngày lập hóa đơn (dd/MM/yyyy)</label>
+                    <input value={invoiceDate} onChange={e => setInvoiceDate(e.target.value)} placeholder="VD: 15/06/2026" />
+                  </div>
+                  <div>
+                    <label>Số biên bản</label>
+                    <input value={decisionNo} onChange={e => setDecisionNo(e.target.value)} placeholder="Tự động đánh số" />
+                  </div>
+                </>
+              )}
+              <div>
+                <label>Đại diện Bên A (Bán / Giám đốc)</label>
                 <input value={repA} onChange={e => setRepA(e.target.value)} placeholder="Mặc định theo hồ sơ NNT" />
               </div>
               {tpl.needsInvoice && (
                 <div>
-                  <label>Đại diện Bên B (Khách hàng mua)</label>
+                  <label>Đại diện Bên B (Người mua)</label>
                   <input value={repB} onChange={e => setRepB(e.target.value)} placeholder="Mặc định theo tên người mua trên HĐ" />
                 </div>
               )}
@@ -276,12 +433,16 @@ export default function LegalDocsPage() {
             ) : (
               <div className="form-grid">
                 <div>
+                  <label>Số Quyết định</label>
+                  <input value={decisionNo} onChange={e => setDecisionNo(e.target.value)} placeholder="VD: QĐ0601/2026" />
+                </div>
+                <div>
                   <label>Số Giấy chứng nhận ĐKKD</label>
                   <input value={regNo} onChange={e => setRegNo(e.target.value)} placeholder="Tự động lấy từ Mst_NNT" />
                 </div>
                 <div>
                   <label>Ngày hiệu lực áp dụng (dd/MM/yyyy)</label>
-                  <input value={applyDate} onChange={e => setApplyDate(e.target.value)} placeholder="VD: 01/01/2026" />
+                  <input value={applyDate} onChange={e => setApplyDate(e.target.value)} placeholder="VD: 01/07/2026" />
                 </div>
                 <div>
                   <label>Mẫu số hóa đơn</label>
@@ -289,20 +450,30 @@ export default function LegalDocsPage() {
                 </div>
                 <div>
                   <label>Ký hiệu hóa đơn</label>
-                  <input value={symbol} onChange={e => setSymbol(e.target.value)} placeholder="1C26TAA" />
+                  <input value={invoiceSymbol} onChange={e => setInvoiceSymbol(e.target.value)} placeholder="1C26TAA" />
                 </div>
               </div>
             )}
 
             <div className="row" style={{ marginTop: 14 }}>
               <button type="button" className="btn ghost sm" onClick={loadPreview} disabled={loading}>
-                Xem trước văn bản
+                Cập nhật bản nháp
               </button>
-              <button type="button" className="btn ghost sm" onClick={() => handleDownload('pdf', true)} disabled={!model || !!downloading}>
-                <Icon name="printer" size={14} /> In / Tải PDF
+              <button
+                type="button"
+                className="btn ghost sm"
+                onClick={() => openOfficialPdfPreview(selectedCode, tpl.name)}
+                disabled={!!busyKey}
+              >
+                <Icon name="printer" size={14} /> Xem trước PDF
               </button>
-              <button type="button" className="btn sm" onClick={() => handleDownload('docx', false)} disabled={!model || !!downloading}>
-                Tải Word (.docx)
+              <button
+                type="button"
+                className="btn sm"
+                onClick={() => downloadOfficialDocx(selectedCode, tpl.name)}
+                disabled={!!busyKey}
+              >
+                Tải bản Word (.docx)
               </button>
             </div>
           </div>
@@ -311,7 +482,7 @@ export default function LegalDocsPage() {
             {loading && <div className="muted center" style={{ padding: 28 }}>Đang dựng xem trước văn bản pháp lý...</div>}
             {!loading && !model && (
               <div className="muted center" style={{ padding: 28 }}>
-                Chọn hóa đơn hoặc người nộp thuế bên trái để hiển thị xem trước.
+                Chọn mẫu văn bản bên trên hoặc nhấn "Xem trước PDF" để xem tài liệu chuẩn A4.
               </div>
             )}
             {!loading && model && (

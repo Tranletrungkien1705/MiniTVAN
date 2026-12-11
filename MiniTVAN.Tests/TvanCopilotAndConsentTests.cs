@@ -119,37 +119,20 @@ public sealed class TvanCopilotAndConsentTests
             });
             Assert.Equal(HttpStatusCode.OK, okConsent.StatusCode);
 
-            // 2. /account/register blocks 400 if Tier-1 consent is false
-            var badReg = await client.PostAsJsonAsync("/api/v1/account/register", new
+            // 2. /account/register is disabled (410 Gone — centralized at MiniSSO per P0 hardening)
+            var regRes = await client.PostAsJsonAsync("/api/v1/account/register", new
             {
                 email = "newtvan@dongdo.vn",
                 fullName = "Nguyễn Minh Thuế",
-                password = "User@1234",
-                role = "Vận hành TVAN",
-                consentProfileAndLogin = false,
-                consentPreferencesAndAiHistory = false
-            });
-            Assert.Equal(HttpStatusCode.BadRequest, badReg.StatusCode);
-
-            // 3. /account/register succeeds 200 when Tier-1 consent is true + records consent + persists SysUserAccount
-            var okReg = await client.PostAsJsonAsync("/api/v1/account/register", new
-            {
-                email = "newtvan@dongdo.vn",
-                fullName = "Nguyễn Minh Thuế",
-                phone = "0901234567",
                 password = "User@1234",
                 role = "Vận hành TVAN",
                 consentProfileAndLogin = true,
                 consentPreferencesAndAiHistory = true
             });
-            Assert.Equal(HttpStatusCode.OK, okReg.StatusCode);
-            var regJson = JsonDocument.Parse(await okReg.Content.ReadAsStringAsync()).RootElement;
-            Assert.True(regJson.GetProperty("ok").GetBoolean());
-            Assert.True(regJson.GetProperty("consentRecorded").GetBoolean());
-
-            using var scope = app.Services.CreateScope();
-            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            Assert.True(await db.SysUserAccounts.AnyAsync(u => u.UserCode == "newtvan@dongdo.vn"));
+            Assert.Equal(HttpStatusCode.Gone, regRes.StatusCode);
+            var regJson = JsonDocument.Parse(await regRes.Content.ReadAsStringAsync()).RootElement;
+            Assert.False(regJson.GetProperty("ok").GetBoolean());
+            Assert.Equal("REGISTER_MOVED_TO_SSO", regJson.GetProperty("error").GetString());
         }
         finally
         {
@@ -176,6 +159,16 @@ public sealed class TvanCopilotAndConsentTests
             Assert.True(JsonDocument.Parse(await guestBlocked.Content.ReadAsStringAsync()).RootElement.GetProperty("blockedByRbac").GetBoolean());
 
             var addr = guestClient.BaseAddress!;
+
+            // Assign known test-only passwords in this isolated test SQLite DB (P0 SSO hardening seeds random passwords).
+            using (var scope = app.Services.CreateScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+                var testHash = TurboBService.HashPassword("123456");
+                foreach (var u in await db.SysUserAccounts.Where(x => x.UserCode == "ketoan@dongdo.vn" || x.UserCode == "sales@dongdo.vn").ToListAsync())
+                    u.UserPasswordHash = testHash;
+                await db.SaveChangesAsync();
+            }
 
             // 2. Login as Kế toán thuế (ketoan@dongdo.vn / 123456): 3 read tools allowed, blocked 403 on retry
             var accHandler = new HttpClientHandler { UseCookies = true, CookieContainer = new CookieContainer() };

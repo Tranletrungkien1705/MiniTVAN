@@ -86,7 +86,7 @@ export async function downloadBlobFromApi(path, opts = {}) {
   const blobUrl = URL.createObjectURL(blob)
   const isPdf = /\.pdf(\?|$)/i.test(fileName || '') || /\.pdf(\?|$)/i.test(path || '') || blob.type === 'application/pdf'
   if (isPdf && typeof window !== 'undefined' && typeof window.__VINACORE_OPEN_PDF_PREVIEW__ === 'function') {
-    window.__VINACORE_OPEN_PDF_PREVIEW__({ url: blobUrl, title: opts?.body?.title || fileName, fileName, revokeOnClose: true })
+    window.__VINACORE_OPEN_PDF_PREVIEW__({ url: blobUrl, title: opts?.title || opts?.body?.title || fileName, fileName, revokeOnClose: true })
     return fileName
   }
   if (opts.openInNewTab) {
@@ -347,6 +347,23 @@ export const api = {
   masterCatalogDelete: (key, id) => apiFetch(`/master-catalog/${encodeURIComponent(key)}/${id}`, { method: 'DELETE' }),
 
   // Biên bản & Quyết định Pháp lý TT78/NĐ123/NĐ70 (PDF PdfSharpCore + Word .docx OOXML)
+  legalTemplatesList: () => apiFetch('/legal-templates'),
+  legalTemplatePreviewPdf: (code, params = {}, title = '') => {
+    const query = qs({ ...params, inline: 'true' })
+    return downloadBlobFromApi(`/legal-templates/${encodeURIComponent(code)}/pdf${query}`, {
+      filename: `${code}.pdf`,
+      openInNewTab: true,
+      body: undefined,
+      title: title || `${code}.pdf`
+    })
+  },
+  legalTemplateDownloadDocx: (code, params = {}) => {
+    const query = qs(params)
+    return downloadBlobFromApi(`/legal-templates/${encodeURIComponent(code)}/docx${query}`, {
+      filename: `${code}.docx`,
+      openInNewTab: false
+    })
+  },
   legalDocPreview: (params = {}) => apiFetch('/legal-docs/preview' + qs(params)),
   legalDocDownload: (docType, format, { invoiceId = null, inline = false, ...params } = {}) => {
     const ext = format === 'docx' ? 'docx' : 'pdf'
@@ -359,6 +376,27 @@ export const api = {
       openInNewTab: ext === 'pdf' && inline
     })
   },
+
+  // TVAN Core & ToolGenNetWork (/api/v1/tvan-extra)
+  tvanExtraCksList: (p = {}) => apiFetch('/tvan-extra/mst-org-cks' + qs(p)).then(extractList),
+  tvanExtraCksCreate: (b) => apiFetch('/tvan-extra/mst-org-cks', { method: 'POST', body: b }),
+  tvanExtraCksUpdate: (id, b) => apiFetch(`/tvan-extra/mst-org-cks/${id}`, { method: 'PUT', body: b }),
+  tvanExtraCksDelete: (id) => apiFetch(`/tvan-extra/mst-org-cks/${id}`, { method: 'DELETE' }),
+  tvanExtraLogNktnList: (p = {}) => apiFetch('/tvan-extra/log-nktn' + qs(p)).then(extractList),
+  tvanExtraLogNktnCreate: (b) => apiFetch('/tvan-extra/log-nktn', { method: 'POST', body: b }),
+  tvanExtraLogNktnUpdate: (id, b) => apiFetch(`/tvan-extra/log-nktn/${id}`, { method: 'PUT', body: b }),
+  tvanExtraLogNktnDelete: (id) => apiFetch(`/tvan-extra/log-nktn/${id}`, { method: 'DELETE' }),
+  tvanExtraOsEfyList: (p = {}) => apiFetch('/tvan-extra/osefy-tvan' + qs(p)).then(extractList),
+  tvanExtraOsEfyCreate: (b) => apiFetch('/tvan-extra/osefy-tvan', { method: 'POST', body: b }),
+  tvanExtraOsEfyUpdate: (id, b) => apiFetch(`/tvan-extra/osefy-tvan/${id}`, { method: 'PUT', body: b }),
+  tvanExtraOsEfyDelete: (id) => apiFetch(`/tvan-extra/osefy-tvan/${id}`, { method: 'DELETE' }),
+  tvanExtraOsEfyTestSync: (id) => apiFetch(`/tvan-extra/osefy-tvan/${id}/test-sync`, { method: 'POST' }),
+  tvanExtraTvanIntegList: (p = {}) => apiFetch('/tvan-extra/mst-tvan-integ' + qs(p)).then(extractList),
+  tvanExtraTvanIntegCreate: (b) => apiFetch('/tvan-extra/mst-tvan-integ', { method: 'POST', body: b }),
+  tvanExtraTvanIntegUpdate: (id, b) => apiFetch(`/tvan-extra/mst-tvan-integ/${id}`, { method: 'PUT', body: b }),
+  tvanExtraTvanIntegDelete: (id) => apiFetch(`/tvan-extra/mst-tvan-integ/${id}`, { method: 'DELETE' }),
+  tvanExtraGenNetworkList: (p = {}) => apiFetch('/tvan-extra/gen-network' + qs(p)),
+  tvanExtraGenNetworkProvision: (b) => apiFetch('/tvan-extra/gen-network', { method: 'POST', body: b }),
 
   // Cấp phát Network ToolGenNetWork (14 controller)
   npOverview: () => apiFetch('/network-provisioning/overview'),

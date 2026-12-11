@@ -259,6 +259,22 @@ public sealed class NetworkProvisioningService(AppDbContext db) : INetworkProvis
             });
         }
 
+        if (!await db.NntCks.AnyAsync(c => c.NntId == nnt.Id, ct))
+        {
+            var autoCaSerial = $"5401{mst.PadLeft(10, '0')}{DateTime.UtcNow:HHmm}";
+            db.NntCks.Add(new NntCks
+            {
+                NntId = nnt.Id,
+                CaNumber = autoCaSerial,
+                CaOrg = "VNPT-CA",
+                Subject = $"CN={orgName}, MST={mst}",
+                CaEffDTimeUtcStart = DateTime.UtcNow.ToString("yyyy-MM-dd 00:00:00", CultureInfo.InvariantCulture),
+                CaEffDTimeUtcEnd = DateTime.UtcNow.AddYears(3).ToString("yyyy-MM-dd 23:59:59", CultureInfo.InvariantCulture),
+                CtsPath = $"/certs/{networkId.ToLowerInvariant()}/{mst}.cer",
+                FlagActive = "1"
+            });
+        }
+
         // Step 10-11: Provision Job + LogNKTN
         var steps = new[]
         {

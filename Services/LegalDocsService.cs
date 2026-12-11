@@ -24,6 +24,48 @@ public sealed record LegalDocInput(
     string? Symbol = null
 );
 
+public sealed record LegalTemplateField(
+    string Key,
+    string Label,
+    string Placeholder,
+    string DefaultValue
+);
+
+public sealed record LegalTemplateDescriptor(
+    string Code,
+    string Name,
+    string DecreeRef,
+    string Description,
+    string PdfUrl,
+    string DocxUrl,
+    IReadOnlyList<LegalTemplateField> Fields
+);
+
+public sealed record LegalTemplateRenderInput(
+    string? SellerName = null,
+    string? SellerTaxCode = null,
+    string? SellerAddress = null,
+    string? BuyerName = null,
+    string? BuyerTaxCode = null,
+    string? BuyerAddress = null,
+    string? InvoiceNo = null,
+    string? InvoiceSymbol = null,
+    string? InvoiceDate = null,
+    string? FormNo = null,
+    string? Reason = null,
+    string? DecisionNo = null,
+    string? BeforeContent = null,
+    string? AfterContent = null,
+    string? RepA = null,
+    string? PosA = null,
+    string? RepB = null,
+    string? PosB = null,
+    string? RegNo = null,
+    string? ApplyDate = null,
+    int? InvoiceId = null,
+    int? NntId = null
+);
+
 public sealed record LegalDocTable(
     List<string> Headers,
     List<double> WidthWeights,
@@ -58,6 +100,8 @@ public sealed record LegalDocModel(
 
 public interface ILegalDocsService
 {
+    IReadOnlyList<LegalTemplateDescriptor> GetOfficialTemplates();
+    Task<LegalDocModel?> BuildOfficialTemplateAsync(string code, LegalTemplateRenderInput? input = null, CancellationToken ct = default);
     Task<LegalDocModel?> BuildAdjustMinutesAsync(int invoiceId, LegalDocInput? input = null, CancellationToken ct = default);
     Task<LegalDocModel?> BuildCancelMinutesAsync(int invoiceId, LegalDocInput? input = null, CancellationToken ct = default);
     Task<LegalDocModel?> BuildReplaceMinutesAsync(int invoiceId, LegalDocInput? input = null, CancellationToken ct = default);
@@ -72,6 +116,401 @@ public interface ILegalDocsService
 /// </summary>
 public sealed class LegalDocsService(AppDbContext db) : ILegalDocsService
 {
+    private static readonly IReadOnlyList<LegalTemplateDescriptor> OfficialTemplates =
+    [
+        new LegalTemplateDescriptor(
+            Code: "MauBienBanDieuChinhHoaDon",
+            Name: "Biên bản điều chỉnh Hóa đơn điện tử",
+            DecreeRef: "Nghị định 123/2020/NĐ-CP, Nghị định 70/2025/NĐ-CP & Thông tư 78/2021/TT-BTC",
+            Description: "Mẫu biên bản thỏa thuận giữa Bên bán và Bên mua về việc lập hóa đơn điện tử điều chỉnh sai sót thông tin, số lượng, đơn giá hoặc thuế suất.",
+            PdfUrl: "/api/v1/legal-templates/MauBienBanDieuChinhHoaDon/pdf",
+            DocxUrl: "/api/v1/legal-templates/MauBienBanDieuChinhHoaDon/docx",
+            Fields:
+            [
+                new("sellerName", "Tên đơn vị bán (Bên A)", "Công ty Cổ phần Ô tô Đông Đô", "Công ty Cổ phần Ô tô Đông Đô"),
+                new("sellerTaxCode", "Mã số thuế Bên A", "0101243150", "0101243150"),
+                new("buyerName", "Tên đơn vị mua (Bên B)", "Công ty TNHH Thương mại Minh Khang", "Công ty TNHH Thương mại Minh Khang"),
+                new("buyerTaxCode", "Mã số thuế Bên B", "0309112233", "0309112233"),
+                new("invoiceSymbol", "Ký hiệu hóa đơn", "1C26TAA", "1C26TAA"),
+                new("invoiceNo", "Số hóa đơn", "00000128", "00000128"),
+                new("invoiceDate", "Ngày lập hóa đơn (dd/MM/yyyy)", "15/06/2026", "15/06/2026"),
+                new("reason", "Lý do điều chỉnh", "Điều chỉnh sai sót đơn giá và thuế suất GTGT", "Điều chỉnh sai sót thông tin đơn giá/thuế suất theo đối chiếu thực tế.")
+            ]
+        ),
+        new LegalTemplateDescriptor(
+            Code: "MauBienBanHuyHoaDon",
+            Name: "Biên bản thỏa thuận hủy Hóa đơn điện tử",
+            DecreeRef: "Nghị định 123/2020/NĐ-CP, Thông tư 78/2021/TT-BTC & Thông tư 32/2025/TT-BTC",
+            Description: "Mẫu biên bản xác nhận thu hồi và hủy bỏ hóa đơn điện tử đã lập có sai sót, kèm bảng kê chi tiết hàng hóa và tổng tiền bằng chữ.",
+            PdfUrl: "/api/v1/legal-templates/MauBienBanHuyHoaDon/pdf",
+            DocxUrl: "/api/v1/legal-templates/MauBienBanHuyHoaDon/docx",
+            Fields:
+            [
+                new("sellerName", "Tên đơn vị bán", "Công ty Cổ phần Ô tô Đông Đô", "Công ty Cổ phần Ô tô Đông Đô"),
+                new("sellerTaxCode", "Mã số thuế Bên bán", "0101243150", "0101243150"),
+                new("buyerName", "Tên đơn vị mua", "Công ty TNHH Thương mại Minh Khang", "Công ty TNHH Thương mại Minh Khang"),
+                new("buyerTaxCode", "Mã số thuế Bên mua", "0309112233", "0309112233"),
+                new("invoiceSymbol", "Ký hiệu hóa đơn", "1C26TAA", "1C26TAA"),
+                new("invoiceNo", "Số hóa đơn bị hủy", "00000128", "00000128"),
+                new("invoiceDate", "Ngày lập hóa đơn (dd/MM/yyyy)", "15/06/2026", "15/06/2026"),
+                new("reason", "Lý do hủy hóa đơn", "Hủy hóa đơn lập nhầm thông tin khách hàng", "Sai sót thông tin hàng hóa/đơn giá, hai bên thống nhất hủy bỏ theo quy định.")
+            ]
+        ),
+        new LegalTemplateDescriptor(
+            Code: "MauBienBanThayTheHoaDon",
+            Name: "Biên bản thay thế Hóa đơn điện tử",
+            DecreeRef: "Nghị định 123/2020/NĐ-CP, Nghị định 70/2025/NĐ-CP & Thông tư 32/2025/TT-BTC",
+            Description: "Mẫu biên bản đối chiếu cặp hóa đơn điện tử thu hồi (sai sót) và hóa đơn điện tử thay thế mới, đảm bảo căn cứ kê khai thuế.",
+            PdfUrl: "/api/v1/legal-templates/MauBienBanThayTheHoaDon/pdf",
+            DocxUrl: "/api/v1/legal-templates/MauBienBanThayTheHoaDon/docx",
+            Fields:
+            [
+                new("sellerName", "Tên đơn vị bán (Bên A)", "Công ty Cổ phần Ô tô Đông Đô", "Công ty Cổ phần Ô tô Đông Đô"),
+                new("sellerTaxCode", "Mã số thuế Bên A", "0101243150", "0101243150"),
+                new("buyerName", "Tên đơn vị mua (Bên B)", "Công ty TNHH Thương mại Minh Khang", "Công ty TNHH Thương mại Minh Khang"),
+                new("buyerTaxCode", "Mã số thuế Bên B", "0309112233", "0309112233"),
+                new("invoiceSymbol", "Ký hiệu hóa đơn", "1C26TAA", "1C26TAA"),
+                new("invoiceNo", "Số hóa đơn thu hồi", "00000128", "00000128"),
+                new("invoiceDate", "Ngày lập hóa đơn (dd/MM/yyyy)", "15/06/2026", "15/06/2026"),
+                new("reason", "Lý do thay thế", "Lập hóa đơn thay thế do sai sót mã số thuế/giá trị", "Hóa đơn đã lập có sai sót thông tin hàng hóa, hai bên thống nhất lập hóa đơn thay thế.")
+            ]
+        ),
+        new LegalTemplateDescriptor(
+            Code: "QDSuDungHDDT",
+            Name: "Quyết định áp dụng Hóa đơn điện tử",
+            DecreeRef: "Nghị định 123/2020/NĐ-CP, Thông tư 78/2021/TT-BTC & Thông tư 32/2025/TT-BTC",
+            Description: "Quyết định ban hành gồm 5 Điều về hạ tầng kỹ thuật, phần mềm hóa đơn điện tử, chứng thư số, dải mẫu hóa đơn và trách nhiệm các bộ phận.",
+            PdfUrl: "/api/v1/legal-templates/QDSuDungHDDT/pdf",
+            DocxUrl: "/api/v1/legal-templates/QDSuDungHDDT/docx",
+            Fields:
+            [
+                new("decisionNo", "Số Quyết định", "QĐ0601/2026", "QĐ0601/2026"),
+                new("sellerName", "Tên doanh nghiệp ban hành", "Công ty Cổ phần Ô tô Đông Đô", "Công ty Cổ phần Ô tô Đông Đô"),
+                new("sellerTaxCode", "Mã số thuế doanh nghiệp", "0101243150", "0101243150"),
+                new("invoiceSymbol", "Ký hiệu hóa đơn đăng ký", "1C26TAA", "1C26TAA"),
+                new("formNo", "Mẫu số hóa đơn", "1", "1"),
+                new("applyDate", "Ngày hiệu lực áp dụng (dd/MM/yyyy)", "01/07/2026", "01/07/2026"),
+                new("regNo", "Số Giấy CN ĐKKD", "0101243150-GPKD", "0101243150-GPKD"),
+                new("repA", "Người ký ban hành (Giám đốc)", "Nguyễn Văn Minh", "Nguyễn Văn Minh")
+            ]
+        )
+    ];
+
+    public IReadOnlyList<LegalTemplateDescriptor> GetOfficialTemplates() => OfficialTemplates;
+
+    public async Task<LegalDocModel?> BuildOfficialTemplateAsync(string code, LegalTemplateRenderInput? input = null, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(code)) return null;
+        var normalized = code.Trim();
+        var canonical = OfficialTemplates.FirstOrDefault(t => string.Equals(t.Code, normalized, StringComparison.OrdinalIgnoreCase))?.Code;
+        if (canonical == null) return null;
+
+        Invoice? inv = null;
+        if (input?.InvoiceId is > 0)
+            inv = await LoadInvoiceAsync(input.InvoiceId.Value, ct);
+        inv ??= await db.Invoices.AsNoTracking()
+            .Include(i => i.Nnt)
+            .Include(i => i.Details)
+            .OrderBy(i => i.Id)
+            .FirstOrDefaultAsync(ct);
+
+        Nnt? nnt = null;
+        if (input?.NntId is > 0)
+            nnt = await db.Nnts.AsNoTracking().FirstOrDefaultAsync(n => n.Id == input.NntId.Value, ct);
+        if (nnt == null && !string.IsNullOrWhiteSpace(input?.SellerTaxCode))
+            nnt = await db.Nnts.AsNoTracking().FirstOrDefaultAsync(n => n.Mst == input.SellerTaxCode.Trim(), ct);
+        nnt ??= inv?.Nnt ?? await db.Nnts.AsNoTracking().OrderBy(n => n.Id).FirstOrDefaultAsync(ct);
+
+        var now = DateTime.Now;
+        var sellerName = NonEmpty(input?.SellerName, nnt?.Name, "Công ty Cổ phần Công nghệ và Thương mại Đông Đô");
+        var sellerMst = NonEmpty(input?.SellerTaxCode, nnt?.Mst, "0101243150");
+        var sellerAddr = NonEmpty(input?.SellerAddress, nnt?.Address, "Số 18 Phạm Hùng, Phường Mỹ Đình 2, Quận Nam Từ Liêm, TP. Hà Nội");
+        var buyerName = NonEmpty(input?.BuyerName, inv?.BuyerName, "Công ty TNHH Thương mại & Dịch vụ Minh Khang");
+        var buyerMst = NonEmpty(input?.BuyerTaxCode, inv?.BuyerMst, "0309112233");
+        var buyerAddr = NonEmpty(input?.BuyerAddress, inv?.BuyerAddress, "Số 256 Nguyễn Thị Minh Khai, Quận 3, TP. Hồ Chí Minh");
+
+        var formNo = NonEmpty(input?.FormNo, inv?.FormNo, "1");
+        var invSymbol = NonEmpty(input?.InvoiceSymbol, inv?.Symbol, "1C26TAA");
+        var invNo = NonEmpty(input?.InvoiceNo, inv?.No, "00000128");
+        var invDateStr = NonEmpty(input?.InvoiceDate, inv != null ? inv.IssuedDate.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) : now.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture));
+        var repA = NonEmpty(input?.RepA, nnt?.PresentBy, nnt?.ContactName, "Nguyễn Văn Minh");
+        var posA = NonEmpty(input?.PosA, nnt?.NntPosition, "Giám đốc");
+        var repB = NonEmpty(input?.RepB, inv?.CustomerNntBuyerName, "Trần Thị Lan Anh");
+        var posB = NonEmpty(input?.PosB, "Đại diện hợp pháp");
+
+        var amount = inv?.Amount ?? 25_000_000m;
+        var vatAmount = inv?.VatAmount ?? 2_500_000m;
+        var total = inv?.Total ?? 27_500_000m;
+        var detailTable = inv != null
+            ? BuildInvoiceLinesTable(inv)
+            : new LegalDocTable(
+                ["STT", "Tên hàng hóa, dịch vụ", "Đơn vị tính", "Số lượng", "Đơn giá", "Thành tiền"],
+                [0.45, 2.7, 0.85, 0.75, 1.1, 1.2],
+                [
+                    ["1", $"Dịch vụ giải pháp và truyền nhận hóa đơn điện tử ({invSymbol}-{invNo})", "Gói", "1", amount.ToString("N0", CultureInfo.InvariantCulture), amount.ToString("N0", CultureInfo.InvariantCulture)]
+                ],
+                RightAlign: [false, false, false, true, true, true],
+                CenterAlign: [true, false, true, false, false, false]);
+
+        if (canonical == "MauBienBanDieuChinhHoaDon")
+        {
+            var docNo = NonEmpty(input?.DecisionNo, $"BBĐC-{now:MM}01/{now:yyyy}");
+            var reason = NonEmpty(input?.Reason, inv?.DeleteReason, inv?.Remark, "Điều chỉnh sai sót thông tin / số liệu trên hóa đơn điện tử theo thỏa thuận hai bên.");
+            var beforeTxt = NonEmpty(input?.BeforeContent,
+                $"Hóa đơn mẫu số {formNo}, ký hiệu {invSymbol}, số {invNo} ngày {invDateStr}: Tiền hàng chưa thuế {amount:N0} đ, Thuế GTGT {vatAmount:N0} đ, Tổng thanh toán {total:N0} đ.");
+            var afterTxt = NonEmpty(input?.AfterContent,
+                $"Thống nhất điều chỉnh lại thông tin hàng hóa/thuế suất theo đúng thực tế giao dịch (Tổng thanh toán xác nhận: {total:N0} đ).");
+
+            return new LegalDocModel(
+                DocType: canonical,
+                Title: "BIÊN BẢN ĐIỀU CHỈNH HÓA ĐƠN ĐIỆN TỬ",
+                Subtitle: $"Số: {docNo} · Hóa đơn mẫu số {formNo} · Ký hiệu {invSymbol} · Số {invNo}",
+                DocNumber: docNo,
+                DateLine: $"Hôm nay, {FormatVnDateUpper(now)}, đại diện hai bên gồm có:",
+                FileSlug: $"mau-bien-ban-dieu-chinh-hoa-don-{SanitizeSlug(invNo)}",
+                LegalBases:
+                [
+                    "Căn cứ Nghị định 123/2020/NĐ-CP ngày 19/10/2020 của Chính phủ quy định về hóa đơn, chứng từ.",
+                    "Căn cứ Nghị định 70/2025/NĐ-CP ngày 20/03/2025 của Chính phủ sửa đổi, bổ sung một số điều của Nghị định 123/2020/NĐ-CP.",
+                    "Căn cứ Thông tư 78/2021/TT-BTC ngày 17/09/2021 và Thông tư 32/2025/TT-BTC của Bộ Tài chính hướng dẫn thực hiện hóa đơn điện tử."
+                ],
+                Sections:
+                [
+                    new LegalDocSection("BÊN A (BÊN BÁN)",
+                    [
+                        $"Đơn vị: {sellerName}",
+                        $"Địa chỉ: {sellerAddr}",
+                        $"Mã số thuế: {sellerMst}",
+                        $"Do Ông (Bà): {repA} — Chức vụ: {posA} làm đại diện."
+                    ]),
+                    new LegalDocSection("BÊN B (BÊN MUA)",
+                    [
+                        $"Đơn vị / Người mua: {buyerName}",
+                        $"Địa chỉ: {buyerAddr}",
+                        $"Mã số thuế: {buyerMst}",
+                        $"Do Ông (Bà): {repB} — Chức vụ: {posB} làm đại diện."
+                    ]),
+                    new LegalDocSection("NỘI DUNG THỎA THUẬN ĐIỀU CHỈNH",
+                    [
+                        $"Hai bên thống nhất lập biên bản điều chỉnh hóa đơn điện tử mẫu số: {formNo}, ký hiệu: {invSymbol}, số: {invNo}, lập ngày {invDateStr}:",
+                        $"Lý do điều chỉnh: {reason}",
+                        $"- Nội dung trước khi điều chỉnh: {beforeTxt}",
+                        $"- Hai bên thống nhất điều chỉnh lại như sau: {afterTxt}"
+                    ], detailTable)
+                ],
+                ClosingClauses:
+                [
+                    "Chúng tôi cam kết và hoàn toàn chịu trách nhiệm trước pháp luật về việc điều chỉnh hóa đơn nêu trên.",
+                    "Biên bản được lập thành 02 (hai) bản có giá trị pháp lý như nhau, mỗi bên giữ 01 (một) bản."
+                ],
+                LeftSignTitle: "ĐẠI DIỆN BÊN A",
+                LeftSignSub: "(Ký, ghi rõ họ tên và đóng dấu)",
+                LeftSignName: repA,
+                RightSignTitle: "ĐẠI DIỆN BÊN B",
+                RightSignSub: "(Ký, ghi rõ họ tên)",
+                RightSignName: repB
+            );
+        }
+
+        if (canonical == "MauBienBanHuyHoaDon")
+        {
+            var docNo = NonEmpty(input?.DecisionNo, $"BBH-{now:MM}01/{now:yyyy}");
+            var reason = NonEmpty(input?.Reason, inv?.DeleteReason, inv?.RejectReason, "Sai sót thông tin lập hóa đơn, hai bên thống nhất thu hồi và hủy bỏ theo quy định.");
+            var words = !string.IsNullOrWhiteSpace(inv?.AmountInWords) ? inv.AmountInWords : TvanService.BuildAmountInWords(total);
+
+            return new LegalDocModel(
+                DocType: canonical,
+                Title: "BIÊN BẢN THỎA THUẬN HỦY HÓA ĐƠN ĐIỆN TỬ",
+                Subtitle: $"Số: {docNo} · Hóa đơn ký hiệu {invSymbol} · Số {invNo}",
+                DocNumber: docNo,
+                DateLine: $"Hôm nay, {FormatVnDateUpper(now)}, chúng tôi gồm có:",
+                FileSlug: $"mau-bien-ban-huy-hoa-don-{SanitizeSlug(invNo)}",
+                LegalBases:
+                [
+                    "Căn cứ Nghị định 123/2020/NĐ-CP ngày 19/10/2020 của Chính phủ quy định về hóa đơn, chứng từ.",
+                    "Căn cứ Nghị định 70/2025/NĐ-CP ngày 20/03/2025 của Chính phủ sửa đổi, bổ sung Nghị định 123/2020/NĐ-CP.",
+                    "Căn cứ Thông tư 78/2021/TT-BTC ngày 17/09/2021 và Thông tư 32/2025/TT-BTC của Bộ Tài chính."
+                ],
+                Sections:
+                [
+                    new LegalDocSection("BÊN A (BÊN BÁN)",
+                    [
+                        $"Đơn vị phát hành: {sellerName}",
+                        $"Địa chỉ: {sellerAddr}",
+                        $"Mã số thuế: {sellerMst}",
+                        $"Người đại diện: {repA} — Chức vụ: {posA}"
+                    ]),
+                    new LegalDocSection("BÊN B (BÊN MUA)",
+                    [
+                        $"Đơn vị / Khách hàng: {buyerName}",
+                        $"Địa chỉ: {buyerAddr}",
+                        $"Mã số thuế: {buyerMst}",
+                        $"Người đại diện: {repB} — Chức vụ: {posB}"
+                    ]),
+                    new LegalDocSection("THÔNG TIN HÓA ĐƠN THỎA THUẬN HỦY & CHI TIẾT HÀNG HÓA",
+                    [
+                        "Hai bên cùng tiến hành lập biên bản thỏa thuận hủy hóa đơn điện tử với các thông tin sau:",
+                        $"1. Hóa đơn bị hủy mẫu số: {formNo}, ký hiệu: {invSymbol}, số: {invNo} do {sellerName} phát hành ngày {invDateStr}.",
+                        $"2. Giá trị trên hóa đơn (Tiền hàng: {amount:N0} đ | Thuế GTGT: {vatAmount:N0} đ | Tổng thanh toán: {total:N0} đ):",
+                        $"   (Bằng chữ: {words})",
+                        $"3. Lý do hủy hóa đơn: {reason}"
+                    ], detailTable)
+                ],
+                ClosingClauses:
+                [
+                    "Hai bên cam kết không sử dụng hóa đơn điện tử đã hủy nêu trên để kê khai thuế GTGT và chịu hoàn toàn trách nhiệm trước pháp luật.",
+                    "Biên bản được lập thành 02 (hai) bản có giá trị pháp lý như nhau, mỗi bên giữ 01 (một) bản."
+                ],
+                LeftSignTitle: "ĐẠI DIỆN BÊN A (BÊN BÁN)",
+                LeftSignSub: "(Ký, ghi rõ họ tên và đóng dấu)",
+                LeftSignName: repA,
+                RightSignTitle: "ĐẠI DIỆN BÊN B (BÊN MUA)",
+                RightSignSub: "(Ký, ghi rõ họ tên)",
+                RightSignName: repB
+            );
+        }
+
+        if (canonical == "MauBienBanThayTheHoaDon")
+        {
+            var docNo = NonEmpty(input?.DecisionNo, $"BBTT-{now:MM}01/{now:yyyy}");
+            var reason = NonEmpty(input?.Reason, inv?.DeleteReason, inv?.Remark, "Hóa đơn điện tử đã lập có sai sót thông tin hàng hóa/thuế suất cần lập hóa đơn thay thế.");
+            var beforeTxt = NonEmpty(input?.BeforeContent,
+                $"Hóa đơn số {invNo} ({invSymbol}) lập ngày {invDateStr}, tổng thanh toán {total:N0} đ ghi nhận sai sót thông tin theo đối chiếu.");
+            var afterTxt = NonEmpty(input?.AfterContent,
+                "Lập hóa đơn điện tử thay thế mới phản ánh chính xác nội dung hàng hóa, thuế suất và tổng giá trị thanh toán theo thỏa thuận.");
+
+            var compareTable = new LegalDocTable(
+                ["STT", "Mẫu số", "Ký hiệu", "Số hóa đơn", "Ngày lập", "Phân loại trên biên bản"],
+                [0.5, 0.7, 1.0, 1.1, 1.1, 2.2],
+                [
+                    ["1", formNo, invSymbol, invNo, invDateStr, "Hóa đơn điện tử bị thay thế (thu hồi)"],
+                    ["2", formNo, invSymbol, "HĐ thay thế mới", now.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture), "Hóa đơn điện tử thay thế"]
+                ],
+                CenterAlign: [true, true, false, false, true, false]);
+
+            return new LegalDocModel(
+                DocType: canonical,
+                Title: "BIÊN BẢN THAY THẾ HÓA ĐƠN ĐIỆN TỬ",
+                Subtitle: $"Số: {docNo} · Thu hồi HĐ {invSymbol}-{invNo} · Lập hóa đơn thay thế",
+                DocNumber: docNo,
+                DateLine: $"Hôm nay, {FormatVnDateUpper(now)}, đại diện hai bên gồm:",
+                FileSlug: $"mau-bien-ban-thay-the-hoa-don-{SanitizeSlug(invNo)}",
+                LegalBases:
+                [
+                    "Căn cứ Nghị định 123/2020/NĐ-CP ngày 19/10/2020 của Chính phủ quy định về hóa đơn, chứng từ.",
+                    "Căn cứ Nghị định 70/2025/NĐ-CP ngày 20/03/2025 của Chính phủ sửa đổi, bổ sung Nghị định 123/2020/NĐ-CP.",
+                    "Căn cứ Thông tư 78/2021/TT-BTC và Thông tư 32/2025/TT-BTC của Bộ Tài chính."
+                ],
+                Sections:
+                [
+                    new LegalDocSection("BÊN A (BÊN BÁN)",
+                    [
+                        $"Đơn vị: {sellerName}",
+                        $"Địa chỉ: {sellerAddr}",
+                        $"Mã số thuế: {sellerMst}",
+                        $"Người đại diện: {repA} — Chức vụ: {posA}"
+                    ]),
+                    new LegalDocSection("BÊN B (BÊN MUA)",
+                    [
+                        $"Đơn vị / Khách hàng: {buyerName}",
+                        $"Địa chỉ: {buyerAddr}",
+                        $"Mã số thuế: {buyerMst}",
+                        $"Do Ông (Bà): {repB} — Chức vụ: {posB} làm đại diện"
+                    ]),
+                    new LegalDocSection("XÁC NHẬN HÓA ĐƠN THU HỒI VÀ HÓA ĐƠN THAY THẾ",
+                    [
+                        "Hai bên thống nhất lập biên bản thay thế hóa đơn điện tử có sai sót theo bảng đối chiếu sau:",
+                        $"Lý do thay thế: {reason}",
+                        $"Nội dung ghi sai trên hóa đơn gốc: {beforeTxt}",
+                        $"Nội dung đúng trên hóa đơn thay thế: {afterTxt}"
+                    ], compareTable)
+                ],
+                ClosingClauses:
+                [
+                    "Hai bên cam kết sử dụng hóa đơn điện tử thay thế để kê khai thuế theo đúng quy định pháp luật hiện hành.",
+                    "Biên bản được lập thành 02 (hai) bản có giá trị pháp lý như nhau, mỗi bên giữ 01 (một) bản."
+                ],
+                LeftSignTitle: "ĐẠI DIỆN BÊN A (BÊN BÁN)",
+                LeftSignSub: "(Ký, ghi rõ họ tên và đóng dấu)",
+                LeftSignName: repA,
+                RightSignTitle: "ĐẠI DIỆN BÊN B (BÊN MUA)",
+                RightSignSub: "(Ký, ghi rõ họ tên)",
+                RightSignName: repB
+            );
+        }
+
+        // QDSuDungHDDT
+        var qdNo = NonEmpty(input?.DecisionNo, $"QĐ{now:MM}01/{now:yyyy}");
+        var regNo = NonEmpty(input?.RegNo, nnt?.BusinessRegNo, nnt?.CertificateNo, $"{sellerMst}-GPKD");
+        var applyDate = NonEmpty(input?.ApplyDate, (nnt?.RegisteredAt ?? now).ToString("dd/MM/yyyy", CultureInfo.InvariantCulture));
+        var caOrg = NonEmpty(nnt?.CaOrg, "VNPT-CA");
+        var caSerial = NonEmpty(nnt?.CaNumber, "540101020304050607");
+        var govTaxName = "Cục Thuế quản lý trực tiếp";
+        if (!string.IsNullOrWhiteSpace(nnt?.GovTaxId))
+        {
+            var gov = await db.MstGovTaxIds.AsNoTracking().FirstOrDefaultAsync(g => g.GovTaxID == nnt.GovTaxId, ct);
+            if (!string.IsNullOrWhiteSpace(gov?.GovTaxName)) govTaxName = gov.GovTaxName;
+        }
+
+        var invoiceTypesTable = new LegalDocTable(
+            ["STT", "Tên loại hóa đơn", "Mẫu số", "Ký hiệu", "Mục đích sử dụng"],
+            [0.45, 2.0, 0.8, 1.0, 2.4],
+            [
+                ["1", "Hóa đơn giá trị gia tăng (GTGT)", formNo, invSymbol, "Sử dụng lập hóa đơn điện tử khi cung ứng hàng hóa và dịch vụ."]
+            ],
+            CenterAlign: [true, false, true, true, false]);
+
+        return new LegalDocModel(
+            DocType: canonical,
+            Title: "QUYẾT ĐỊNH ÁP DỤNG HÓA ĐƠN ĐIỆN TỬ",
+            Subtitle: $"Số: {qdNo} · {sellerName} (MST: {sellerMst})",
+            DocNumber: qdNo,
+            DateLine: $"Hà Nội, {FormatVnDateUpper(now)} · Số: {qdNo}",
+            FileSlug: $"qd-su-dung-hddt-{SanitizeSlug(sellerMst)}",
+            LegalBases:
+            [
+                "Căn cứ Nghị định 123/2020/NĐ-CP ngày 19/10/2020 và Nghị định 70/2025/NĐ-CP ngày 20/03/2025 của Chính phủ quy định về hóa đơn, chứng từ.",
+                "Căn cứ Thông tư số 78/2021/TT-BTC ngày 17/09/2021 và Thông tư số 32/2025/TT-BTC của Bộ Tài chính hướng dẫn thực hiện hóa đơn điện tử.",
+                $"Căn cứ Giấy chứng nhận đăng ký doanh nghiệp số: {regNo}.",
+                "Xét đề nghị của Phòng Tài chính Kế toán và bộ phận Công nghệ thông tin."
+            ],
+            Sections:
+            [
+                new LegalDocSection("ĐIỀU 1. ÁP DỤNG HÓA ĐƠN ĐIỆN TỬ & HẠ TẦNG THIẾT BỊ",
+                [
+                    $"Áp dụng hình thức hóa đơn điện tử tại {sellerName} (MST: {sellerMst}, địa chỉ: {sellerAddr}) từ ngày {applyDate}:",
+                    $"1. Hạ tầng hệ thống: Sử dụng phần mềm Hóa đơn điện tử VinaTVAN (Q-Invoice) và chứng thư số {caOrg}, số seri: {caSerial}.",
+                    "2. Đơn vị cung cấp giải pháp: Công ty Cổ phần Công nghệ VinaCore (VinaTVAN) vận hành chuẩn dữ liệu TT78 2.1.0, ký số XAdES-BES liên tục 24/7."
+                ]),
+                new LegalDocSection("ĐIỀU 2. DANH MỤC HÓA ĐƠN ĐIỆN TỬ ĐĂNG KÝ SỬ DỤNG",
+                [
+                    "Đăng ký áp dụng loại hóa đơn điện tử khi bán hàng hóa và cung ứng dịch vụ theo bảng sau:"
+                ], invoiceTypesTable),
+                new LegalDocSection("ĐIỀU 3. QUY TRÌNH KHỞI TẠO, LẬP, LUÂN CHUYỂN & LƯU TRỮ DỮ LIỆU",
+                [
+                    "Định dạng dữ liệu hóa đơn điện tử tuân thủ chuẩn XML Thông tư 78 (PBan 2.1.0), chữ ký số chuẩn XMLDSig / XAdES-BES và truyền nhận qua tổ chức T-VAN.",
+                    "Hóa đơn có sai sót được xử lý theo quy trình điều chỉnh, thay thế hoặc hủy và lập thông báo 04/SS-HĐĐT gửi Cơ quan Thuế theo quy định."
+                ]),
+                new LegalDocSection("ĐIỀU 4. TRÁCH NHIỆM CỦA CÁC BỘ PHẬN LIÊN QUAN",
+                [
+                    "1. Phòng Tài chính Kế toán: Khởi tạo, kiểm soát, phát hành và lưu trữ hóa đơn điện tử đúng quy định.",
+                    "2. Bộ phận Công nghệ thông tin: Đảm bảo hạ tầng kết nối ổn định, sao lưu dự phòng và an toàn bảo mật chứng thư số."
+                ]),
+                new LegalDocSection("ĐIỀU 5. HIỆU LỰC THI HÀNH",
+                [
+                    $"Quyết định này có hiệu lực thi hành kể từ ngày {applyDate}. Các phòng ban và cá nhân liên quan chịu trách nhiệm thi hành quyết định này.",
+                    $"Nơi nhận: {govTaxName}; Như Điều 5 (để thực hiện); Lưu văn thư."
+                ])
+            ],
+            ClosingClauses: [],
+            LeftSignTitle: "PHÒNG TÀI CHÍNH KẾ TOÁN",
+            LeftSignSub: "(Đề xuất trình ký)",
+            LeftSignName: NonEmpty(nnt?.ChiefAccountant, nnt?.ContactName, "Kế toán trưởng"),
+            RightSignTitle: "GIÁM ĐỐC",
+            RightSignSub: "(Ký tên, đóng dấu)",
+            RightSignName: repA
+        );
+    }
     public async Task<LegalDocModel?> BuildAdjustMinutesAsync(int invoiceId, LegalDocInput? input = null, CancellationToken ct = default)
     {
         var inv = await LoadInvoiceAsync(invoiceId, ct);

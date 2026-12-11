@@ -396,3 +396,29 @@ public class MstOrderRecord : IOrgOwned
     public string Status { get; set; } = "PAID";
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
+
+/// <summary>
+/// Cấu hình Hệ thống trung gian TVAN (OSEFYTVAN — kết nối cổng trung gian, truyền nhận &amp; ký số).
+/// </summary>
+public class OsEfyTvanConfig : IOrgOwned
+{
+    public int Id { get; set; }
+    public Guid OrgId { get; set; }
+
+    [Required]
+    public string ConfigCode { get; set; } = "";
+    [Required]
+    public string SystemName { get; set; } = "";
+    public string ProviderCode { get; set; } = "OSEFYTVAN";
+    public string MstTvan { get; set; } = "0108999001";
+    public string EndpointUrl { get; set; } = "";
+    public string? SoapAction { get; set; }
+    public string ProtocolVersion { get; set; } = "TT78-2.1.0";
+    public int TimeoutSeconds { get; set; } = 30;
+    public int RetryCount { get; set; } = 3;
+    public string FlagActive { get; set; } = "1";
+    public string? Remark { get; set; }
+    public string? LogLUDTimeUTC { get; set; }
+    public string? LogLUBy { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
