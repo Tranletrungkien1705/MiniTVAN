@@ -819,7 +819,7 @@ export default function App() {
 
   const startSsoLogin = () => {
     const base = session?.ssoLoginUrl || '/api/auth/sso/login'
-    window.location.assign(`${base}?returnTo=${encodeURIComponent(window.location.pathname + window.location.search)}`)
+    window.location.assign(`${base}?returnTo=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`)
   }
 
   useEffect(() => {
@@ -835,11 +835,39 @@ export default function App() {
     } catch {}
   }, [])
 
+  const ssoRetrying = Boolean(
+    ssoError &&
+      (() => {
+        try {
+          return sessionStorage.getItem('vc_sso_retried') !== '1'
+        } catch {
+          return false
+        }
+      })()
+  )
+
   useEffect(() => {
-    if (!isPublicRoute && session.checked && !session.authenticated && !ssoError) {
-      const base = session.ssoLoginUrl || '/api/auth/sso/login'
-      window.location.assign(`${base}?returnTo=${encodeURIComponent(window.location.pathname + window.location.search)}`)
+    if (session.authenticated) {
+      try { sessionStorage.removeItem('vc_sso_retried') } catch {}
+      return
     }
+    if (isPublicRoute || !session.checked) return
+    const base = session.ssoLoginUrl || '/api/auth/sso/login'
+    const go = () =>
+      window.location.assign(`${base}?returnTo=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`)
+    if (!ssoError) {
+      go()
+      return
+    }
+    try {
+      if (sessionStorage.getItem('vc_sso_retried') !== '1') {
+        const t = setTimeout(() => {
+          try { sessionStorage.setItem('vc_sso_retried', '1') } catch {}
+          go()
+        }, 1200)
+        return () => clearTimeout(t)
+      }
+    } catch {}
   }, [isPublicRoute, session, ssoError])
 
   useEffect(() => {
@@ -932,7 +960,7 @@ export default function App() {
     )
   }
 
-  if (!session.checked || (!session.authenticated && !ssoError)) {
+  if (!session.checked || (!session.authenticated && (!ssoError || ssoRetrying))) {
     return (
       <div style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', background: '#0f172a', color: '#e2e8f0', padding: 20, textAlign: 'center' }}>
         <div style={{ fontSize: 15, fontWeight: 600 }}>Đang đồng bộ phiên đăng nhập tập trung MiniSSO...</div>
@@ -949,11 +977,8 @@ export default function App() {
             Đăng nhập tập trung qua MiniSSO không thành công ({ssoError}). Vui lòng thử lại.
           </p>
           <button type="button" className="btn" style={{ width: '100%' }} onClick={startSsoLogin}>
-            Đăng nhập tập trung qua MiniSSO
+            Đăng nhập qua MiniSSO
           </button>
-          <div style={{ marginTop: 12 }}>
-            <a href={`${(ssoInfo?.ssoAuthority || getCachedSsoAuthority() || '').replace(/\/+$/, '')}/register`} target="_blank" rel="noopener noreferrer">Đăng ký tài khoản mới</a>
-          </div>
         </div>
       </div>
     )
