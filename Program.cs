@@ -105,7 +105,7 @@ static async Task InitializeDatabaseAsync(IServiceProvider services, Microsoft.E
 {
     using var scope = services.CreateScope();
     await Seeder.SeedAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>());
-    logger.LogInformation("Khởi tạo cơ sở dữ liệu MiniTVAN hoàn tất.");
+    logger.LogInformation("Khá»Ÿi táº¡o cÆ¡ sá»Ÿ dá»¯ liá»‡u MiniTVAN hoĂ n táº¥t.");
 }
 
 if (usePostgres && !app.Environment.IsEnvironment("Testing"))
@@ -123,7 +123,7 @@ if (usePostgres && !app.Environment.IsEnvironment("Testing"))
                 }
                 catch (Exception ex)
                 {
-                    app.Logger.LogError(ex, "Lỗi khi seed dữ liệu PostgreSQL trên nền (lần {Attempt}/2).", attempt);
+                    app.Logger.LogError(ex, "Lá»—i khi seed dá»¯ liá»‡u PostgreSQL trĂªn ná»n (láº§n {Attempt}/2).", attempt);
                     if (attempt < 2)
                         await Task.Delay(TimeSpan.FromSeconds(3));
                 }
@@ -139,6 +139,7 @@ else
 app.UseFleetObs();
 FleetObs.ReportLicense(ssoAuthority, "minitvan");   // correlation middleware + request logging + swagger
 
+app.UseVinaSsoSilentRefresh();
 app.UseAuthentication();
 app.Use(async (ctx, next) =>
 {
@@ -183,15 +184,15 @@ app.MapGet("/api/summary", async (ITvanService svc) =>
     return Results.Ok(new { nnts = d.Nnts, registered = d.Registered, invoices = d.Invoices, accepted = d.Accepted, rejected = d.Rejected, acceptedValue = d.AcceptedValue });
 });
 
-// Tra cứu HĐ công khai theo mã CQT (xuyên tenant) — như trang tra cứu của Tổng cục Thuế.
+// Tra cá»©u HÄ cĂ´ng khai theo mĂ£ CQT (xuyĂªn tenant) â€” nhÆ° trang tra cá»©u cá»§a Tá»•ng cá»¥c Thuáº¿.
 app.MapGet("/api/lookup/{code}", async (string code, ITvanService svc) =>
 {
     var i = await svc.LookupByCodeAsync(code);
-    if (i == null) return Results.NotFound(new { error = "Không tìm thấy hóa đơn hợp lệ với mã này." });
+    if (i == null) return Results.NotFound(new { error = "KhĂ´ng tĂ¬m tháº¥y hĂ³a Ä‘Æ¡n há»£p lá»‡ vá»›i mĂ£ nĂ y." });
     return Results.Ok(new { tctCode = i.TctCode, symbol = i.Symbol, no = i.No, seller = i.Nnt?.Name, sellerMst = i.Nnt?.Mst, buyer = i.BuyerName, i.Amount, i.VatAmount, i.Total, issued = i.IssuedDate, status = i.Status.ToString() });
 });
 
-// Webhook giả lập TCT đẩy kết quả về (minh họa luồng bất đồng bộ).
+// Webhook giáº£ láº­p TCT Ä‘áº©y káº¿t quáº£ vá» (minh há»a luá»“ng báº¥t Ä‘á»“ng bá»™).
 app.MapPost("/api/tct/callback", async (TctCallback cb, AppDbContext db) =>
 {
     var inv = await db.Invoices.FirstOrDefaultAsync(i => i.TctCode == cb.TctCode);
@@ -201,7 +202,7 @@ app.MapPost("/api/tct/callback", async (TctCallback cb, AppDbContext db) =>
     return Results.Ok(new { received = true });
 });
 
-// Hệ ngoài (MiniService, DMS...) đẩy hóa đơn để phát hành + truyền TCT (cần X-Api-Key).
+// Há»‡ ngoĂ i (MiniService, DMS...) Ä‘áº©y hĂ³a Ä‘Æ¡n Ä‘á»ƒ phĂ¡t hĂ nh + truyá»n TCT (cáº§n X-Api-Key).
 app.MapPost("/api/invoices", async (ExtInvoiceDto dto, ITvanService svc) =>
 {
     var r = await svc.ExternalIssueAsync(dto.SellerMst ?? "", dto.SellerName, dto.BuyerName ?? "", dto.BuyerMst, dto.BuyerAddress, dto.Amount, dto.VatRate, dto.DocRef);
@@ -212,16 +213,16 @@ app.MapPost("/api/invoices", async (ExtInvoiceDto dto, ITvanService svc) =>
 
 app.MapPost("/api/orgs/register", async (RegisterOrgDto dto, AppDbContext db) =>
 {
-    if (string.IsNullOrWhiteSpace(dto.Name)) return Results.BadRequest(new { error = "Cần Name." });
+    if (string.IsNullOrWhiteSpace(dto.Name)) return Results.BadRequest(new { error = "Cáº§n Name." });
     var org = new Org { Name = dto.Name.Trim(), ApiKey = "tvan_" + Guid.NewGuid().ToString("N") };
     db.Orgs.Add(org); await db.SaveChangesAsync();
     return Results.Ok(new { orgId = org.Id, apiKey = org.ApiKey });
 });
 
-// Import NNT (người nộp thuế) thật từ danh sách đại lý HTC (dedupe theo Mst)
+// Import NNT (ngÆ°á»i ná»™p thuáº¿) tháº­t tá»« danh sĂ¡ch Ä‘áº¡i lĂ½ HTC (dedupe theo Mst)
 app.MapPost("/api/import/nnts", async (List<ImportNntDto> rows, AppDbContext db, ITenantContext tc) =>
 {
-    if (rows == null || rows.Count == 0) return Results.BadRequest(new { error = "Không có dữ liệu." });
+    if (rows == null || rows.Count == 0) return Results.BadRequest(new { error = "KhĂ´ng cĂ³ dá»¯ liá»‡u." });
     int added = 0, skipped = 0;
     var orgId = tc.OrgId;
     foreach (var row in rows)
@@ -235,10 +236,10 @@ app.MapPost("/api/import/nnts", async (List<ImportNntDto> rows, AppDbContext db,
     return Results.Ok(new { added, skipped, total = added + skipped });
 });
 
-// Import hóa đơn thật từ HTC (dedupe theo NntId+Symbol+No)
+// Import hĂ³a Ä‘Æ¡n tháº­t tá»« HTC (dedupe theo NntId+Symbol+No)
 app.MapPost("/api/import/invoices", async (List<ImportInvDto> rows, AppDbContext db, ITenantContext tc) =>
 {
-    if (rows == null || rows.Count == 0) return Results.BadRequest(new { error = "Không có dữ liệu." });
+    if (rows == null || rows.Count == 0) return Results.BadRequest(new { error = "KhĂ´ng cĂ³ dá»¯ liá»‡u." });
     int added = 0, skipped = 0;
     var orgId = tc.OrgId;
     foreach (var row in rows)
