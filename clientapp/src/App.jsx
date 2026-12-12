@@ -1,17 +1,9 @@
 /**
- * App.jsx — Khung điều hướng VinaCore UI/UX Pro Max: 1 Sidebar trái thu gọn + Topbar Hub + Mobile Drawer cho VinaTVAN Enterprise.
- * - Clean White Sticky Topbar: Mobile toggle, Sidebar toggle, App Switcher Hub, Brand, Context, Ctrl+K, Notification Bell, Language Switcher, Session & Logout.
- * - Single Collapsible Left Sidebar với đầy đủ 7 phân hệ nghiệp vụ (mặc định thu gọn) & bộ lọc nhanh.
+ * App.jsx — Khung điều hướng ngang chuẩn SkyCS Priority+ Topbar (VinaSkyTopbar) + Full-Width 100% cho VinaTVAN Enterprise.
  */
 import React, { useEffect, useMemo, useState } from 'react'
-import { Link, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import {
-  Menu,
-  PanelLeftOpen,
-  PanelLeftClose,
-  X,
-  ChevronDown,
-  ChevronRight,
   FileCheck2,
   Search,
   UserCircle2,
@@ -24,10 +16,9 @@ import {
 import { api } from './api'
 import { getCachedSsoAuthority } from './vinacore-ui/security/ssoAuthority'
 import { CATALOG_REGISTRY } from './data/catalogRegistry'
-import { CommandPalette, Icon } from './components/EnterprisePrimitives'
+import { CommandPalette } from './components/EnterprisePrimitives'
 import { Modal } from './components/UiKit'
 import {
-  VinaAppSwitcherButton,
   VinaNotifBell,
   VinaRowDetailHost,
   VinaLanguageSwitcher,
@@ -35,6 +26,7 @@ import {
   VinaPageExportProvider,
   useVinaPageExportContext,
 } from './vinacore-ui/index.js'
+import { VinaSkyTopbar } from './vinacore-ui/components/VinaSkyTopbar.jsx'
 
 const IC = { size: 18, strokeWidth: 1.85, 'aria-hidden': true }
 import DashboardPage from './pages/DashboardPage'
@@ -402,23 +394,16 @@ function matchItem(item, pathname) {
 }
 
 /**
- * Khung giao diện Enterprise 1 Sidebar trái + Topbar Xuất Excel/PDF theo ngữ cảnh màn hình + MiniSSO Session Modal.
+ * Khung giao diện Enterprise ngang SkyCS (VinaSkyTopbar) + Subbar Xuất Excel/PDF theo ngữ cảnh màn hình + MiniSSO Session Modal.
  * @param {{ user: object, ssoInfo: object|null, onLogout: () => void }} props
  */
 function Shell({ user, ssoInfo, onLogout }) {
   const { exportConfig } = useVinaPageExportContext()
-  const [navQuery, setNavQuery] = useState('')
   const [cmdOpen, setCmdOpen] = useState(false)
-  const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [sessionModalOpen, setSessionModalOpen] = useState(false)
   const [exportBusy, setExportBusy] = useState('')
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const loc = useLocation()
   const navigate = useNavigate()
-
-  useEffect(() => {
-    setMobileNavOpen(false)
-  }, [loc.pathname])
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -427,7 +412,6 @@ function Shell({ user, ssoInfo, onLogout }) {
         setCmdOpen(o => !o)
       } else if (e.key === 'Escape') {
         setCmdOpen(false)
-        setMobileNavOpen(false)
         setSessionModalOpen(false)
       }
     }
@@ -443,15 +427,6 @@ function Shell({ user, ssoInfo, onLogout }) {
     return { activeModule: MODULE_DEFS[0], activeItem: MODULE_DEFS[0].items[0] }
   }, [loc.pathname])
 
-  const activeTierKey = useMemo(() => {
-    const tiers = activeModule.tiers || []
-    const hit = tiers.find(t => t.items.some(it => matchItem(it, loc.pathname))) || tiers[0]
-    return hit?.key
-  }, [activeModule, loc.pathname])
-
-  const [openModules, setOpenModules] = useState({})
-  const [openTiers, setOpenTiers] = useState({})
-
   const paletteItems = useMemo(() => {
     const list = []
     for (const mod of MODULE_DEFS) {
@@ -462,32 +437,11 @@ function Shell({ user, ssoInfo, onLogout }) {
     return list
   }, [])
 
-  const q = navQuery.trim().toLowerCase()
-  const filteredModules = useMemo(() => {
-    return MODULE_DEFS.map(mod => {
-      const rawTiers = mod.tiers || [{ key: mod.key, title: mod.title, items: mod.items }]
-      const tiers = rawTiers
-        .map(tier => {
-          const tierMatch = q && tier.title.toLowerCase().includes(q)
-          const items = (!q || tierMatch)
-            ? tier.items
-            : tier.items.filter(it =>
-                it.label.toLowerCase().includes(q) ||
-                (it.sub || '').toLowerCase().includes(q) ||
-                it.to.toLowerCase().includes(q)
-              )
-          return { ...tier, items }
-        })
-        .filter(tier => tier.items.length > 0)
-      return { ...mod, tiers }
-    }).filter(mod => mod.tiers.length > 0)
-  }, [q])
-
-  const isSidebarLinkActive = (to, routerActive) => {
+  const isNavLinkActive = (to, end) => {
     const curCode = new URLSearchParams(loc.search).get('code') || ''
     if (!to.includes('?')) {
       if (to === '/hilo-inspector' && loc.pathname === '/hilo-inspector' && curCode) return false
-      return routerActive
+      return end ? loc.pathname === to : (loc.pathname === to || (to !== '/' && loc.pathname.startsWith(`${to}/`)))
     }
     const [base, query] = to.split('?')
     if (loc.pathname !== base) return false
@@ -499,13 +453,33 @@ function Shell({ user, ssoInfo, onLogout }) {
     return true
   }
 
-  const toggleModule = (key) => {
-    setOpenModules(prev => ({ ...prev, [key]: !prev[key] }))
-  }
-
-  const toggleTier = (key) => {
-    setOpenTiers(prev => ({ ...prev, [key]: !prev[key] }))
-  }
+  const skyGroups = useMemo(() => {
+    return MODULE_DEFS.map(mod => {
+      const seen = new Set()
+      const merged = []
+      const pushUnique = (it) => {
+        if (!it || seen.has(it.to)) return
+        seen.add(it.to)
+        merged.push({
+          id: `${mod.key}-${it.to}`,
+          label: it.label,
+          to: it.to,
+          end: it.end,
+          badge: it.count,
+          active: isNavLinkActive(it.to, it.end),
+        })
+      }
+      for (const it of mod.items) pushUnique(it)
+      for (const tier of (mod.tiers || [])) {
+        for (const it of (tier.items || [])) pushUnique(it)
+      }
+      return {
+        id: mod.key,
+        label: mod.title,
+        items: merged,
+      }
+    })
+  }, [loc.pathname, loc.search])
 
   // Chỉ hiện nút xuất khi màn hình thuộc allowlist VÀ đã đăng ký handler xuất.
   const exportAllowed = isExportRoute(loc.pathname)
@@ -530,229 +504,92 @@ function Shell({ user, ssoInfo, onLogout }) {
   const displayName = user?.userName || user?.userCode || 'Người dùng'
 
   return (
-    <div className="vtvan-shell">
+    <div className="vsky-shell">
       <VinaRowDetailHost />
-      <header className="vtvan-topbar vc-topbar">
-        <div className="vtvan-top-left">
-          <button
-            type="button"
-            className="vc-hamburger-btn"
-            onClick={() => setMobileNavOpen(v => !v)}
-            aria-label="Mở menu điều hướng"
-            aria-expanded={mobileNavOpen}
-          >
-            <Menu {...IC} />
-          </button>
-          <button
-            type="button"
-            className="vc-tb-btn vc-tb-icon vtvan-desktop-toggle"
-            onClick={() => setSidebarCollapsed(c => !c)}
-            title={sidebarCollapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
-            aria-label={sidebarCollapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
-          >
-            {sidebarCollapsed ? <PanelLeftOpen {...IC} /> : <PanelLeftClose {...IC} />}
-          </button>
-          <VinaAppSwitcherButton />
-          <Link to="/" className="vtvan-brand" title="Trang chủ VinaTVAN" onClick={() => setMobileNavOpen(false)}>
-            <div className="vtvan-brand-mark"><FileCheck2 {...IC} /></div>
-            <div style={{ minWidth: 0 }}>
-              <div className="vtvan-brand-name">VinaTVAN</div>
-              <div className="vtvan-brand-sub">Hóa đơn điện tử</div>
-            </div>
-          </Link>
+      <VinaSkyTopbar
+        brandName="VinaTVAN"
+        brandSub="HĐĐT"
+        brandMark="TV"
+        brandIcon={<FileCheck2 {...IC} />}
+        onBrandClick={() => navigate('/')}
+        groups={skyGroups}
+        activePath={loc.pathname}
+        onNavigate={(item) => { if (item?.to) navigate(item.to) }}
+        showAppSwitcher={true}
+        rightSlot={
+          <>
+            <button type="button" className="vc-tb-btn vtvan-cmd-btn" onClick={() => setCmdOpen(true)} title="Tìm nhanh chức năng (Ctrl+K)">
+              <Search {...IC} />
+              <span className="vtvan-top-label">Tìm nhanh</span>
+              <span className="vtvan-kbd">Ctrl+K</span>
+            </button>
+            <VinaNotifBell />
+            <VinaLanguageSwitcher />
+            <button
+              type="button"
+              className="vc-tb-btn vtvan-user-btn"
+              onClick={() => setSessionModalOpen(true)}
+              title="Thông tin phiên đăng nhập MiniSSO"
+            >
+              <UserCircle2 {...IC} />
+              <span className="vtvan-top-label">[{tenantBadge}] {displayName}</span>
+            </button>
+            <button type="button" className="vc-tb-btn vtvan-logout-btn" onClick={onLogout} title="Đăng xuất MiniSSO" aria-label="Đăng xuất">
+              <LogOut {...IC} />
+              <span className="vtvan-top-label">Đăng xuất</span>
+            </button>
+          </>
+        }
+      />
 
-          <div className="vc-top-context" title={`${activeModule.title} / ${activeItem.label}`}>
-            {activeModule.title} / <b>{activeItem.label}</b>
+      <main className="vsky-main is-flush">
+        <div className="vtvan-subbar">
+          <div className="breadcrumb">
+            <span>VinaTVAN</span>
+            <span>/</span>
+            <span>{activeModule.title}</span>
+            <span>/</span>
+            <strong>{activeItem.label}</strong>
+            {exportConfig?.label && <span className="muted">({exportConfig.label})</span>}
           </div>
-        </div>
-
-        <div className="vtvan-top-right">
-          <button type="button" className="vc-tb-btn vtvan-cmd-btn" onClick={() => setCmdOpen(true)} title="Tìm nhanh chức năng (Ctrl+K)">
-            <Search {...IC} />
-            <span className="vtvan-top-label">Tìm nhanh</span>
-            <span className="vtvan-kbd">Ctrl+K</span>
-          </button>
-          <VinaNotifBell />
-          <VinaLanguageSwitcher />
-          <button
-            type="button"
-            className="vc-tb-btn vtvan-user-btn"
-            onClick={() => setSessionModalOpen(true)}
-            title="Thông tin phiên đăng nhập MiniSSO"
-          >
-            <UserCircle2 {...IC} />
-            <span className="vtvan-top-label">[{tenantBadge}] {displayName}</span>
-          </button>
-          <button type="button" className="vc-tb-btn vtvan-logout-btn" onClick={onLogout} title="Đăng xuất MiniSSO" aria-label="Đăng xuất">
-            <LogOut {...IC} />
-            <span className="vtvan-top-label">Đăng xuất</span>
-          </button>
-        </div>
-      </header>
-
-      <div className="vtvan-body">
-        {mobileNavOpen && (
-          <div
-            className="mobile-nav-backdrop vc-mobile-backdrop"
-            onClick={() => setMobileNavOpen(false)}
-            aria-hidden="true"
-          />
-        )}
-        <aside className={`vtvan-sidebar ${sidebarCollapsed ? 'collapsed' : ''} ${mobileNavOpen ? 'mobile-open' : ''}`} aria-label="Menu điều hướng chính">
-          <div className="vtvan-sidebar-head">
-            <span className="vtvan-sidebar-title" title={activeModule.title}>VinaTVAN Menu</span>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <div className="row">
+            {excelHandler && (
               <button
                 type="button"
-                className="vc-sidebar-close"
-                onClick={() => setMobileNavOpen(false)}
-                aria-label="Đóng menu"
+                className="btn ghost sm"
+                disabled={exportBusy !== ''}
+                onClick={() => runPageExport('excel')}
+                title={exportConfig?.label ? `Xuất Excel (.xlsx): ${exportConfig.label}` : 'Xuất Excel (.xlsx) màn hình hiện tại'}
               >
-                <X {...IC} />
+                <FileSpreadsheet size={15} strokeWidth={1.85} aria-hidden="true" />
+                <span>{exportBusy === 'excel' ? 'Đang xuất...' : 'Xuất Excel (.xlsx)'}</span>
               </button>
-            </div>
-          </div>
-
-          <div className="vtvan-sidebar-search">
-            <input
-              placeholder="Tìm trong toàn bộ menu..."
-              value={navQuery}
-              onChange={e => setNavQuery(e.target.value)}
-            />
-          </div>
-
-          <nav className="vtvan-subnav">
-            {filteredModules.length === 0 && (
-              <div className="muted center" style={{ padding: '14px 8px', fontSize: 12 }}>
-                Không tìm thấy mục phù hợp.
-              </div>
             )}
-            {filteredModules.map(mod => {
-              const isOpen = Boolean(openModules[mod.key] || q)
-              const isActiveMod = mod.key === activeModule.key
-              return (
-                <div key={mod.key} className="vtvan-mod-block">
-                  <button
-                    type="button"
-                    className={`vtvan-mod-toggle ${isActiveMod ? 'active' : ''}`}
-                    onClick={() => toggleModule(mod.key)}
-                    aria-expanded={isOpen}
-                  >
-                    <span className="vtvan-mod-toggle-left">
-                      <Icon name={mod.icon || 'layers'} size={18} strokeWidth={1.85} />
-                      <span>{mod.title}</span>
-                    </span>
-                    <span className="vtvan-acc-chev" aria-hidden="true">
-                      {isOpen ? <ChevronDown size={16} strokeWidth={1.85} /> : <ChevronRight size={16} strokeWidth={1.85} />}
-                    </span>
-                  </button>
-                  {isOpen && (
-                    <div className="vtvan-mod-items">
-                      {mod.tiers.map(tier => {
-                        const tierOpen = Boolean(openTiers[tier.key] || q)
-                        return (
-                        <React.Fragment key={tier.key}>
-                          <button
-                            type="button"
-                            className="vtvan-subsec"
-                            onClick={() => toggleTier(tier.key)}
-                            aria-expanded={tierOpen}
-                          >
-                            <span className="vtvan-subsec-left">
-                              {tierOpen ? <ChevronDown size={14} strokeWidth={1.85} aria-hidden="true" /> : <ChevronRight size={14} strokeWidth={1.85} aria-hidden="true" />}
-                              <span>{tier.title}</span>
-                            </span>
-                            <span className="vtvan-subsec-count">{tier.items.length}</span>
-                          </button>
-                          {tierOpen && tier.items.map(it => (
-                            <NavLink
-                              key={`${tier.key}-${it.to}`}
-                              to={it.to}
-                              end={it.end}
-                              title={it.label}
-                              onClick={() => setMobileNavOpen(false)}
-                              className={({ isActive }) => `vtvan-sublink ${isSidebarLinkActive(it.to, isActive) ? 'active' : ''}`}
-                            >
-                              <Icon name={it.icon || mod.icon || 'order'} size={18} strokeWidth={1.85} />
-                              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.label}</span>
-                              {it.count !== undefined && <span className="nav-badge">{it.count}</span>}
-                            </NavLink>
-                          ))}
-                        </React.Fragment>
-                        )
-                      })}
-                    </div>
-                  )}
-                </div>
-              )
-            })}
-          </nav>
-
-          <div className="vtvan-sidebar-foot">
-            <div className="vtvan-sidebar-foot-row">
-              <span style={{ fontWeight: 600, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                [{tenantBadge}] {displayName}
-              </span>
-              <span className="mono" style={{ fontSize: 11 }}>{user?.mst || '0101243150'}</span>
-            </div>
-            <div className="vtvan-sidebar-foot-row">
-              <button type="button" className="link-btn" onClick={() => { setSessionModalOpen(true); setMobileNavOpen(false) }}>
-                Tài khoản MiniSSO
+            {pdfHandler && (
+              <button
+                type="button"
+                className="btn ghost sm"
+                disabled={exportBusy !== ''}
+                onClick={() => runPageExport('pdf')}
+                title={exportConfig?.label ? `In / Tải PDF: ${exportConfig.label}` : 'In / Tải PDF màn hình hiện tại'}
+              >
+                <Printer size={15} strokeWidth={1.85} aria-hidden="true" />
+                <span>{exportBusy === 'pdf' ? 'Đang xuất...' : 'In / Tải PDF'}</span>
               </button>
-              <button type="button" className="link-btn" onClick={onLogout}>Đăng xuất</button>
-            </div>
+            )}
+            <span className="pill" title="Đơn vị & Tenant đang làm việc">
+              <Building2 size={14} strokeWidth={1.85} aria-hidden="true" />
+              <b>[{tenantBadge}] {displayName}</b> · MST {user?.mst || '0101243150'}
+            </span>
+            <NavLink to="/lookup" className="btn ghost sm">Tra cứu hóa đơn</NavLink>
+            <NavLink to="/invoices/new" className="btn sm">+ Lập Hóa đơn</NavLink>
           </div>
-        </aside>
-
-        <div className="vtvan-main">
-          <div className="vtvan-subbar">
-            <div className="breadcrumb">
-              <span>VinaTVAN</span>
-              <span>/</span>
-              <span>{activeModule.title}</span>
-              <span>/</span>
-              <strong>{activeItem.label}</strong>
-              {exportConfig?.label && <span className="muted">({exportConfig.label})</span>}
-            </div>
-            <div className="row">
-              {excelHandler && (
-                <button
-                  type="button"
-                  className="btn ghost sm"
-                  disabled={exportBusy !== ''}
-                  onClick={() => runPageExport('excel')}
-                  title={exportConfig?.label ? `Xuất Excel (.xlsx): ${exportConfig.label}` : 'Xuất Excel (.xlsx) màn hình hiện tại'}
-                >
-                  <FileSpreadsheet size={15} strokeWidth={1.85} aria-hidden="true" />
-                  <span>{exportBusy === 'excel' ? 'Đang xuất...' : 'Xuất Excel (.xlsx)'}</span>
-                </button>
-              )}
-              {pdfHandler && (
-                <button
-                  type="button"
-                  className="btn ghost sm"
-                  disabled={exportBusy !== ''}
-                  onClick={() => runPageExport('pdf')}
-                  title={exportConfig?.label ? `In / Tải PDF: ${exportConfig.label}` : 'In / Tải PDF màn hình hiện tại'}
-                >
-                  <Printer size={15} strokeWidth={1.85} aria-hidden="true" />
-                  <span>{exportBusy === 'pdf' ? 'Đang xuất...' : 'In / Tải PDF'}</span>
-                </button>
-              )}
-              <span className="pill" title="Đơn vị & Tenant đang làm việc">
-                <Building2 size={14} strokeWidth={1.85} aria-hidden="true" />
-                <b>[{tenantBadge}] {displayName}</b> · MST {user?.mst || '0101243150'}
-              </span>
-              <NavLink to="/lookup" className="btn ghost sm">Tra cứu hóa đơn</NavLink>
-              <NavLink to="/invoices/new" className="btn sm">+ Lập Hóa đơn</NavLink>
-            </div>
-          </div>
-
-          <main className="content-body">
-            <Outlet />
-          </main>
         </div>
-      </div>
+
+        <div className="content-body">
+          <Outlet />
+        </div>
+      </main>
 
       <CommandPalette
         open={cmdOpen}
@@ -937,26 +774,26 @@ export default function App() {
   if (isPublicRoute && !session.authenticated) {
     return (
       <VinaPageExportProvider>
-        <VinaRowDetailHost />
-        <header className="vtvan-topbar vc-topbar">
-          <div className="vtvan-top-left">
-            <VinaAppSwitcherButton />
-            <Link to="/" className="vtvan-brand" title="VinaTVAN">
-              <div className="vtvan-brand-mark"><FileCheck2 {...IC} /></div>
-              <div style={{ minWidth: 0 }}>
-                <div className="vtvan-brand-name">VinaTVAN</div>
-                <div className="vtvan-brand-sub">Tra cứu Hóa đơn điện tử</div>
-              </div>
-            </Link>
-          </div>
-          <div className="vtvan-top-right">
-            <VinaNotifBell />
-            <VinaLanguageSwitcher />
-            <button type="button" className="btn sm" onClick={startSsoLogin}>Đăng nhập MiniSSO</button>
-          </div>
-        </header>
-        <div style={{ maxWidth: 1120, margin: '20px auto', padding: '0 16px' }}>
-          <LookupPage />
+        <div className="vsky-shell">
+          <VinaRowDetailHost />
+          <VinaSkyTopbar
+            brandName="VinaTVAN"
+            brandSub="Tra cứu HĐĐT"
+            brandMark="TV"
+            brandIcon={<FileCheck2 {...IC} />}
+            groups={[]}
+            showAppSwitcher={true}
+            rightSlot={
+              <>
+                <VinaNotifBell />
+                <VinaLanguageSwitcher />
+                <button type="button" className="btn sm" onClick={startSsoLogin}>Đăng nhập MiniSSO</button>
+              </>
+            }
+          />
+          <main className="vsky-main">
+            <LookupPage />
+          </main>
         </div>
       </VinaPageExportProvider>
     )
