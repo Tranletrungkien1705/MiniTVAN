@@ -39,7 +39,9 @@ import {
 const IC = { size: 18, strokeWidth: 1.85, 'aria-hidden': true }
 import DashboardPage from './pages/DashboardPage'
 import InvoicesPage from './pages/InvoicesPage'
+import InvoiceDetailPage from './pages/InvoiceDetailPage'
 import NntsPage from './pages/NntsPage'
+import NntDetailPage from './pages/NntDetailPage'
 import TempInvoicesPage from './pages/TempInvoicesPage'
 import ServiceRegisterPage from './pages/ServiceRegisterPage'
 import LookupPage from './pages/LookupPage'
@@ -742,7 +744,7 @@ function Shell({ user, ssoInfo, onLogout }) {
                 <b>[{tenantBadge}] {displayName}</b> · MST {user?.mst || '0101243150'}
               </span>
               <NavLink to="/lookup" className="btn ghost sm">Tra cứu hóa đơn</NavLink>
-              <NavLink to="/invoices" className="btn sm">+ Lập Hóa đơn</NavLink>
+              <NavLink to="/invoices/new" className="btn sm">+ Lập Hóa đơn</NavLink>
             </div>
           </div>
 
@@ -992,7 +994,10 @@ export default function App() {
             <Route path="/" element={<DashboardPage />} />
             <Route path="/hilo-inspector" element={<HiloInspectorPage />} />
             <Route path="/invoices" element={<InvoicesPage />} />
+            <Route path="/invoices/new" element={<InvoiceDetailPage />} />
+            <Route path="/invoices/:id" element={<InvoiceDetailPage />} />
             <Route path="/nnts" element={<NntsPage />} />
+            <Route path="/nnts/:id" element={<NntDetailPage />} />
             <Route path="/temp-invoices" element={<TempInvoicesPage />} />
             <Route path="/invoice-cell-templates" element={<InvoiceTemplatesBuilderPage />} />
             <Route path="/register-service" element={<ServiceRegisterPage />} />

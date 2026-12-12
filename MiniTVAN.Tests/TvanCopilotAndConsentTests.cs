@@ -146,16 +146,15 @@ public sealed class TvanCopilotAndConsentTests
         var (app, guestClient, efConn, dbPath) = await StartServerAsync();
         try
         {
-            // 1. Guest sees only check_cqt_transmission_status + generate_legal_doc_link
+            // 1. Guest (logged-out) is blocked from tools and chat (401 Unauthorized per P0 security hardening)
             var guestMeta = JsonDocument.Parse(await (await guestClient.GetAsync("/api/v1/copilot/meta")).Content.ReadAsStringAsync()).RootElement;
             Assert.Equal("TvanCopilot", guestMeta.GetProperty("persona").GetProperty("botName").GetString());
+            Assert.False(guestMeta.GetProperty("authenticated").GetBoolean());
             var guestTools = guestMeta.GetProperty("allowedTools").EnumerateArray().Select(t => t.GetProperty("name").GetString()).ToList();
-            Assert.Contains("check_cqt_transmission_status", guestTools);
-            Assert.Contains("generate_legal_doc_link", guestTools);
-            Assert.DoesNotContain("retry_failed_tvan_message", guestTools);
+            Assert.Empty(guestTools);
 
             var guestBlocked = await guestClient.PostAsJsonAsync("/api/v1/copilot/chat", new { message = "Retry gửi lại thông điệp đang chờ" });
-            Assert.Equal(HttpStatusCode.Forbidden, guestBlocked.StatusCode);
+            Assert.Equal(HttpStatusCode.Unauthorized, guestBlocked.StatusCode);
             Assert.True(JsonDocument.Parse(await guestBlocked.Content.ReadAsStringAsync()).RootElement.GetProperty("blockedByRbac").GetBoolean());
 
             var addr = guestClient.BaseAddress!;
