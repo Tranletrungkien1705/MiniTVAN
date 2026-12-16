@@ -427,7 +427,7 @@ function OrderModal({ packages, onClose, onSaved }) {
         orderAmount: rawTotal,
       })
       setPromos(r.items || [])
-    } catch {}
+    } catch (err) { console.warn('[VinaCore]', err?.message || err); }
   }
 
   useEffect(() => { if (selectedPkg) checkPromotions() }, [f.packageId, f.quantity])

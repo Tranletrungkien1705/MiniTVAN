@@ -1876,6 +1876,8 @@ public static partial class Seeder
 
     private static async Task EnsureSqliteColumnsAsync(AppDbContext db, string table, (string col, string def)[] cols)
     {
+        if (string.IsNullOrWhiteSpace(table) || !System.Text.RegularExpressions.Regex.IsMatch(table, "^[A-Za-z0-9_]+$"))
+            throw new ArgumentException("Invalid SQLite table identifier.", nameof(table));
         var existing = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var conn = db.Database.GetDbConnection();
         var wasOpen = conn.State == System.Data.ConnectionState.Open;
@@ -1883,7 +1885,7 @@ public static partial class Seeder
         try
         {
             using var cmd = conn.CreateCommand();
-            cmd.CommandText = $"PRAGMA table_info(\"{table}\");";
+            cmd.CommandText = string.Concat("PRAGMA table_info(\"", table, "\");");
             using var reader = await cmd.ExecuteReaderAsync();
             while (await reader.ReadAsync())
             {
@@ -1899,8 +1901,13 @@ public static partial class Seeder
         {
             if (!existing.Contains(col))
             {
+                if (string.IsNullOrWhiteSpace(col) || !System.Text.RegularExpressions.Regex.IsMatch(col, "^[A-Za-z0-9_]+$"))
+                    throw new ArgumentException("Invalid SQLite column identifier.", nameof(cols));
+                if (string.IsNullOrWhiteSpace(def) || def.Contains(';') || def.Contains("--") || def.Contains("/*"))
+                    throw new ArgumentException("Invalid SQLite column definition.", nameof(cols));
+                var alterSql = string.Concat("ALTER TABLE \"", table, "\" ADD COLUMN \"", col, "\" ", def, ";");
 #pragma warning disable EF1002 // DDL cột cứng nội bộ, không nhận input người dùng
-                await db.Database.ExecuteSqlRawAsync($"ALTER TABLE \"{table}\" ADD COLUMN \"{col}\" {def};");
+                await db.Database.ExecuteSqlRawAsync(alterSql);
 #pragma warning restore EF1002
             }
         }

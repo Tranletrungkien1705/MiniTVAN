@@ -15,7 +15,7 @@ export async function apiFetch(path, opts = {}) {
   const url = path.startsWith('/api/') ? path : BASE + path
   const userRaw = localStorage.getItem('tvan_user')
   let userCode = ''
-  try { userCode = userRaw ? JSON.parse(userRaw)?.userCode || '' : '' } catch {}
+  try { userCode = userRaw ? JSON.parse(userRaw)?.userCode || '' : '' } catch (err) { console.warn('[VinaCore]', err?.message || err); }
   const headers = {
     'Content-Type': 'application/json',
     ...(userCode ? { 'X-User': userCode } : {}),
@@ -52,7 +52,7 @@ export async function downloadBlobFromApi(path, opts = {}) {
   const url = path.startsWith('/api/') ? path : BASE + path
   const userRaw = localStorage.getItem('tvan_user')
   let userCode = ''
-  try { userCode = userRaw ? JSON.parse(userRaw)?.userCode || '' : '' } catch {}
+  try { userCode = userRaw ? JSON.parse(userRaw)?.userCode || '' : '' } catch (err) { console.warn('[VinaCore]', err?.message || err); }
   const headers = {
     ...(userCode ? { 'X-User': userCode } : {}),
     ...(opts.body !== undefined ? { 'Content-Type': 'application/json' } : {}),

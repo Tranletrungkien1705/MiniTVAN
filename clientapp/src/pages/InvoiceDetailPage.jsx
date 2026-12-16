@@ -64,7 +64,7 @@ function calcLine(l, vatMode, invoiceType = '01GTKT') {
 async function openInvoicePdfA4(invoiceId, title, fileName) {
   const userRaw = localStorage.getItem('tvan_user')
   let userCode = ''
-  try { userCode = userRaw ? JSON.parse(userRaw)?.userCode || '' : '' } catch {}
+  try { userCode = userRaw ? JSON.parse(userRaw)?.userCode || '' : '' } catch (err) { console.warn('[VinaCore]', err?.message || err); }
   const res = await fetch(`/api/v1/invoices/${invoiceId}/pdf`, {
     credentials: 'same-origin',
     headers: userCode ? { 'X-User': userCode } : {},
@@ -833,7 +833,7 @@ function InvoiceViewWorkspace({ id }) {
         (inv?.no && x.invoiceNo === inv.no && x.symbol === inv.symbol)
       )
       setHiloItems(filtered.length > 0 ? filtered : all.slice(0, 10))
-    } catch {}
+    } catch (err) { console.warn('[VinaCore]', err?.message || err); }
   }
 
   const loadOpsData = async () => {
@@ -846,7 +846,7 @@ function InvoiceViewWorkspace({ id }) {
       ])
       setGthNotices(gth.items || [])
       setMailLogs(mails.items || [])
-    } catch {}
+    } catch (err) { console.warn('[VinaCore]', err?.message || err); }
   }
 
   useEffect(() => {
@@ -1488,7 +1488,7 @@ function InvoiceViewWorkspace({ id }) {
                 disabled={!xmlData?.xml}
                 onClick={async () => {
                   if (!xmlData?.xml) return
-                  try { await navigator.clipboard.writeText(xmlData.xml); setCopiedXml(true); setTimeout(() => setCopiedXml(false), 2000) } catch {}
+                  try { await navigator.clipboard.writeText(xmlData.xml); setCopiedXml(true); setTimeout(() => setCopiedXml(false), 2000) } catch (err) { console.warn('[VinaCore]', err?.message || err); }
                 }}
               >
                 {copiedXml ? '✓ Đã sao chép XML' : 'Sao chép XML'}

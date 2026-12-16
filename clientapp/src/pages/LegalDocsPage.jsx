@@ -191,7 +191,7 @@ export default function LegalDocsPage() {
       if (!res.ok) {
         const text = await res.text()
         let errMsg = `Lỗi HTTP ${res.status}`
-        try { errMsg = JSON.parse(text)?.error || errMsg } catch {}
+        try { errMsg = JSON.parse(text)?.error || errMsg } catch (err) { console.warn('[VinaCore]', err?.message || err); }
         throw new Error(errMsg)
       }
       const blob = await res.blob()

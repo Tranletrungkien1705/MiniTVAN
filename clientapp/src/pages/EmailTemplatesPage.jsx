@@ -215,8 +215,12 @@ export default function EmailTemplatesPage() {
                 {preview && (
                   <div style={{ marginTop: 16 }}>
                     <div className="section-h">Bản xem trước thực tế: {preview.subject}</div>
-                    <div style={{ border: '1px solid var(--border)', borderRadius: 10, padding: 12, background: '#f8fafc' }}
-                      dangerouslySetInnerHTML={{ __html: preview.html }} />
+                    <iframe
+                      title={preview.subject || 'Bản xem trước mẫu Email'}
+                      srcDoc={preview.html || ''}
+                      sandbox=""
+                      style={{ width: '100%', minHeight: 320, border: '1px solid var(--border, #e2e8f0)', borderRadius: 10, background: '#fff', display: 'block' }}
+                    />
                   </div>
                 )}
               </div>

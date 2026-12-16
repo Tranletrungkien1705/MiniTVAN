@@ -671,7 +671,7 @@ export default function App() {
         const qs = params.toString()
         window.history.replaceState(null, '', window.location.pathname + (qs ? `?${qs}` : '') + window.location.hash)
       }
-    } catch {}
+    } catch (err) { console.warn('[VinaCore]', err?.message || err); }
   }, [])
 
   const ssoRetrying = Boolean(
@@ -687,7 +687,7 @@ export default function App() {
 
   useEffect(() => {
     if (session.authenticated) {
-      try { sessionStorage.removeItem('vc_sso_retried') } catch {}
+      try { sessionStorage.removeItem('vc_sso_retried') } catch (err) { console.warn('[VinaCore]', err?.message || err); }
       return
     }
     if (isPublicRoute || !session.checked) return
@@ -701,12 +701,12 @@ export default function App() {
     try {
       if (sessionStorage.getItem('vc_sso_retried') !== '1') {
         const t = setTimeout(() => {
-          try { sessionStorage.setItem('vc_sso_retried', '1') } catch {}
+          try { sessionStorage.setItem('vc_sso_retried', '1') } catch (err) { console.warn('[VinaCore]', err?.message || err); }
           go()
         }, 1200)
         return () => clearTimeout(t)
       }
-    } catch {}
+    } catch (err) { console.warn('[VinaCore]', err?.message || err); }
   }, [isPublicRoute, session, ssoError])
 
   useEffect(() => {
@@ -734,7 +734,7 @@ export default function App() {
             roles: sso.roles?.length ? sso.roles : (prev?.roles || ['Vận hành TVAN']),
             sso: true,
           }
-          try { localStorage.setItem('tvan_user', JSON.stringify(next)) } catch {}
+          try { localStorage.setItem('tvan_user', JSON.stringify(next)) } catch (err) { console.warn('[VinaCore]', err?.message || err); }
           return next
         })
       } else if (me?.authenticated) {
@@ -748,11 +748,11 @@ export default function App() {
             mst: prev?.mst || '0101243150',
             roles: me.roles?.length ? me.roles : (prev?.roles || ['Vận hành TVAN']),
           }
-          try { localStorage.setItem('tvan_user', JSON.stringify(next)) } catch {}
+          try { localStorage.setItem('tvan_user', JSON.stringify(next)) } catch (err) { console.warn('[VinaCore]', err?.message || err); }
           return next
         })
       } else if (sso && sso.authenticated === false && me && me.authenticated === false) {
-        try { localStorage.removeItem('tvan_user') } catch {}
+        try { localStorage.removeItem('tvan_user') } catch (err) { console.warn('[VinaCore]', err?.message || err); }
         setUser(null)
       }
     })
@@ -764,8 +764,8 @@ export default function App() {
     try {
       const [, ssoRes] = await Promise.allSettled([api.accountLogout(), api.ssoLogout()])
       data = ssoRes.status === 'fulfilled' ? ssoRes.value : null
-    } catch {}
-    try { localStorage.removeItem('tvan_user') } catch {}
+    } catch (err) { console.warn('[VinaCore]', err?.message || err); }
+    try { localStorage.removeItem('tvan_user') } catch (err) { console.warn('[VinaCore]', err?.message || err); }
     setUser(null)
     if (data?.ssoLogoutUrl) window.location.assign(data.ssoLogoutUrl)
     else setSession(s => ({ ...s, authenticated: false }))

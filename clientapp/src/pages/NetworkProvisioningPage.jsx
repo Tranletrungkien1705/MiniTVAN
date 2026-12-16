@@ -80,7 +80,7 @@ export default function NetworkProvisioningPage() {
     try {
       const r = await api.npOverview()
       setOverview(r.data)
-    } catch {}
+    } catch (err) { console.warn('[VinaCore]', err?.message || err); }
   }
 
   const loadTab = async (t = tab, p = page, ps = pageSize, kw = q, sub = cfgSub) => {
