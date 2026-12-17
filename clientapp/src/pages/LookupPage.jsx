@@ -2,7 +2,14 @@ import React, { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { api, buildTableExportPayload, fmtDate, fmtMoney } from '../api'
 import { Icon } from '../components/EnterprisePrimitives'
-import { Flash, StatusBadge } from '../components/UiKit'
+import {
+  Flash,
+  StatusBadge,
+  TvanInlineMediaBox,
+  buildTvanSvgDataUrl,
+  loadTvanMediaBundle,
+  saveTvanMediaBundle,
+} from '../components/UiKit'
 import { useVinaPageExport } from '../vinacore-ui/index.js'
 
 export default function LookupPage() {
@@ -14,6 +21,12 @@ export default function LookupPage() {
   const [samples, setSamples] = useState([])
   const [err, setErr] = useState('')
   const [loading, setLoading] = useState(false)
+  const lookupMediaScope = `lookup:${res?.tctCode || code || 'public'}`
+  const [lookupMedia, setLookupMedia] = useState(() => loadTvanMediaBundle(lookupMediaScope))
+
+  useEffect(() => {
+    setLookupMedia(loadTvanMediaBundle(lookupMediaScope))
+  }, [lookupMediaScope])
 
   const doLookup = async (e, overrideCode) => {
     e?.preventDefault()
@@ -125,9 +138,16 @@ export default function LookupPage() {
       {res && (
         <div className="card" style={{ borderLeft: '5px solid var(--success)' }}>
           <div className="card-header">
-            <div>
-              <h3 className="card-title">{res.symbol} · Số {res.no}</h3>
-              <div className="muted">Mã CQT: <b className="mono">{res.tctCode}</b>{res.tctRefNo ? ` · Tham chiếu TCT: ${res.tctRefNo}` : ''}</div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <img
+                src={buildTvanSvgDataUrl({ title: `${res.symbol}-${res.no}`, code: res.tctCode || 'CQT', subtitle: res.buyerName || res.seller, kind: 'lookup' })}
+                alt={`Tem CQT ${res.tctCode}`}
+                style={{ width: 84, height: 54, objectFit: 'cover', borderRadius: 8, border: '1px solid var(--border)', background: '#fff' }}
+              />
+              <div>
+                <h3 className="card-title">{res.symbol} · Số {res.no}</h3>
+                <div className="muted">Mã CQT: <b className="mono">{res.tctCode}</b>{res.tctRefNo ? ` · Tham chiếu TCT: ${res.tctRefNo}` : ''}</div>
+              </div>
             </div>
             <div className="row">
               <span className="badge success">{res.status}</span>
@@ -171,22 +191,32 @@ export default function LookupPage() {
                 <th>Trạng thái</th>
               </tr>
             </thead>
-            <tbody>
-              {list.map(i => (
-                <tr key={i.id} className="clickable" onClick={() => nav(`/invoices?id=${i.id}`)} onDoubleClick={() => nav(`/invoices?id=${i.id}`)} title="Nhấp đúp để xem chi tiết">
-                  <td className="mono">{i.invoiceCode || '—'}</td>
-                  <td>{i.symbol}</td>
-                  <td className="mono">{i.no}</td>
-                  <td>{i.buyerName}</td>
-                  <td className="mono">{i.tctCode || '—'}</td>
-                  <td className="right tnum"><b>{fmtMoney(i.total)}</b></td>
-                  <td><StatusBadge value={i.status} textOverride={i.statusText} cssOverride={i.statusCss} /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              <tbody>
+                {list.map(i => (
+                  <tr key={i.id} className="clickable" onClick={() => nav(`/invoices?id=${i.id}`)} onDoubleClick={() => nav(`/invoices?id=${i.id}`)} title="Nhấp đúp để xem chi tiết">
+                    <td className="mono">{i.invoiceCode || '—'}</td>
+                    <td>{i.symbol}</td>
+                    <td className="mono">{i.no}</td>
+                    <td>{i.buyerName}</td>
+                    <td className="mono">{i.tctCode || '—'}</td>
+                    <td className="right tnum"><b>{fmtMoney(i.total)}</b></td>
+                    <td><StatusBadge value={i.status} textOverride={i.statusText} cssOverride={i.statusCss} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
       )}
+      <TvanInlineMediaBox
+        title={res ? `${res.symbol}-${res.no}` : 'Hóa đơn TT78'}
+        heading="Hồ sơ Ảnh biên bản / Video đối soát / PDF Hóa đơn tra cứu"
+        fallbackMeta={{ title: res ? `${res.symbol}-${res.no}` : 'Tra cứu Mã CQT', code: res?.tctCode || code || 'TT78', subtitle: 'Chứng từ HĐĐT', kind: 'lookup' }}
+        bundle={lookupMedia}
+        onChange={(next) => {
+          setLookupMedia(next)
+          saveTvanMediaBundle(lookupMediaScope, next)
+        }}
+      />
     </div>
   )
 }

@@ -108,6 +108,10 @@ export default function DashboardPage() {
         status: quotaRemain !== undefined && quotaRemain <= 50 ? 'warn' : undefined,
         countLabel: lic ? 'quỹ số' : '',
         to: '/register-service',
+        passLabel: 'Tiếp nhận HĐĐT',
+        passRoute: '/invoices',
+        failLabel: 'Gia hạn Quota / VNPay',
+        failRoute: '/register-service',
       },
       {
         id: 'tvan-b3',
@@ -121,6 +125,10 @@ export default function DashboardPage() {
         status: draftCount > 0 ? 'warn' : undefined,
         countLabel: dash ? 'HĐ' : '',
         to: '/invoices',
+        passLabel: 'Kiểm định 12 tiêu chí',
+        passRoute: '/hilo-inspector',
+        failLabel: 'Mẫu HĐ / Sửa Nháp',
+        failRoute: '/temp-invoices',
       },
       {
         id: 'tvan-b4',
@@ -132,6 +140,10 @@ export default function DashboardPage() {
         count: dash ? hiloTotal : '…',
         countLabel: dash ? 'kiểm định' : '',
         to: '/hilo-inspector',
+        passLabel: 'Truyền CQT (100→103)',
+        passRoute: '/catalog/log-truyen-nhan',
+        failLabel: 'Xử lý Mã lỗi 204',
+        failRoute: '/hilo-inspector?code=204',
       },
       {
         id: 'tvan-b5',
@@ -144,6 +156,10 @@ export default function DashboardPage() {
         pendingCount: dash ? (dash.sent ?? 0) : undefined,
         countLabel: dash ? 'đã cấp' : '',
         to: '/catalog/log-truyen-nhan',
+        passLabel: 'Tra cứu Mã CQT',
+        passRoute: '/lookup',
+        failLabel: 'Phản hồi 204 / 04SS',
+        failRoute: '/hilo-inspector?code=204',
       },
       {
         id: 'tvan-b6',
@@ -157,6 +173,10 @@ export default function DashboardPage() {
         status: retryCount > 0 ? 'danger' : undefined,
         countLabel: dash ? '204/04SS' : '',
         to: '/hilo-inspector?code=204',
+        passLabel: 'Báo cáo BC-26/AC',
+        passRoute: '/reports',
+        failLabel: 'Hàng đợi DLQ & Biên bản',
+        failRoute: '/webhook-dlq',
       },
       {
         id: 'tvan-b7',
@@ -192,7 +212,10 @@ export default function DashboardPage() {
         subtitle="Theo dõi luồng từ khai báo NNT, cấp Quota, kiểm định 12 tiêu chí XML TT78, truyền CQT (100→102→103) đến xử lý 202/204 và BC-26/AC."
         steps={workflowSteps}
         activeStepId="tvan-b3"
-        onSelectStep={(step) => step?.to && nav(step.to)}
+        onSelectStep={(step) => {
+          const target = step?.route || step?.to
+          if (target) nav(target)
+        }}
       />
 
       {err && <Flash msg={{ ok: false, text: err }} onClose={() => setErr('')} />}

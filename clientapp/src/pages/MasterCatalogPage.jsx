@@ -1,7 +1,17 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { api, buildTableExportPayload, downloadCsvRows } from '../api'
-import { Flash, Modal, Pager, StatusBadge } from '../components/UiKit'
+import {
+  Flash,
+  Modal,
+  Pager,
+  StatusBadge,
+  TvanInlineMediaBox,
+  buildTvanSvgDataUrl,
+  loadTvanMediaBundle,
+  resolveTvanThumb,
+  saveTvanMediaBundle,
+} from '../components/UiKit'
 import { useVinaPageExport } from '../vinacore-ui/index.js'
 
 export default function MasterCatalogPage() {
@@ -21,6 +31,7 @@ export default function MasterCatalogPage() {
   const [msg, setMsg] = useState(null)
   const [detailRow, setDetailRow] = useState(null)
   const [editModal, setEditModal] = useState(null)
+  const [mediaTick, setMediaTick] = useState(0)
 
   const flash = (ok, text) => {
     setMsg({ ok, text })
@@ -207,10 +218,11 @@ export default function MasterCatalogPage() {
           <button type="button" className="btn gray sm" onClick={() => { setQ(''); setPage(1); loadList(activeKey, 1, '', pageSize) }}>Làm mới</button>
         </div>
 
-        <div className="table-wrap">
+        <div className="table-wrap" data-media-tick={mediaTick}>
           <table>
             <thead>
               <tr>
+                <th style={{ width: 58 }}>Ảnh</th>
                 <th>ID</th>
                 {columns.map(c => <th key={c.key}>{c.label}</th>)}
                 <th>Thao tác</th>
@@ -218,13 +230,32 @@ export default function MasterCatalogPage() {
             </thead>
             <tbody>
               {loading && (
-                <tr><td colSpan={columns.length + 2} className="center muted" style={{ padding: 20 }}>Đang tải dữ liệu...</td></tr>
+                <tr><td colSpan={columns.length + 3} className="center muted" style={{ padding: 20 }}>Đang tải dữ liệu...</td></tr>
               )}
               {!loading && rows.length === 0 && (
-                <tr><td colSpan={columns.length + 2} className="center muted" style={{ padding: 20 }}>Chưa có dữ liệu phù hợp.</td></tr>
+                <tr><td colSpan={columns.length + 3} className="center muted" style={{ padding: 20 }}>Chưa có dữ liệu phù hợp.</td></tr>
               )}
-              {!loading && rows.map(row => (
+              {!loading && rows.map(row => {
+                const scope = `master:${activeKey}:${row.id}`
+                const savedMedia = loadTvanMediaBundle(scope)
+                const rowTitle = row.name || row.title || row.nntName || row.tInvoiceName || meta?.title || activeKey
+                const rowCode = row.code || row.mst || row.tInvoiceCode || `#${row.id}`
+                const thumbSrc = resolveTvanThumb(savedMedia.images || row.filePathThumbnail || '', {
+                  title: rowTitle,
+                  code: rowCode,
+                  subtitle: meta?.legacyFolder || activeKey,
+                  kind: /temp/i.test(activeKey) ? 'template' : 'product',
+                })
+                return (
                 <tr key={row.id} className="clickable" onClick={() => setDetailRow(row)} onDoubleClick={() => setDetailRow(row)} title="Nhấp đúp để xem chi tiết">
+                  <td>
+                    <img
+                      src={thumbSrc}
+                      alt={rowTitle}
+                      style={{ width: 46, height: 32, objectFit: 'cover', borderRadius: 6, border: '1px solid var(--border)', display: 'block', background: '#f8fafc' }}
+                      onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = buildTvanSvgDataUrl({ title: rowTitle, code: rowCode }) }}
+                    />
+                  </td>
                   <td className="mono">{row.id}</td>
                   {columns.map(c => {
                     const val = row[c.key]
@@ -247,7 +278,7 @@ export default function MasterCatalogPage() {
                     </div>
                   </td>
                 </tr>
-              ))}
+              )})}
             </tbody>
           </table>
         </div>
@@ -286,6 +317,16 @@ export default function MasterCatalogPage() {
               )
             })}
           </div>
+          <TvanInlineMediaBox
+            title={detailRow.name || detailRow.tInvoiceName || meta?.title || activeKey}
+            heading="Ảnh chứng từ / Video hướng dẫn / Tài liệu PDF Master"
+            fallbackMeta={{ title: meta?.title || activeKey, code: `#${detailRow.id}`, kind: /temp/i.test(activeKey) ? 'template' : 'product' }}
+            bundle={loadTvanMediaBundle(`master:${activeKey}:${detailRow.id}`)}
+            onChange={(next) => {
+              saveTvanMediaBundle(`master:${activeKey}:${detailRow.id}`, next)
+              setMediaTick(t => t + 1)
+            }}
+          />
         </Modal>
       )}
 
@@ -314,6 +355,8 @@ function MasterEditModal({ title, fields, mode, editId, initialRow, catalogKey, 
   const [form, setForm] = useState({ ...initialRow })
   const [err, setErr] = useState('')
   const [saving, setSaving] = useState(false)
+  const scope = `master:${catalogKey}:${editId || 'new'}`
+  const [mediaBundle, setMediaBundle] = useState(() => loadTvanMediaBundle(scope))
 
   const submit = async (e) => {
     e.preventDefault()
@@ -323,6 +366,7 @@ function MasterEditModal({ title, fields, mode, editId, initialRow, catalogKey, 
       const res = mode === 'create'
         ? await api.masterCatalogCreate(catalogKey, form)
         : await api.masterCatalogUpdate(catalogKey, editId, form)
+      saveTvanMediaBundle(scope, mediaBundle)
       onSaved(res?.msg || (mode === 'create' ? 'Tạo mới thành công!' : 'Cập nhật thành công!'))
     } catch (ex) {
       setErr(ex.message)
@@ -348,6 +392,13 @@ function MasterEditModal({ title, fields, mode, editId, initialRow, catalogKey, 
             </div>
           ))}
         </div>
+        <TvanInlineMediaBox
+          title={title}
+          heading="Ảnh chứng từ / Video / Tài liệu PDF"
+          fallbackMeta={{ title, code: String(editId || catalogKey), kind: /temp/i.test(catalogKey) ? 'template' : 'product' }}
+          bundle={mediaBundle}
+          onChange={setMediaBundle}
+        />
         <div className="row" style={{ marginTop: 14, justifyContent: 'flex-end' }}>
           <button type="button" className="btn gray" onClick={onClose}>Hủy</button>
           <button type="submit" className="btn" disabled={saving}>{saving ? 'Đang lưu...' : 'Lưu dữ liệu'}</button>

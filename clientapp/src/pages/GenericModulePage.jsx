@@ -2,8 +2,32 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { api, buildTableExportPayload, downloadCsvRows } from '../api'
 import { CATALOG_REGISTRY } from '../data/catalogRegistry'
-import { Flash, Modal, Pager, PickerField, StatusBadge, getPropCI } from '../components/UiKit'
+import {
+  Flash,
+  Modal,
+  Pager,
+  PickerField,
+  StatusBadge,
+  TvanInlineMediaBox,
+  buildTvanSvgDataUrl,
+  getPropCI,
+  loadTvanMediaBundle,
+  resolveTvanThumb,
+  saveTvanMediaBundle,
+} from '../components/UiKit'
 import { useVinaPageExport } from '../vinacore-ui/index.js'
+
+function isTvanMediaModule(mod) {
+  if (!mod) return false
+  if (mod.mediaEnabled) return true
+  const id = String(mod.id || '').toLowerCase()
+  return /product|template|temp|invoice|promo|customer/.test(id)
+}
+
+function getTvanMediaScope(mod, row, rowKey = '') {
+  const k = rowKey || getPropCI(row, mod?.keyParam) || getPropCI(row, 'specCode') || getPropCI(row, 'templateCode') || getPropCI(row, 'invoiceTGroupCode') || getPropCI(row, 'id') || ''
+  return k ? `${mod?.id || 'tvan'}:${String(k)}` : ''
+}
 
 function detectPickerType(fieldName = '') {
   const n = fieldName.toLowerCase()
@@ -38,6 +62,8 @@ export default function GenericModulePage() {
   const [msg, setMsg] = useState(null)
   const [detailRow, setDetailRow] = useState(null)
   const [editModal, setEditModal] = useState(null)
+  const [mediaTick, setMediaTick] = useState(0)
+  const hasMediaThumb = useMemo(() => isTvanMediaModule(mod), [mod])
 
   const flash = (ok, text) => { setMsg({ ok, text }); if (ok) setTimeout(() => setMsg(null), 4000) }
 
@@ -182,19 +208,42 @@ export default function GenericModulePage() {
         <button className="btn gray sm" onClick={() => { setFilters({}); setPage(1); load(1, {}) }}>Làm mới</button>
       </div>
 
-      <div className="table-wrap">
+      <div className="table-wrap" data-media-tick={mediaTick}>
         <table>
           <thead>
             <tr>
+              {hasMediaThumb && <th style={{ width: 60 }}>Ảnh</th>}
               {cols.map(c => <th key={c}>{fieldLabelMap[c.toLowerCase()] || c}</th>)}
               <th>Thao tác</th>
             </tr>
           </thead>
           <tbody>
-            {loading && <tr><td colSpan={cols.length + 1} className="center muted" style={{ padding: 20 }}>Đang tải...</td></tr>}
-            {!loading && displayRows.length === 0 && <tr><td colSpan={cols.length + 1} className="center muted" style={{ padding: 20 }}>Chưa có dữ liệu.</td></tr>}
-            {!loading && displayRows.map((row, idx) => (
-              <tr key={getRowKey(row) + '_' + idx} className="clickable" onClick={() => setDetailRow(row)} onDoubleClick={() => setDetailRow(row)} title="Nhấp đúp để xem chi tiết">
+            {loading && <tr><td colSpan={cols.length + (hasMediaThumb ? 2 : 1)} className="center muted" style={{ padding: 20 }}>Đang tải...</td></tr>}
+            {!loading && displayRows.length === 0 && <tr><td colSpan={cols.length + (hasMediaThumb ? 2 : 1)} className="center muted" style={{ padding: 20 }}>Chưa có dữ liệu.</td></tr>}
+            {!loading && displayRows.map((row, idx) => {
+              const rKey = getRowKey(row)
+              const scope = hasMediaThumb ? getTvanMediaScope(mod, row, rKey) : ''
+              const savedMedia = hasMediaThumb ? loadTvanMediaBundle(scope) : null
+              const rowTitle = getPropCI(row, 'msSpecName') || getPropCI(row, 'templateName') || getPropCI(row, 'invoiceTGroupName') || getPropCI(row, 'customerNntName') || mod?.title || 'TVAN'
+              const rowCode = getPropCI(row, 'specCode') || getPropCI(row, 'templateCode') || getPropCI(row, 'invoiceTGroupCode') || rKey || mod?.code
+              const thumbSrc = hasMediaThumb ? resolveTvanThumb(savedMedia?.images || getPropCI(row, 'filePathThumbnail') || '', {
+                title: rowTitle,
+                code: rowCode,
+                subtitle: mod?.title || '',
+                kind: mod?.mediaKind || 'product',
+              }) : ''
+              return (
+              <tr key={rKey + '_' + idx} className="clickable" onClick={() => setDetailRow(row)} onDoubleClick={() => setDetailRow(row)} title="Nhấp đúp để xem chi tiết">
+                {hasMediaThumb && (
+                  <td>
+                    <img
+                      src={thumbSrc}
+                      alt={rowTitle}
+                      style={{ width: 46, height: 32, objectFit: 'cover', borderRadius: 6, border: '1px solid var(--border)', display: 'block', background: '#f8fafc' }}
+                      onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = buildTvanSvgDataUrl({ title: rowTitle, code: rowCode, kind: mod?.mediaKind || 'product' }) }}
+                    />
+                  </td>
+                )}
                 {cols.map(c => {
                   const val = row[c]
                   if (c.toLowerCase().includes('status') || c.toLowerCase() === 'flagactive') {
@@ -206,7 +255,7 @@ export default function GenericModulePage() {
                   <div className="row" onClick={e => e.stopPropagation()}>
                     <button type="button" className="btn ghost xs" onClick={() => setDetailRow(row)}>Chi tiết</button>
                     {mod.canEdit && (
-                      <button type="button" className="btn ghost xs" onClick={() => setEditModal({ mode: 'edit', row, key: getRowKey(row) })}>Sửa</button>
+                      <button type="button" className="btn ghost xs" onClick={() => setEditModal({ mode: 'edit', row, key: rKey })}>Sửa</button>
                     )}
                     {mod.actions.map(act => (
                       <button key={act} type="button" className="btn success xs" onClick={() => doAction(row, act)}>{act}</button>
@@ -217,7 +266,7 @@ export default function GenericModulePage() {
                   </div>
                 </td>
               </tr>
-            ))}
+            )})}
           </tbody>
         </table>
       </div>
@@ -237,6 +286,7 @@ export default function GenericModulePage() {
           }}
           onAction={(act) => doAction(detailRow, act)}
           onDelete={() => doDelete(detailRow)}
+          onMediaChanged={() => setMediaTick(t => t + 1)}
         />
       )}
 
@@ -254,11 +304,14 @@ export default function GenericModulePage() {
   )
 }
 
-function GenericDetailModal({ mod, row, rowKey, fieldLabelMap, onClose, onEdit, onAction, onDelete }) {
+function GenericDetailModal({ mod, row, rowKey, fieldLabelMap, onClose, onEdit, onAction, onDelete, onMediaChanged }) {
   const entries = Object.entries(row || {}).filter(([k, v]) => {
     if (k === 'passwordHash') return false
     return v === null || typeof v !== 'object'
   })
+  const scope = getTvanMediaScope(mod, row, rowKey)
+  const [mediaBundle, setMediaBundle] = useState(() => loadTvanMediaBundle(scope))
+  useEffect(() => { setMediaBundle(loadTvanMediaBundle(scope)) }, [scope])
 
   return (
     <Modal
@@ -299,6 +352,17 @@ function GenericDetailModal({ mod, row, rowKey, fieldLabelMap, onClose, onEdit, 
           )
         })}
       </div>
+      <TvanInlineMediaBox
+        title={getPropCI(row, 'msSpecName') || getPropCI(row, 'templateName') || mod.title}
+        heading="Ảnh hàng hóa / Video hướng dẫn / Chứng từ PDF"
+        fallbackMeta={{ title: mod.title, code: rowKey || mod.code, kind: mod.mediaKind || 'product' }}
+        bundle={mediaBundle}
+        onChange={(next) => {
+          setMediaBundle(next)
+          saveTvanMediaBundle(scope, next)
+          onMediaChanged?.()
+        }}
+      />
     </Modal>
   )
 }
@@ -314,6 +378,8 @@ function GenericEditModal({ mod, mode, initialRow, editKey, onClose, onSaved }) 
   })
   const [err, setErr] = useState('')
   const [saving, setSaving] = useState(false)
+  const scope = getTvanMediaScope(mod, initialRow, editKey)
+  const [mediaBundle, setMediaBundle] = useState(() => loadTvanMediaBundle(scope))
 
   const submit = async (e) => {
     e.preventDefault(); setErr(''); setSaving(true)
@@ -331,9 +397,11 @@ function GenericEditModal({ mod, mode, initialRow, editKey, onClose, onSaved }) 
       })
       if (mode === 'create') {
         await api.create(mod.createPath || mod.path, payload)
+        saveTvanMediaBundle(getTvanMediaScope(mod, payload, editKey), mediaBundle)
         onSaved(`Đã thêm mới ${mod.title} thành công!`)
       } else {
         await api.update(mod.path, editKey, payload)
+        saveTvanMediaBundle(scope, mediaBundle)
         onSaved(`Đã cập nhật ${mod.title} (${editKey}) thành công!`)
       }
     } catch (ex) { setErr(ex.message) }
@@ -398,6 +466,13 @@ function GenericEditModal({ mod, mode, initialRow, editKey, onClose, onSaved }) 
             )
           })}
         </div>
+        <TvanInlineMediaBox
+          title={form.msSpecName || form.templateName || mod.title}
+          heading="Ảnh minh họa / Video / Tài liệu PDF đính kèm"
+          fallbackMeta={{ title: mod.title, code: editKey || mod.code, kind: mod.mediaKind || 'product' }}
+          bundle={mediaBundle}
+          onChange={setMediaBundle}
+        />
       </form>
     </Modal>
   )

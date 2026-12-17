@@ -471,3 +471,180 @@ export function ExportActions({ onExcel, onPdf, disabled = false, size = 'sm', o
     </>
   )
 }
+
+
+export const TVAN_MEDIA_SPLIT_RE = /(?:\r?\n|;\s*(?=https?:|data:|\/)|,\s*(?=https?:|data:|\/))/i
+
+export function splitTvanMediaUrls(raw) {
+  if (!raw) return []
+  if (Array.isArray(raw)) return raw.map(x => String(x || '').trim()).filter(Boolean)
+  const s = String(raw).trim()
+  if (!s) return []
+  return s.split(TVAN_MEDIA_SPLIT_RE).map(x => x.trim()).filter(Boolean)
+}
+
+function escapeTvanSvg(str = '') {
+  return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+}
+
+export function buildTvanSvgDataUrl({ title = 'MiniTVAN', code = '', subtitle = '', kind = 'product' } = {}) {
+  const palette = kind === 'template'
+    ? ['#0369a1', '#e0f2fe', '#0c4a6e', 'MẪU HÓA ĐƠN']
+    : kind === 'lookup'
+      ? ['#047857', '#d1fae5', '#064e3b', 'TRA CỨU CQT']
+      : ['#00703c', '#ecfdf5', '#064e3b', 'DANH MỤC TVAN']
+  const t = escapeTvanSvg(String(title || 'MiniTVAN').slice(0, 26))
+  const c = escapeTvanSvg(String(code || 'TT78').slice(0, 18))
+  const sub = escapeTvanSvg(String(subtitle || 'Chứng từ & Danh mục TT78').slice(0, 32))
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200" viewBox="0 0 320 200">
+  <defs><linearGradient id="tg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${palette[1]}"/><stop offset="100%" stop-color="#ffffff"/></linearGradient></defs>
+  <rect width="320" height="200" rx="14" fill="url(#tg)" stroke="${palette[0]}" stroke-opacity="0.28" stroke-width="2"/>
+  <rect x="0" y="0" width="320" height="38" rx="14" fill="${palette[0]}"/>
+  <rect x="0" y="24" width="320" height="14" fill="${palette[0]}"/>
+  <text x="14" y="24" fill="#ffffff" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="700">${palette[3]}</text>
+  <text x="306" y="24" text-anchor="end" fill="#e2e8f0" font-family="Consolas, monospace" font-size="11" font-weight="700">${c}</text>
+  <rect x="22" y="66" width="52" height="58" rx="8" fill="#ffffff" stroke="${palette[0]}" stroke-width="2"/>
+  <path d="M32 82h32M32 94h32M32 106h22" stroke="${palette[0]}" stroke-width="2.5" stroke-linecap="round"/>
+  <text x="90" y="90" fill="#0f172a" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="700">${t}</text>
+  <text x="90" y="112" fill="#475569" font-family="Segoe UI, Arial, sans-serif" font-size="11.5">${sub}</text>
+  <rect x="14" y="154" width="292" height="28" rx="8" fill="${palette[1]}"/>
+  <text x="160" y="172" text-anchor="middle" fill="${palette[2]}" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700">MiniTVAN TT78 · Ảnh / Video / PDF</text>
+</svg>`
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
+}
+
+export function resolveTvanThumb(candidate, fallbackMeta = {}) {
+  const urls = splitTvanMediaUrls(candidate)
+  const valid = urls.find(u => /^data:image\//i.test(u) || /^blob:/i.test(u) || /^https?:\/\//i.test(u) || /^\/api\/v1\/(media|vina-media)\//i.test(u))
+  return valid || buildTvanSvgDataUrl(fallbackMeta)
+}
+
+export function loadTvanMediaBundle(scopeKey) {
+  if (!scopeKey) return { images: '', videos: '', pdfs: '' }
+  try {
+    const raw = window.localStorage.getItem(`mtvan_media_v1:${scopeKey}`)
+    if (!raw) return { images: '', videos: '', pdfs: '' }
+    const p = JSON.parse(raw)
+    return { images: String(p?.images || ''), videos: String(p?.videos || ''), pdfs: String(p?.pdfs || '') }
+  } catch {
+    return { images: '', videos: '', pdfs: '' }
+  }
+}
+
+export function saveTvanMediaBundle(scopeKey, bundle) {
+  if (!scopeKey) return
+  try {
+    window.localStorage.setItem(`mtvan_media_v1:${scopeKey}`, JSON.stringify({
+      images: String(bundle?.images || ''),
+      videos: String(bundle?.videos || ''),
+      pdfs: String(bundle?.pdfs || ''),
+    }))
+  } catch {}
+}
+
+export async function uploadTvanMediaFile(file, title = 'tvan') {
+  if (!file) throw new Error('Chưa chọn tệp.')
+  const fd = new FormData()
+  fd.append('file', file)
+  fd.append('title', title || file.name)
+  try {
+    const res = await fetch('/api/v1/vina-media/upload', { method: 'POST', credentials: 'include', body: fd })
+    if (res.ok) {
+      const json = await res.json().catch(() => ({}))
+      if (json?.url) {
+        const mediaType = json.mediaType || (file.type.startsWith('video/') ? 'video' : file.type.includes('pdf') ? 'pdf' : 'image')
+        return { url: json.url, mediaType }
+      }
+    }
+  } catch {}
+  const dataUrl = await new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onerror = () => reject(new Error('Không đọc được tệp.'))
+    reader.onload = () => resolve(String(reader.result || ''))
+    reader.readAsDataURL(file)
+  })
+  const mediaType = file.type.startsWith('video/') ? 'video' : (file.type.includes('pdf') || /\.pdf$/i.test(file.name)) ? 'pdf' : 'image'
+  return { url: dataUrl, mediaType }
+}
+
+export function TvanInlineMediaBox({
+  title = 'Tư liệu Ảnh / Video / PDF',
+  heading = 'Ảnh sản phẩm / Video hướng dẫn / Chứng từ PDF',
+  fallbackMeta = {},
+  bundle,
+  onChange,
+}) {
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const imgs = splitTvanMediaUrls(bundle?.images)
+  const vids = splitTvanMediaUrls(bundle?.videos)
+  const pdfs = splitTvanMediaUrls(bundle?.pdfs)
+  const thumb = resolveTvanThumb(imgs[0] || '', fallbackMeta)
+
+  const onFile = async (file) => {
+    if (!file) return
+    setBusy(true); setErr('')
+    try {
+      const up = await uploadTvanMediaFile(file, title)
+      const next = { ...(bundle || { images: '', videos: '', pdfs: '' }) }
+      if (up.mediaType === 'video') next.videos = [...splitTvanMediaUrls(next.videos), up.url].join('\n')
+      else if (up.mediaType === 'pdf') next.pdfs = [...splitTvanMediaUrls(next.pdfs), up.url].join('\n')
+      else next.images = [...splitTvanMediaUrls(next.images), up.url].join('\n')
+      onChange?.(next)
+    } catch (ex) {
+      setErr(ex?.message || 'Tải tệp thất bại.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div style={{ marginTop: 12, padding: 12, border: '1px solid var(--border)', borderRadius: 10, background: 'var(--surface-subtle, #f8fafc)' }}>
+      <div className="row" style={{ justifyContent: 'space-between', marginBottom: 8, flexWrap: 'wrap', gap: 8 }}>
+        <strong style={{ fontSize: 13 }}>{heading}</strong>
+        <label className="btn ghost xs" style={{ cursor: 'pointer', margin: 0 }}>
+          {busy ? 'Đang tải...' : '+ Tải tệp Ảnh / Video / PDF'}
+          <input
+            type="file"
+            accept="image/*,video/mp4,video/webm,application/pdf"
+            style={{ display: 'none' }}
+            disabled={busy}
+            onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onFile(f) }}
+          />
+        </label>
+      </div>
+      {err && <div className="flash err" style={{ marginBottom: 8 }}>{err}</div>}
+      <div className="form-grid" style={{ marginBottom: 10 }}>
+        <div>
+          <label>URL Ảnh (mỗi dòng 1 URL)</label>
+          <textarea rows={2} value={bundle?.images || ''} onChange={e => onChange?.({ ...bundle, images: e.target.value })} placeholder="https://... hoặc data:image/..." />
+        </div>
+        <div>
+          <label>URL Video (MP4 / WebM)</label>
+          <textarea rows={2} value={bundle?.videos || ''} onChange={e => onChange?.({ ...bundle, videos: e.target.value })} placeholder="https://...mp4 hoặc /api/v1/vina-media/file/..." />
+        </div>
+        <div>
+          <label>URL Tài liệu PDF</label>
+          <textarea rows={2} value={bundle?.pdfs || ''} onChange={e => onChange?.({ ...bundle, pdfs: e.target.value })} placeholder="https://...pdf" />
+        </div>
+      </div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'flex-start' }}>
+        <img
+          src={thumb}
+          alt={title}
+          style={{ width: 96, height: 64, objectFit: 'cover', borderRadius: 8, border: '1px solid var(--border)', background: '#fff' }}
+          onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = buildTvanSvgDataUrl(fallbackMeta) }}
+        />
+        {imgs.slice(1, 5).map((u, i) => (
+          <img key={i} src={resolveTvanThumb(u, fallbackMeta)} alt={`${title} ${i + 2}`} style={{ width: 96, height: 64, objectFit: 'cover', borderRadius: 8, border: '1px solid var(--border)', background: '#fff' }} />
+        ))}
+        {vids.map((v, i) => (
+          <video key={i} src={v} controls preload="metadata" style={{ width: 220, maxHeight: 130, borderRadius: 8, border: '1px solid var(--border)', background: '#0f172a' }} />
+        ))}
+        {pdfs.map((p, i) => (
+          <a key={i} href={p} target="_blank" rel="noreferrer" className="btn ghost xs">📄 Mở PDF #{i + 1}</a>
+        ))}
+      </div>
+    </div>
+  )
+}
