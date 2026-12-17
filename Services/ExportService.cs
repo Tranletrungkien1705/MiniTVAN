@@ -676,7 +676,7 @@ public sealed class ExportService(AppDbContext db, ITvanService tvanSvc) : IExpo
         var nBan = ndHdon?.Element("NBan");
         var nMua = ndHdon?.Element("NMua");
         var items = ndHdon?.Element("DSHHDVu")?.Elements("HHDVu").ToList() ?? new List<XElement>();
-        var tToan = dlHdon?.Element("TToan");
+        var tToan = ndHdon?.Element("TToan") ?? dlHdon?.Element("TToan");
         var cksBan = hdon?.Element("DSCKS")?.Element("NBan");
 
         var list = new List<Tt78CheckItem>

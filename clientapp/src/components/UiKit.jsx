@@ -539,7 +539,9 @@ export function saveTvanMediaBundle(scopeKey, bundle) {
       videos: String(bundle?.videos || ''),
       pdfs: String(bundle?.pdfs || ''),
     }))
-  } catch {}
+  } catch (err) {
+    console.warn('[MiniTVAN] Không thể lưu media bundle vào localStorage:', err)
+  }
 }
 
 export async function uploadTvanMediaFile(file, title = 'tvan') {
@@ -556,7 +558,9 @@ export async function uploadTvanMediaFile(file, title = 'tvan') {
         return { url: json.url, mediaType }
       }
     }
-  } catch {}
+  } catch (err) {
+    console.warn('[MiniTVAN] Tải tệp lên máy chủ thất bại, chuyển sang DataURL cục bộ:', err)
+  }
   const dataUrl = await new Promise((resolve, reject) => {
     const reader = new FileReader()
     reader.onerror = () => reject(new Error('Không đọc được tệp.'))

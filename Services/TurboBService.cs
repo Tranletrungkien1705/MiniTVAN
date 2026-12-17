@@ -533,19 +533,19 @@ public class TurboBService(AppDbContext db) : ITurboBService
         foreach (var gc in groupsWithMenu)
         {
             var groupMenus = await (
-                from a in db.SysAccesses
-                join o in db.SysObjects on a.ObjectCode equals o.ObjectCode
+                from a in db.SysAccesses.AsNoTracking()
+                join o in db.SysObjects.AsNoTracking() on a.ObjectCode equals o.ObjectCode
                 where a.GroupCode == gc && o.ObjectType == "MENU"
                 select a.ObjectCode).ToListAsync();
 
-            var resolvedFuncs = await db.SysMenuFunctions
+            var resolvedFuncs = await db.SysMenuFunctions.AsNoTracking()
                 .Where(m => groupMenus.Contains(m.MenuCode))
                 .Select(m => m.FunctionCode)
                 .ToListAsync();
 
             var existingNonFuncs = await (
-                from a in db.SysAccesses
-                join o in db.SysObjects on a.ObjectCode equals o.ObjectCode
+                from a in db.SysAccesses.AsNoTracking()
+                join o in db.SysObjects.AsNoTracking() on a.ObjectCode equals o.ObjectCode
                 where a.GroupCode == gc && o.ObjectType != "FUNC"
                 select a.ObjectCode).ToListAsync();
 
@@ -646,7 +646,7 @@ public class TurboBService(AppDbContext db) : ITurboBService
             .ToList();
 
         // Nếu có MENU được chọn, tự resolve các FUNC gắn với MENU đó (Sys_GroupController.cs:811-845)
-        var selectedObjs = await db.SysObjects
+        var selectedObjs = await db.SysObjects.AsNoTracking()
             .Where(o => cleanCodes.Contains(o.ObjectCode))
             .ToListAsync();
         var menuCodes = selectedObjs
@@ -656,7 +656,7 @@ public class TurboBService(AppDbContext db) : ITurboBService
 
         var resolvedFromMenus = menuCodes.Count == 0
             ? new List<string>()
-            : await db.SysMenuFunctions
+            : await db.SysMenuFunctions.AsNoTracking()
                 .Where(m => menuCodes.Contains(m.MenuCode))
                 .Select(m => m.FunctionCode)
                 .ToListAsync();

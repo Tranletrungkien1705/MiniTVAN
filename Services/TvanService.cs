@@ -2197,7 +2197,7 @@ public class TvanService(AppDbContext db) : ITvanService
     }
 
     public Task<List<TranMessage>> MessagesAsync(int invoiceId) =>
-        db.Messages.Where(m => m.InvoiceId == invoiceId).OrderBy(m => m.Id).ToListAsync();
+        db.Messages.AsNoTracking().Where(m => m.InvoiceId == invoiceId).OrderBy(m => m.Id).ToListAsync();
 
     public Task<Invoice?> LookupByCodeAsync(string tctCode)
     {
@@ -2702,7 +2702,7 @@ public class TvanService(AppDbContext db) : ITvanService
     }
 
     public Task<List<NntCks>> GetNntCksAsync(int nntId)
-        => db.NntCks.Where(c => c.NntId == nntId).OrderByDescending(c => c.Id).ToListAsync();
+        => db.NntCks.AsNoTracking().Where(c => c.NntId == nntId).OrderByDescending(c => c.Id).ToListAsync();
 
     public async Task<(bool ok, string msg, NntCks? cks)> AddNntCksAsync(int nntId, NntCks input)
     {
@@ -3182,7 +3182,7 @@ public class TvanService(AppDbContext db) : ITvanService
 
     // ===== Wave 4 Screen 1: Register/CreateNetworkNoCreateOrg.cshtml =====
     public Task<List<Org>> GetOrgsAsync()
-        => db.Orgs.IgnoreQueryFilters().OrderBy(o => o.Name).ToListAsync();
+        => db.Orgs.AsNoTracking().IgnoreQueryFilters().OrderBy(o => o.Name).ToListAsync();
 
     public async Task<(bool ok, string msg, NetworkRegistration? reg)> CreateNetworkNoCreateOrgAsync(
         Nnt nntInput, NetworkRegistration regInput, string? actor = null)
@@ -7007,7 +7007,7 @@ public class TvanService(AppDbContext db) : ITvanService
 
         // Tính tổng tiền server-side từ danh mục ServicePackages (anti-tamper)
         var pkgCodes = (regInput.PackageIds ?? nntInput.PackageCode ?? "").Split(new[] { ';', ',' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        var pkgs = await db.ServicePackages.Where(p => pkgCodes.Contains(p.PackageCode) && p.IsActive).ToListAsync();
+        var pkgs = await db.ServicePackages.AsNoTracking().Where(p => pkgCodes.Contains(p.PackageCode) && p.IsActive).ToListAsync();
         if (pkgs.Count == 0)
             return (false, $"{ErridNTVAN.OS_Inos_Package_Get}: Mã gói dịch vụ không tồn tại hoặc đã ngưng hoạt động!", null);
         int qty = regInput.QtyLicense > 0 ? regInput.QtyLicense : (nntInput.QtyLicense > 0 ? nntInput.QtyLicense : 1);
