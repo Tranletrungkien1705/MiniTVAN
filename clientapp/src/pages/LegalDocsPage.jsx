@@ -342,6 +342,7 @@ export default function LegalDocsPage() {
               <div style={{ marginBottom: 12 }}>
                 <label>Chọn Hóa đơn mẫu trong cơ sở dữ liệu (tùy chọn)</label>
                 <select value={invoiceId} onChange={e => setInvoiceId(e.target.value)}>
+                  {invoices.length === 0 && <option value="">-- Chưa có hóa đơn mẫu --</option>}
                   {invoices.map(inv => (
                     <option key={inv.id} value={inv.id}>
                       #{inv.id} · {inv.symbol} / {inv.no || 'Chưa cấp'} · {inv.buyerName} ({fmtMoney(inv.total)})
@@ -353,6 +354,7 @@ export default function LegalDocsPage() {
               <div style={{ marginBottom: 12 }}>
                 <label>Chọn Người nộp thuế (NNT) ban hành quyết định</label>
                 <select value={nntId} onChange={e => setNntId(e.target.value)}>
+                  {nnts.length === 0 && <option value="">-- Chưa có NNT --</option>}
                   {nnts.map(n => (
                     <option key={n.id} value={n.id}>
                       {n.mst} — {n.name}

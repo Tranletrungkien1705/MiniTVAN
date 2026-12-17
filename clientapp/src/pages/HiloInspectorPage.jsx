@@ -221,6 +221,7 @@ export default function HiloInspectorPage() {
               value={selectedId}
               onChange={e => { setSelectedId(e.target.value); runValidate(e.target.value) }}
             >
+              {invoices.length === 0 && <option value="">-- Chưa có hóa đơn --</option>}
               {invoices.map(inv => (
                 <option key={inv.id} value={inv.id}>
                   #{inv.id} · {inv.symbol}-{inv.no || 'Chưa cấp'} · {inv.buyerName} ({Number(inv.total || 0).toLocaleString('vi-VN')} đ)

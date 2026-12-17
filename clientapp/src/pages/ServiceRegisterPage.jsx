@@ -460,6 +460,7 @@ function OrderModal({ packages, onClose, onSaved }) {
           <div>
             <label>Gói cước *</label>
             <select value={f.packageId} onChange={e => setF({ ...f, packageId: e.target.value })}>
+              {packages.length === 0 && <option value="">-- Đang tải gói cước --</option>}
               {packages.map(p => <option key={p.id} value={p.id}>{p.packageName} ({fmtMoney(p.unitPrice)})</option>)}
             </select>
           </div>

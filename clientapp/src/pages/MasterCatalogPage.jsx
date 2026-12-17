@@ -191,6 +191,7 @@ export default function MasterCatalogPage() {
               onChange={e => navigate(`/master-catalog/${e.target.value}`)}
               style={{ height: 32, borderRadius: 6, border: '1px solid var(--border)', padding: '0 8px', fontSize: 12.5 }}
             >
+              {summary.length === 0 && <option value="">-- Đang tải danh mục --</option>}
               {summary.map(c => (
                 <option key={c.key} value={c.key}>{c.legacyFolder} — {c.title} ({c.count})</option>
               ))}
