@@ -197,7 +197,7 @@ public class TurboBWave4Service(AppDbContext db) : ITurboBWave4Service
             var uc = userCode.Trim();
             q = q.Where(x => x.UserCode == uc);
         }
-        return q.OrderByDescending(x => x.Id).Take(30).ToListAsync();
+        return q.OrderByDescending(x => x.Id).Take(30).AsNoTracking().ToListAsync();
     }
 
     // ===== 2. Account/Forget =====
@@ -244,7 +244,7 @@ public class TurboBWave4Service(AppDbContext db) : ITurboBWave4Service
             var e = email.Trim();
             q = q.Where(x => x.Email == e || x.UserCode == e);
         }
-        return q.OrderByDescending(x => x.Id).Take(20).ToListAsync();
+        return q.OrderByDescending(x => x.Id).Take(20).AsNoTracking().ToListAsync();
     }
 
     // ===== 3. Account/Reset =====
@@ -373,7 +373,7 @@ public class TurboBWave4Service(AppDbContext db) : ITurboBWave4Service
         }
 
         var total = await query.CountAsync();
-        var items = await query.OrderByDescending(x => x.Id).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
+        var items = await query.OrderByDescending(x => x.Id).Skip((page - 1) * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         return (items, total);
     }
 
@@ -460,7 +460,7 @@ public class TurboBWave4Service(AppDbContext db) : ITurboBWave4Service
             q = q.Where(t => t.CreatedAt <= dt.Date.AddDays(1));
 
         var total = await q.CountAsync();
-        var temps = await q.OrderByDescending(t => t.Id).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
+        var temps = await q.OrderByDescending(t => t.Id).Skip((page - 1) * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         var hist = await db.InvoiceLicenseCreHists.AsNoTracking()
             .Where(h => h.MST == targetMst)
             .OrderByDescending(h => h.Id)
@@ -576,7 +576,7 @@ public class TurboBWave4Service(AppDbContext db) : ITurboBWave4Service
         }
 
         var total = await query.CountAsync();
-        var items = await query.OrderByDescending(x => x.Id).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
+        var items = await query.OrderByDescending(x => x.Id).Skip((page - 1) * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         return (items, total);
     }
 
@@ -777,7 +777,7 @@ public class TurboBWave4Service(AppDbContext db) : ITurboBWave4Service
         }
 
         var total = await query.CountAsync();
-        var items = await query.OrderByDescending(x => x.Id).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
+        var items = await query.OrderByDescending(x => x.Id).Skip((page - 1) * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         return (items, total);
     }
 
@@ -950,7 +950,7 @@ public class TurboBWave4Service(AppDbContext db) : ITurboBWave4Service
                 EF.Functions.Like(i.No, pat) ||
                 EF.Functions.Like(i.BuyerName, pat));
         }
-        return await query.OrderByDescending(i => i.Id).Take(50).ToListAsync();
+        return await query.OrderByDescending(i => i.Id).Take(50).AsNoTracking().ToListAsync();
     }
 
     public async Task<(bool ok, string msg, string xmlBase64, Invoice? item)> PrepareInvoiceXmlBase64Async(string invoiceCode)
@@ -1050,7 +1050,7 @@ public class TurboBWave4Service(AppDbContext db) : ITurboBWave4Service
         }
 
         var total = await query.CountAsync();
-        var items = await query.OrderByDescending(x => x.Id).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
+        var items = await query.OrderByDescending(x => x.Id).Skip((page - 1) * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         return (items, total);
     }
 
@@ -1205,7 +1205,7 @@ public class TurboBWave4Service(AppDbContext db) : ITurboBWave4Service
                 EF.Functions.Like(t.TInvoiceName, pat) ||
                 EF.Functions.Like(t.Symbol, pat));
         }
-        return await query.OrderByDescending(t => t.Id).Take(50).ToListAsync();
+        return await query.OrderByDescending(t => t.Id).Take(50).AsNoTracking().ToListAsync();
     }
 
     public async Task<(bool ok, string msg, TempInvoice? item)> IssuedTempInvoiceESignAsync(TempInvoiceIssuedESignReq req, string actor = "admin")

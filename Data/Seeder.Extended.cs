@@ -415,7 +415,7 @@ public static partial class Seeder
         foreach (var s in stmts)
         {
             try { await ExecDdlCommandAsync(db, s); }
-            catch { }
+            catch (Exception ex) { Console.Error.WriteLine($"[MiniTVAN] Seeder.Extended DDL skipped ({ex.GetType().Name})"); }
         }
     }
 }

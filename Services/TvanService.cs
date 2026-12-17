@@ -846,7 +846,7 @@ public class TvanService(AppDbContext db) : ITvanService
                 (n.DlCode != null && EF.Functions.Like(n.DlCode, pat)) ||
                 (n.ContactName != null && EF.Functions.Like(n.ContactName, pat)));
         }
-        return query.OrderBy(n => n.Name).ToListAsync();
+        return query.OrderBy(n => n.Name).AsNoTracking().ToListAsync();
     }
 
     public Task<Nnt?> GetNntAsync(int id) => db.Nnts.FirstOrDefaultAsync(n => n.Id == id);
@@ -982,7 +982,7 @@ public class TvanService(AppDbContext db) : ITvanService
                 (r.ShortName != null && EF.Functions.Like(r.ShortName, pat)) ||
                 (r.DlCode != null && EF.Functions.Like(r.DlCode, pat)));
         }
-        return query.OrderByDescending(r => r.Id).ToListAsync();
+        return query.OrderByDescending(r => r.Id).AsNoTracking().ToListAsync();
     }
 
     public Task<NetworkRegistration?> GetNetworkAsync(int id)
@@ -1254,7 +1254,7 @@ public class TvanService(AppDbContext db) : ITvanService
                 (i.DeclareNo != null && EF.Functions.Like(i.DeclareNo, pat)) ||
                 (i.Nnt != null && (EF.Functions.Like(i.Nnt.Mst, pat) || EF.Functions.Like(i.Nnt.Name, pat))));
         }
-        return query.OrderByDescending(i => i.Id).ToListAsync();
+        return query.OrderByDescending(i => i.Id).AsNoTracking().ToListAsync();
     }
 
     // Port 1:1 Invoice_Invoice/Search.cshtml — Phân trang giữ nguyên bộ lọc exact == vs LIKE
@@ -2231,7 +2231,7 @@ public class TvanService(AppDbContext db) : ITvanService
             var rc = responseCode.Trim();
             query = query.Where(x => x.ResponseCode == rc);
         }
-        return await query.OrderByDescending(x => x.Id).Take(200).ToListAsync();
+        return await query.OrderByDescending(x => x.Id).Take(200).AsNoTracking().ToListAsync();
     }
 
     public async Task<(bool ok, string msg, TvanTransmissionQueueItem? item)> PushToHiloQueueAsync(
@@ -2353,7 +2353,7 @@ public class TvanService(AppDbContext db) : ITvanService
         var pending = await db.TvanTransmissionQueue
             .Where(x => x.Status == "QUEUED" || x.Status == "RETRY_SCHEDULED")
             .OrderBy(x => x.Id)
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
 
         int accepted = 0, failed = 0;
         foreach (var q in pending)
@@ -2509,7 +2509,7 @@ public class TvanService(AppDbContext db) : ITvanService
 
     public async Task<TvanDash> DashboardAsync()
     {
-        var invs = await db.Invoices.ToListAsync();
+        var invs = await db.Invoices.AsNoTracking().ToListAsync();
         return new TvanDash(
             await db.Nnts.CountAsync(),
             await db.Nnts.CountAsync(n => n.RegStatus == RegStatus.Registered),
@@ -2518,7 +2518,7 @@ public class TvanService(AppDbContext db) : ITvanService
             invs.Count(i => i.Status == InvoiceStatus.Accepted),
             invs.Count(i => i.Status == InvoiceStatus.Rejected),
             invs.Where(i => i.Status == InvoiceStatus.Accepted).Sum(i => i.Total),
-            await db.Invoices.Include(i => i.Nnt).OrderByDescending(i => i.Id).Take(8).ToListAsync());
+            await db.Invoices.AsNoTracking().Include(i => i.Nnt).OrderByDescending(i => i.Id).Take(8).ToListAsync());
     }
 
     // ===== Wave 3: Invoice_Invoice/Index.cshtml actions =====
@@ -2978,7 +2978,7 @@ public class TvanService(AppDbContext db) : ITvanService
                 (t.Mst != null && EF.Functions.Like(t.Mst, pat)) ||
                 (t.BatchNo != null && EF.Functions.Like(t.BatchNo, pat)));
         }
-        return query.OrderByDescending(t => t.Id).ToListAsync();
+        return query.OrderByDescending(t => t.Id).AsNoTracking().ToListAsync();
     }
 
     public Task<TempInvoice?> GetTempInvoiceAsync(int id)
@@ -3315,7 +3315,7 @@ public class TvanService(AppDbContext db) : ITvanService
     {
         var query = db.ServicePackages.AsQueryable();
         if (activeOnly) query = query.Where(p => p.IsActive);
-        var list = await query.ToListAsync();
+        var list = await query.AsNoTracking().ToListAsync();
         return list.OrderBy(p => p.UnitPrice).ToList();
     }
 
@@ -3329,7 +3329,7 @@ public class TvanService(AppDbContext db) : ITvanService
         }
         if (paymentStatus.HasValue)
             query = query.Where(o => o.PaymentStatus == paymentStatus.Value);
-        return query.OrderByDescending(o => o.Id).ToListAsync();
+        return query.OrderByDescending(o => o.Id).AsNoTracking().ToListAsync();
     }
 
     public Task<PackageOrder?> GetPackageOrderAsync(int id)
@@ -3527,7 +3527,7 @@ public class TvanService(AppDbContext db) : ITvanService
                 query = query.Where(d => d.InvoiceDate < t);
             }
         }
-        return query.OrderByDescending(d => d.Id).ToListAsync();
+        return query.OrderByDescending(d => d.Id).AsNoTracking().ToListAsync();
     }
 
     public Task<DmsInvoice?> GetDmsInvoiceAsync(int id)
@@ -3766,7 +3766,7 @@ public class TvanService(AppDbContext db) : ITvanService
             var pat = $"%{templateName.Trim()}%";
             query = query.Where(t => EF.Functions.Like(t.TemplateName, pat) || t.TemplateCode == code);
         }
-        return query.OrderByDescending(t => t.IsDefault).ThenByDescending(t => t.Id).ToListAsync();
+        return query.OrderByDescending(t => t.IsDefault).ThenByDescending(t => t.Id).AsNoTracking().ToListAsync();
     }
 
     public Task<InvoiceTemplateConfig?> GetInvoiceTemplateConfigAsync(int id)
@@ -4024,7 +4024,7 @@ public class TvanService(AppDbContext db) : ITvanService
                 query = query.Where(i => i.InvoiceDateUtc < t);
             }
         }
-        return query.OrderByDescending(i => i.InvoiceDateUtc).ThenByDescending(i => i.Id).ToListAsync();
+        return query.OrderByDescending(i => i.InvoiceDateUtc).ThenByDescending(i => i.Id).AsNoTracking().ToListAsync();
     }
 
     public Task<InvoiceInput?> GetInvoiceInputAsync(int id)
@@ -4214,7 +4214,7 @@ public class TvanService(AppDbContext db) : ITvanService
             invQuery = invQuery.Where(i => i.Symbol == sg);
         }
 
-        var temps = await tempQuery.ToListAsync();
+        var temps = await tempQuery.AsNoTracking().ToListAsync();
         var invs = await invQuery.ToListAsync();
 
         var groups = new Dictionary<string, (TempInvoice? tpl, List<Invoice> list)>(StringComparer.OrdinalIgnoreCase);
@@ -4390,7 +4390,7 @@ public class TvanService(AppDbContext db) : ITvanService
             var em = email.Trim().ToLowerInvariant();
             query = query.Where(r => r.Email == em);
         }
-        return query.OrderByDescending(r => r.Id).ToListAsync();
+        return query.OrderByDescending(r => r.Id).AsNoTracking().ToListAsync();
     }
 
     public async Task<(bool ok, string msg, PasswordResetRequest? req)> ResetPasswordAsync(string email, string code, string newPassword, string confirmPassword)
@@ -4577,7 +4577,7 @@ public class TvanService(AppDbContext db) : ITvanService
             var m = mst.Trim();
             query = query.Where(x => x.Mst == m);
         }
-        return query.OrderByDescending(x => x.Id).ToListAsync();
+        return query.OrderByDescending(x => x.Id).AsNoTracking().ToListAsync();
     }
 
     // ===== Wave 5 Screen 5: Register/VnPayReturn.cshtml =====
@@ -4712,7 +4712,7 @@ public class TvanService(AppDbContext db) : ITvanService
             var r = txnRef.Trim();
             query = query.Where(p => p.VnpTxnRef == r || p.PmtOrdNo == r);
         }
-        return query.OrderByDescending(p => p.Id).ToListAsync();
+        return query.OrderByDescending(p => p.Id).AsNoTracking().ToListAsync();
     }
 
     // ===== Wave 5 Screen 6: Register/ShowPopupGenNetwork.cshtml =====
@@ -4864,7 +4864,7 @@ public class TvanService(AppDbContext db) : ITvanService
                 query = query.Where(c => c.ContactName != null && EF.Functions.Like(c.ContactName, pat));
             }
         }
-        return query.OrderByDescending(c => c.Id).ToListAsync();
+        return query.OrderByDescending(c => c.Id).AsNoTracking().ToListAsync();
     }
 
     public Task<CustomerNnt?> GetCustomerNntAsync(int id)
@@ -5251,7 +5251,7 @@ public class TvanService(AppDbContext db) : ITvanService
             var m = mst.Trim();
             query = query.Where(t => t.Mst == m || (t.Nnt != null && t.Nnt.Mst == m));
         }
-        return query.OrderBy(t => t.TInvoiceCode).ToListAsync();
+        return query.OrderBy(t => t.TInvoiceCode).AsNoTracking().ToListAsync();
     }
 
     public Task<List<InvoiceImportRow>> InvoiceImportRowsAsync(string? batchCode = null, string? invoiceStatus = null, string? invoiceCode = null)
@@ -5272,7 +5272,7 @@ public class TvanService(AppDbContext db) : ITvanService
             var ic = invoiceCode.Trim();
             query = query.Where(r => r.InvoiceCode == ic);
         }
-        return query.OrderByDescending(r => r.Id).ToListAsync();
+        return query.OrderByDescending(r => r.Id).AsNoTracking().ToListAsync();
     }
 
     public async Task<(bool ok, string msg, List<InvoiceImportRow> rows)> ImportExcelRowsAsync(
@@ -5605,7 +5605,7 @@ public class TvanService(AppDbContext db) : ITvanService
             var pat = $"%{q.Trim()}%";
             query = query.Where(g => EF.Functions.Like(g.InvoiceTGroupName, pat) || EF.Functions.Like(g.InvoiceTGroupCode, pat));
         }
-        return query.OrderBy(g => g.InvoiceTGroupName).ToListAsync();
+        return query.OrderBy(g => g.InvoiceTGroupName).AsNoTracking().ToListAsync();
     }
 
     public Task<InvoiceTempGroup?> GetInvoiceTempGroupAsync(int id)
@@ -5666,7 +5666,7 @@ public class TvanService(AppDbContext db) : ITvanService
             var tt = ttType.Trim().ToUpperInvariant();
             query = query.Where(t => t.TtType == tt);
         }
-        return query.OrderBy(t => t.Id).ToListAsync();
+        return query.OrderBy(t => t.Id).AsNoTracking().ToListAsync();
     }
 
     public async Task<(bool ok, string msg, TempInvoice? temp)> CreateTempInvoiceFromTtTypeAsync(TempInvoiceFromTtTypeInput input, string? actor = null)
@@ -5858,7 +5858,7 @@ public class TvanService(AppDbContext db) : ITvanService
         var pageDetails = allDetails.Skip((curPage - 1) * ps).Take(ps).ToList();
         var words = string.IsNullOrWhiteSpace(inv.AmountInWords) ? BuildAmountInWords(inv.Total) : inv.AmountInWords!;
         var qr = $"MST:{inv.Nnt?.Mst}|INV:{inv.Symbol}-{inv.No}|CODE:{inv.TctCode ?? inv.InvoiceCode}|AMT:{inv.Total:0}";
-        var msgs = await db.Messages.Where(m => m.InvoiceId == inv.Id).OrderBy(m => m.Id).ToListAsync();
+        var msgs = await db.Messages.AsNoTracking().Where(m => m.InvoiceId == inv.Id).OrderBy(m => m.Id).ToListAsync();
 
         // Tính đủ 4 nhóm thuế suất chuẩn TT78/TT32 + 8% + KKKNT (ưu tiên cột đã lưu, fallback từ chi tiết / Amount+VatRate)
         decimal vKkknt = inv.ValGoodsNotDeclareTax, vKct = inv.ValGoodsNotTaxable, v0 = inv.ValGoodsNotChargeTax;
@@ -6455,7 +6455,7 @@ public class TvanService(AppDbContext db) : ITvanService
             var ic = invoiceCode.Trim();
             query = query.Where(l => l.InvoiceCode == ic);
         }
-        return query.OrderByDescending(l => l.Id).ToListAsync();
+        return query.OrderByDescending(l => l.Id).AsNoTracking().ToListAsync();
     }
 
     // ===== Wave 7 Implementations (12 màn) =====
@@ -6470,7 +6470,7 @@ public class TvanService(AppDbContext db) : ITvanService
             var pat = $"%{q.Trim()}%";
             query = query.Where(p => EF.Functions.Like(p.ProvinceCode, pat) || EF.Functions.Like(p.ProvinceName, pat));
         }
-        return query.OrderBy(p => p.ProvinceCode).ToListAsync();
+        return query.OrderBy(p => p.ProvinceCode).AsNoTracking().ToListAsync();
     }
 
     public Task<MstProvince?> GetProvinceAsync(int id)
@@ -6531,7 +6531,7 @@ public class TvanService(AppDbContext db) : ITvanService
             var pat = $"%{q.Trim()}%";
             query = query.Where(d => EF.Functions.Like(d.DistrictCode, pat) || EF.Functions.Like(d.DistrictName, pat));
         }
-        return query.OrderBy(d => d.DistrictCode).ToListAsync();
+        return query.OrderBy(d => d.DistrictCode).AsNoTracking().ToListAsync();
     }
 
     public Task<MstDistrict?> GetDistrictAsync(int id)
@@ -6603,7 +6603,7 @@ public class TvanService(AppDbContext db) : ITvanService
         var tt = ttType.Trim().ToUpperInvariant();
         var query = db.MstInvoiceTypes.Where(t => t.TtType == tt);
         if (activeOnly) query = query.Where(t => t.FlagActive == "1");
-        return query.OrderBy(t => t.InvoiceType).ToListAsync();
+        return query.OrderBy(t => t.InvoiceType).AsNoTracking().ToListAsync();
     }
 
     public Task<List<MstInvoiceType>> AllInvoiceTypesAsync(string? ttType = null, string? q = null)
@@ -6619,7 +6619,7 @@ public class TvanService(AppDbContext db) : ITvanService
             var pat = $"%{q.Trim()}%";
             query = query.Where(t => EF.Functions.Like(t.InvoiceType, pat) || EF.Functions.Like(t.InvoiceTypeName, pat));
         }
-        return query.OrderBy(t => t.TtType).ThenBy(t => t.InvoiceType).ToListAsync();
+        return query.OrderBy(t => t.TtType).ThenBy(t => t.InvoiceType).AsNoTracking().ToListAsync();
     }
 
     public Task<MstInvoiceType?> GetInvoiceTypeAsync(int id)
@@ -6688,7 +6688,7 @@ public class TvanService(AppDbContext db) : ITvanService
             query = query.Where(t => t.Mst == m || (t.Nnt != null && t.Nnt.Mst == m));
         }
 
-        var list = await query.OrderBy(t => t.TInvoiceCode).ToListAsync();
+        var list = await query.OrderBy(t => t.TInvoiceCode).AsNoTracking().ToListAsync();
         var groups = await db.InvoiceTempGroups.ToListAsync();
         var groupMap = groups.ToDictionary(g => g.InvoiceTGroupCode, StringComparer.OrdinalIgnoreCase);
 
@@ -6727,7 +6727,7 @@ public class TvanService(AppDbContext db) : ITvanService
             var nw = networkId.Trim();
             query = query.Where(i => i.Nnt != null && i.Nnt.Mst == nw);
         }
-        return query.OrderByDescending(i => i.Id).Take(50).ToListAsync();
+        return query.OrderByDescending(i => i.Id).Take(50).AsNoTracking().ToListAsync();
     }
 
     // 10. LoadProductID (Prd_ProductID)
@@ -6749,7 +6749,7 @@ public class TvanService(AppDbContext db) : ITvanService
                 (p.MsSpecName != null && EF.Functions.Like(p.MsSpecName, pat)) ||
                 (p.CustomField1 != null && EF.Functions.Like(p.CustomField1, pat)));
         }
-        return query.OrderBy(p => p.ProductId).ToListAsync();
+        return query.OrderBy(p => p.ProductId).AsNoTracking().ToListAsync();
     }
 
     public Task<PrdProductId?> GetProductIdAsync(int id)
@@ -7267,14 +7267,14 @@ public class TvanService(AppDbContext db) : ITvanService
             licQuery = licQuery.Where(l => l.ParentId == pid);
         }
 
-        var licenses = await licQuery.OrderBy(l => l.Id).ToListAsync();
+        var licenses = await licQuery.OrderBy(l => l.Id).AsNoTracking().ToListAsync();
         var invQuery = db.Invoices.Include(i => i.Nnt).AsQueryable();
         if (!string.IsNullOrWhiteSpace(mst))
         {
             var m = mst.Trim();
             invQuery = invQuery.Where(i => i.Nnt != null && i.Nnt.Mst == m);
         }
-        var invs = await invQuery.ToListAsync();
+        var invs = await invQuery.AsNoTracking().ToListAsync();
         var today = DateTime.Today;
         int qStartMonth = ((today.Month - 1) / 3) * 3 + 1;
         var quarterStart = new DateTime(today.Year, qStartMonth, 1);
@@ -7374,7 +7374,7 @@ public class TvanService(AppDbContext db) : ITvanService
             var pt = prmPrdType.Trim().ToUpperInvariant();
             query = query.Where(p => p.PrmPrdType == pt);
         }
-        return query.OrderBy(p => p.PrmCodeSys).ToListAsync();
+        return query.OrderBy(p => p.PrmCodeSys).AsNoTracking().ToListAsync();
     }
 
     public Task<PrmPromotion?> GetPromotionAsync(int id)

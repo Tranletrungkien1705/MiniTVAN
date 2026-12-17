@@ -277,7 +277,7 @@ public class TurboBWave3Service(AppDbContext db) : ITurboBWave3Service
         if (!string.IsNullOrWhiteSpace(districtName)) q = q.Where(x => EF.Functions.Like(x.DistrictName, $"%{districtName.Trim()}%"));
         if (!string.IsNullOrWhiteSpace(flagActive)) q = q.Where(x => x.FlagActive == flagActive.Trim());
         var total = await q.CountAsync();
-        var items = await q.OrderBy(x => x.ProvinceCode).ThenBy(x => x.DistrictCode).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
+        var items = await q.OrderBy(x => x.ProvinceCode).ThenBy(x => x.DistrictCode).Skip((page - 1) * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         return (items, total);
     }
 
@@ -307,7 +307,7 @@ public class TurboBWave3Service(AppDbContext db) : ITurboBWave3Service
         if (!string.IsNullOrWhiteSpace(govTaxName)) q = q.Where(x => EF.Functions.Like(x.GovTaxName, $"%{govTaxName.Trim()}%"));
         if (!string.IsNullOrWhiteSpace(flagActive)) q = q.Where(x => x.FlagActive == flagActive.Trim());
         var total = await q.CountAsync();
-        var items = await q.OrderBy(x => x.GovTaxID).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
+        var items = await q.OrderBy(x => x.GovTaxID).Skip((page - 1) * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         return (items, total);
     }
 
@@ -338,7 +338,7 @@ public class TurboBWave3Service(AppDbContext db) : ITurboBWave3Service
         if (!string.IsNullOrWhiteSpace(flagactive)) q = q.Where(x => x.FlagActive == flagactive.Trim());
 
         var total = await q.CountAsync();
-        var list = await q.OrderBy(x => x.DLCode).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
+        var list = await q.OrderBy(x => x.DLCode).Skip((page - 1) * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         var provinces = await db.MstProvinces.AsNoTracking().ToDictionaryAsync(p => p.ProvinceCode, p => p.ProvinceName);
         var nntCounts = await db.Nnts.AsNoTracking()
             .Where(n => n.DlCode != null)
@@ -446,7 +446,7 @@ public class TurboBWave3Service(AppDbContext db) : ITurboBWave3Service
         if (!string.IsNullOrWhiteSpace(departmentName)) q = q.Where(x => EF.Functions.Like(x.DepartmentName, $"%{departmentName.Trim()}%"));
         if (!string.IsNullOrWhiteSpace(flagActive)) q = q.Where(x => x.FlagActive == flagActive.Trim());
         var total = await q.CountAsync();
-        var items = await q.OrderBy(x => x.DepartmentCode).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
+        var items = await q.OrderBy(x => x.DepartmentCode).Skip((page - 1) * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         return (items, total);
     }
 
@@ -746,7 +746,7 @@ public class TurboBWave3Service(AppDbContext db) : ITurboBWave3Service
         }
         if (!string.IsNullOrWhiteSpace(flagActive)) q = q.Where(x => x.FlagActive == flagActive.Trim());
         var total = await q.CountAsync();
-        var items = await q.OrderBy(x => x.UserCode).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
+        var items = await q.OrderBy(x => x.UserCode).Skip((page - 1) * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         return (items, total);
     }
 
@@ -776,7 +776,7 @@ public class TurboBWave3Service(AppDbContext db) : ITurboBWave3Service
         }
         if (!string.IsNullOrWhiteSpace(flagActive)) q = q.Where(x => x.FlagActive == flagActive.Trim());
         var total = await q.CountAsync();
-        var items = await q.OrderBy(x => x.GroupCode).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
+        var items = await q.OrderBy(x => x.GroupCode).Skip((page - 1) * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         return (items, total);
     }
 
@@ -812,7 +812,7 @@ public class TurboBWave3Service(AppDbContext db) : ITurboBWave3Service
         }
         if (!string.IsNullOrWhiteSpace(flagActive)) query = query.Where(x => x.FlagActive == flagActive.Trim());
         var total = await query.CountAsync();
-        var items = await query.OrderBy(x => x.ModuleCode).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
+        var items = await query.OrderBy(x => x.ModuleCode).Skip((page - 1) * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         return (items, total);
     }
 

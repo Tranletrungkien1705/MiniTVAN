@@ -51,7 +51,7 @@ public class NetworkProvisioningController(AppDbContext db, INetworkProvisioning
         var ps = Math.Clamp(pageSize, 1, 200);
         var p = Math.Max(1, page);
         var total = await query.CountAsync(ct);
-        var items = await query.OrderByDescending(x => x.Id).Skip((p - 1) * ps).Take(ps).ToListAsync(ct);
+        var items = await query.OrderByDescending(x => x.Id).Skip((p - 1) * ps).Take(ps).AsNoTracking().ToListAsync(ct);
         return Ok(new { ok = true, items, total, page = p, pageSize = ps });
     }
 
@@ -131,7 +131,7 @@ public class NetworkProvisioningController(AppDbContext db, INetworkProvisioning
         var ps = Math.Clamp(pageSize, 1, 200);
         var p = Math.Max(1, page);
         var total = await query.CountAsync(ct);
-        var items = await query.OrderByDescending(x => x.Id).Skip((p - 1) * ps).Take(ps).ToListAsync(ct);
+        var items = await query.OrderByDescending(x => x.Id).Skip((p - 1) * ps).Take(ps).AsNoTracking().ToListAsync(ct);
         return Ok(new { ok = true, items, total, page = p, pageSize = ps });
     }
 
@@ -187,7 +187,7 @@ public class NetworkProvisioningController(AppDbContext db, INetworkProvisioning
         var ps = Math.Clamp(pageSize, 1, 200);
         var p = Math.Max(1, page);
         var total = await query.CountAsync(ct);
-        var items = await query.OrderByDescending(x => x.Id).Skip((p - 1) * ps).Take(ps).ToListAsync(ct);
+        var items = await query.OrderByDescending(x => x.Id).Skip((p - 1) * ps).Take(ps).AsNoTracking().ToListAsync(ct);
         return Ok(new { ok = true, items, total, page = p, pageSize = ps });
     }
 
@@ -222,7 +222,7 @@ public class NetworkProvisioningController(AppDbContext db, INetworkProvisioning
         var ps = Math.Clamp(pageSize, 1, 200);
         var p = Math.Max(1, page);
         var total = await licQ.CountAsync(ct);
-        var items = await licQ.OrderByDescending(x => x.Id).Skip((p - 1) * ps).Take(ps).ToListAsync(ct);
+        var items = await licQ.OrderByDescending(x => x.Id).Skip((p - 1) * ps).Take(ps).AsNoTracking().ToListAsync(ct);
         var userLicenses = await usrQ.OrderByDescending(x => x.Id).Take(50).ToListAsync(ct);
         return Ok(new { ok = true, items, userLicenses, total, page = p, pageSize = ps });
     }
@@ -256,7 +256,7 @@ public class NetworkProvisioningController(AppDbContext db, INetworkProvisioning
         var ps = Math.Clamp(pageSize, 1, 200);
         var p = Math.Max(1, page);
         var total = await query.CountAsync(ct);
-        var items = await query.OrderBy(x => x.SolutionCode).Skip((p - 1) * ps).Take(ps).ToListAsync(ct);
+        var items = await query.OrderBy(x => x.SolutionCode).Skip((p - 1) * ps).Take(ps).AsNoTracking().ToListAsync(ct);
         return Ok(new { ok = true, items, total, page = p, pageSize = ps });
     }
 
@@ -319,7 +319,7 @@ public class NetworkProvisioningController(AppDbContext db, INetworkProvisioning
         var ps = Math.Clamp(pageSize, 1, 200);
         var p = Math.Max(1, page);
         var total = await query.CountAsync(ct);
-        var items = await query.OrderBy(x => x.ObjectCode).Skip((p - 1) * ps).Take(ps).ToListAsync(ct);
+        var items = await query.OrderBy(x => x.ObjectCode).Skip((p - 1) * ps).Take(ps).AsNoTracking().ToListAsync(ct);
         return Ok(new { ok = true, items, total, page = p, pageSize = ps });
     }
 
@@ -356,7 +356,7 @@ public class NetworkProvisioningController(AppDbContext db, INetworkProvisioning
         var ps = Math.Clamp(pageSize, 1, 200);
         var p = Math.Max(1, page);
         var total = await query.CountAsync(ct);
-        var items = await query.OrderBy(x => x.ModuleCode).ThenBy(x => x.ObjectCode).Skip((p - 1) * ps).Take(ps).ToListAsync(ct);
+        var items = await query.OrderBy(x => x.ModuleCode).ThenBy(x => x.ObjectCode).Skip((p - 1) * ps).Take(ps).AsNoTracking().ToListAsync(ct);
         return Ok(new { ok = true, items, total, page = p, pageSize = ps });
     }
 
@@ -398,7 +398,7 @@ public class NetworkProvisioningController(AppDbContext db, INetworkProvisioning
         var ps = Math.Clamp(pageSize, 1, 200);
         var p = Math.Max(1, page);
         var total = await query.CountAsync(ct);
-        var items = await query.OrderBy(x => x.GroupCode).ThenBy(x => x.UserCode).Skip((p - 1) * ps).Take(ps).ToListAsync(ct);
+        var items = await query.OrderBy(x => x.GroupCode).ThenBy(x => x.UserCode).Skip((p - 1) * ps).Take(ps).AsNoTracking().ToListAsync(ct);
         return Ok(new { ok = true, items, total, page = p, pageSize = ps });
     }
 
@@ -492,7 +492,7 @@ public class NetworkProvisioningController(AppDbContext db, INetworkProvisioning
         var ps = Math.Clamp(pageSize, 1, 200);
         var p = Math.Max(1, page);
         var total = await query.CountAsync(ct);
-        var items = await query.OrderBy(x => x.PaymentMethodCode).Skip((p - 1) * ps).Take(ps).ToListAsync(ct);
+        var items = await query.OrderBy(x => x.PaymentMethodCode).Skip((p - 1) * ps).Take(ps).AsNoTracking().ToListAsync(ct);
         return Ok(new { ok = true, items, total, page = p, pageSize = ps });
     }
 

@@ -555,6 +555,6 @@ public static partial class Seeder
             "CREATE TABLE IF NOT EXISTS minitvan.\"InvoiceCellTemplates\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"TemplateKey\" text NOT NULL DEFAULT '', \"DisplayName\" text NOT NULL DEFAULT '', \"FieldBinding\" text NOT NULL DEFAULT '', \"ControlType\" text NOT NULL DEFAULT 'TEXT', \"CssClass\" text NOT NULL DEFAULT 'cell-150', \"DecimalScale\" int NOT NULL DEFAULT 0, \"Support1Vat\" boolean NOT NULL DEFAULT true, \"SupportNvat\" boolean NOT NULL DEFAULT true, \"DisplayOrder\" int NOT NULL DEFAULT 0, \"SampleHtml\" text NULL, \"Description\" text NULL, \"FlagActive\" text NOT NULL DEFAULT '1', \"UpdatedAt\" timestamp NOT NULL DEFAULT now())",
             "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_InvoiceCellTemplates_OrgId_TemplateKey\" ON minitvan.\"InvoiceCellTemplates\" (\"OrgId\", \"TemplateKey\")"
         };
-        foreach (var s in sql) try { await db.Database.ExecuteSqlRawAsync(s); } catch { }
+        foreach (var s in sql) try { await db.Database.ExecuteSqlRawAsync(s); } catch (Exception ex) { Console.Error.WriteLine($"[MiniTVAN] Seeder.Wave9 DDL skipped ({ex.GetType().Name})"); }
     }
 }

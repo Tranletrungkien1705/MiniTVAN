@@ -104,7 +104,7 @@ public class TurboBWave5Service(AppDbContext db) : ITurboBWave5Service
         }
 
         var total = await query.CountAsync();
-        var items = await query.OrderByDescending(x => x.Id).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
+        var items = await query.OrderByDescending(x => x.Id).Skip((page - 1) * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         return (items, total);
     }
 
@@ -315,7 +315,7 @@ public class TurboBWave5Service(AppDbContext db) : ITurboBWave5Service
             .ThenBy(x => x.InvoiceTGroupName)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
         return (items, total);
     }
 
@@ -416,7 +416,7 @@ public class TurboBWave5Service(AppDbContext db) : ITurboBWave5Service
         }
 
         var total = await query.CountAsync();
-        var items = await query.OrderByDescending(x => x.Id).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
+        var items = await query.OrderByDescending(x => x.Id).Skip((page - 1) * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         return (items, total);
     }
 
@@ -552,7 +552,7 @@ public class TurboBWave5Service(AppDbContext db) : ITurboBWave5Service
             var tc = tInvoiceCode.Trim();
             q = q.Where(x => x.TInvoiceCode == tc);
         }
-        return q.OrderBy(x => x.Idx).ThenBy(x => x.Id).ToListAsync();
+        return q.OrderBy(x => x.Idx).ThenBy(x => x.Id).AsNoTracking().ToListAsync();
     }
 
     public Task<List<MstColumnConfig>> GetColumnConfigsAsync(string? tableName = null)
@@ -563,7 +563,7 @@ public class TurboBWave5Service(AppDbContext db) : ITurboBWave5Service
             var tn = tableName.Trim();
             q = q.Where(x => x.TableName == tn);
         }
-        return q.OrderBy(x => x.Id).ToListAsync();
+        return q.OrderBy(x => x.Id).AsNoTracking().ToListAsync();
     }
 
     public async Task<(bool ok, string msg, TempInvoiceSortColumn? item)> UpsertSortColumnAsync(TempInvoiceSortColumnReq req, string actor = "admin")
@@ -920,7 +920,7 @@ public class TurboBWave5Service(AppDbContext db) : ITurboBWave5Service
                 EF.Functions.Like(x.BuyerName, pat) ||
                 EF.Functions.Like(x.No, pat));
         }
-        return await query.OrderByDescending(x => x.Id).Take(30).ToListAsync();
+        return await query.OrderByDescending(x => x.Id).Take(30).AsNoTracking().ToListAsync();
     }
 
     public Task<Invoice?> GetNvatInvoiceAsync(string invoiceCode)

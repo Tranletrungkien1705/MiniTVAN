@@ -229,7 +229,7 @@ public static partial class Seeder
 
         foreach (var s in sql)
         {
-            try { await db.Database.ExecuteSqlRawAsync(s); } catch { }
+            try { await db.Database.ExecuteSqlRawAsync(s); } catch (Exception ex) { Console.Error.WriteLine($"[MiniTVAN] Seeder.TurboBWave3 DDL skipped ({ex.GetType().Name})"); }
         }
     }
 }

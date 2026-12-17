@@ -235,7 +235,7 @@ public class TurboBService(AppDbContext db) : ITurboBService
                 EF.Functions.Like(x.InvoiceNo ?? "", pattern));
         }
 
-        var items = await query.OrderByDescending(x => x.Id).ToListAsync();
+        var items = await query.OrderByDescending(x => x.Id).AsNoTracking().ToListAsync();
         var bslThu = items.Select(x => x.BSLThu).FirstOrDefault(x => !string.IsNullOrWhiteSpace(x)) ?? "0";
         return (true, "OK", items, bslThu);
     }
@@ -331,7 +331,7 @@ public class TurboBService(AppDbContext db) : ITurboBService
                 EF.Functions.Like(u.UserName, pattern) ||
                 EF.Functions.Like(u.EMail ?? "", pattern));
         }
-        return await query.OrderBy(u => u.UserCode).ToListAsync();
+        return await query.OrderBy(u => u.UserCode).AsNoTracking().ToListAsync();
     }
 
     public Task<SysUserAccount?> GetSysUserByCodeAsync(string userCode)
@@ -459,7 +459,7 @@ public class TurboBService(AppDbContext db) : ITurboBService
             var f = flagActive.Trim();
             query = query.Where(o => o.FlagActive == f);
         }
-        return await query.OrderBy(o => o.ObjectType).ThenBy(o => o.ObjectCode).ToListAsync();
+        return await query.OrderBy(o => o.ObjectType).ThenBy(o => o.ObjectCode).AsNoTracking().ToListAsync();
     }
 
     public async Task<(bool ok, string msg, SysObject? obj)> CreateSysObjectAsync(SysObject obj, string actor = "admin")
@@ -571,7 +571,7 @@ public class TurboBService(AppDbContext db) : ITurboBService
             var f = flagActive.Trim();
             query = query.Where(g => g.FlagActive == f);
         }
-        return await query.OrderBy(g => g.GroupCode).ToListAsync();
+        return await query.OrderBy(g => g.GroupCode).AsNoTracking().ToListAsync();
     }
 
     public async Task<(bool ok, string msg, SysGroup? grp)> CreateSysGroupAsync(SysGroup grp, string actor = "admin")
@@ -746,7 +746,7 @@ public class TurboBService(AppDbContext db) : ITurboBService
             var pc = provinceCode.Trim();
             query = query.Where(d => d.ProvinceCode == pc);
         }
-        return await query.OrderBy(d => d.DistrictCode).ToListAsync();
+        return await query.OrderBy(d => d.DistrictCode).AsNoTracking().ToListAsync();
     }
 
     public async Task<(bool ok, string msg, MstDistrict? item)> CreateMstDistrictAsync(MstDistrict item, string actor = "admin")
@@ -808,7 +808,7 @@ public class TurboBService(AppDbContext db) : ITurboBService
             query = query.Where(g => g.ProvinceCode == pc);
         }
 
-        var list = await query.OrderBy(g => g.GovTaxID).ToListAsync();
+        var list = await query.OrderBy(g => g.GovTaxID).AsNoTracking().ToListAsync();
         if (!inSolution) return list;
 
         // BaseController.cs:5600-5616: Distinct theo GovTaxID
@@ -895,7 +895,7 @@ public class TurboBService(AppDbContext db) : ITurboBService
             var m = mst.Trim();
             query = query.Where(x => x.MST == m);
         }
-        var rows = await query.OrderBy(x => x.Month).ThenBy(x => x.FormNo).ThenBy(x => x.Sign).ToListAsync();
+        var rows = await query.OrderBy(x => x.Month).ThenBy(x => x.FormNo).ThenBy(x => x.Sign).AsNoTracking().ToListAsync();
         return (true, "OK", rows);
     }
 

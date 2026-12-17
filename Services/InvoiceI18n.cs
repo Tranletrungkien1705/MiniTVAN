@@ -81,7 +81,11 @@ public static class InvoiceI18n
                 if (map.ContainsKey(key)) map[key] = p.Value.GetString()!;
             }
         }
-        catch { /* SSO unreachable → built-in VI/EN fallback */ }
+        catch (Exception ex)
+        {
+            /* SSO unreachable → built-in VI/EN fallback */
+            Console.Error.WriteLine($"[MiniTVAN] SSO i18n fetch fallback ({ex.GetType().Name})");
+        }
         return map;
     }
 

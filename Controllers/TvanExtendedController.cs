@@ -55,7 +55,7 @@ public class TvanExtendedController(AppDbContext db, ITvanExtendedService extSvc
         var ps = Math.Clamp(pageSize, 1, 200);
         var p = Math.Max(1, page);
         var total = await query.CountAsync(ct);
-        var list = await query.OrderByDescending(x => x.Id).Skip((p - 1) * ps).Take(ps).ToListAsync(ct);
+        var list = await query.OrderByDescending(x => x.Id).Skip((p - 1) * ps).Take(ps).AsNoTracking().ToListAsync(ct);
         var items = list.Select(c => new
         {
             c.Id,
@@ -164,7 +164,7 @@ public class TvanExtendedController(AppDbContext db, ITvanExtendedService extSvc
         var ps = Math.Clamp(pageSize, 1, 200);
         var p = Math.Max(1, page);
         var total = await query.CountAsync(ct);
-        var items = await query.OrderByDescending(x => x.Id).Skip((p - 1) * ps).Take(ps).ToListAsync(ct);
+        var items = await query.OrderByDescending(x => x.Id).Skip((p - 1) * ps).Take(ps).AsNoTracking().ToListAsync(ct);
         return Ok(new { ok = true, items, total, page = p, pageSize = ps });
     }
 
@@ -214,7 +214,7 @@ public class TvanExtendedController(AppDbContext db, ITvanExtendedService extSvc
         var ps = Math.Clamp(pageSize, 1, 200);
         var p = Math.Max(1, page);
         var total = await query.CountAsync(ct);
-        var items = await query.OrderByDescending(x => x.Id).Skip((p - 1) * ps).Take(ps).ToListAsync(ct);
+        var items = await query.OrderByDescending(x => x.Id).Skip((p - 1) * ps).Take(ps).AsNoTracking().ToListAsync(ct);
         return Ok(new { ok = true, items, total, page = p, pageSize = ps });
     }
 
@@ -282,7 +282,7 @@ public class TvanExtendedController(AppDbContext db, ITvanExtendedService extSvc
         var ps = Math.Clamp(pageSize, 1, 200);
         var p = Math.Max(1, page);
         var total = await query.CountAsync(ct);
-        var items = await query.OrderBy(x => x.OrganizationCode).Skip((p - 1) * ps).Take(ps).ToListAsync(ct);
+        var items = await query.OrderBy(x => x.OrganizationCode).Skip((p - 1) * ps).Take(ps).AsNoTracking().ToListAsync(ct);
         return Ok(new { ok = true, items, total, page = p, pageSize = ps });
     }
 
@@ -346,7 +346,7 @@ public class TvanExtendedController(AppDbContext db, ITvanExtendedService extSvc
         var ps = Math.Clamp(pageSize, 1, 200);
         var p = Math.Max(1, page);
         var total = await query.CountAsync(ct);
-        var items = await query.OrderBy(x => x.MST).Skip((p - 1) * ps).Take(ps).ToListAsync(ct);
+        var items = await query.OrderBy(x => x.MST).Skip((p - 1) * ps).Take(ps).AsNoTracking().ToListAsync(ct);
         return Ok(new { ok = true, items, total, page = p, pageSize = ps });
     }
 
@@ -386,7 +386,7 @@ public class TvanExtendedController(AppDbContext db, ITvanExtendedService extSvc
         var ps = Math.Clamp(pageSize, 1, 200);
         var p = Math.Max(1, page);
         var total = await query.CountAsync(ct);
-        var items = await query.OrderBy(x => x.MST).Skip((p - 1) * ps).Take(ps).ToListAsync(ct);
+        var items = await query.OrderBy(x => x.MST).Skip((p - 1) * ps).Take(ps).AsNoTracking().ToListAsync(ct);
         return Ok(new { ok = true, items, total, page = p, pageSize = ps });
     }
 
@@ -427,7 +427,7 @@ public class TvanExtendedController(AppDbContext db, ITvanExtendedService extSvc
         var ps = Math.Clamp(pageSize, 1, 200);
         var p = Math.Max(1, page);
         var total = await query.CountAsync(ct);
-        var items = await query.OrderBy(x => x.TypeCode).Skip((p - 1) * ps).Take(ps).ToListAsync(ct);
+        var items = await query.OrderBy(x => x.TypeCode).Skip((p - 1) * ps).Take(ps).AsNoTracking().ToListAsync(ct);
         return Ok(new { ok = true, items, total, page = p, pageSize = ps });
     }
 
@@ -467,7 +467,7 @@ public class TvanExtendedController(AppDbContext db, ITvanExtendedService extSvc
         var ps = Math.Clamp(pageSize, 1, 200);
         var p = Math.Max(1, page);
         var total = await query.CountAsync(ct);
-        var items = await query.OrderBy(x => x.MessageTypeCode).ThenBy(x => x.MessageTplCode).Skip((p - 1) * ps).Take(ps).ToListAsync(ct);
+        var items = await query.OrderBy(x => x.MessageTypeCode).ThenBy(x => x.MessageTplCode).Skip((p - 1) * ps).Take(ps).AsNoTracking().ToListAsync(ct);
         return Ok(new { ok = true, items, total, page = p, pageSize = ps });
     }
 
@@ -586,7 +586,7 @@ public class TvanExtendedController(AppDbContext db, ITvanExtendedService extSvc
         var ps = Math.Clamp(pageSize, 1, 200);
         var p = Math.Max(1, page);
         var total = await query.CountAsync(ct);
-        var items = await query.OrderBy(x => x.Idx).Skip((p - 1) * ps).Take(ps).ToListAsync(ct);
+        var items = await query.OrderBy(x => x.Idx).Skip((p - 1) * ps).Take(ps).AsNoTracking().ToListAsync(ct);
         return Ok(new { ok = true, items, total, page = p, pageSize = ps });
     }
 
@@ -651,7 +651,7 @@ public class TvanExtendedController(AppDbContext db, ITvanExtendedService extSvc
         var ps = Math.Clamp(pageSize, 1, 200);
         var p = Math.Max(1, page);
         var total = await query.CountAsync(ct);
-        var items = await query.OrderBy(x => x.TInvoiceCode).ThenBy(x => x.Idx).Skip((p - 1) * ps).Take(ps).ToListAsync(ct);
+        var items = await query.OrderBy(x => x.TInvoiceCode).ThenBy(x => x.Idx).Skip((p - 1) * ps).Take(ps).AsNoTracking().ToListAsync(ct);
         return Ok(new { ok = true, items, total, page = p, pageSize = ps });
     }
 
@@ -708,7 +708,7 @@ public class TvanExtendedController(AppDbContext db, ITvanExtendedService extSvc
         var ps = Math.Clamp(pageSize, 1, 200);
         var p = Math.Max(1, page);
         var total = await query.CountAsync(ct);
-        var items = await query.OrderBy(x => x.TableName).ThenBy(x => x.ColumnName).Skip((p - 1) * ps).Take(ps).ToListAsync(ct);
+        var items = await query.OrderBy(x => x.TableName).ThenBy(x => x.ColumnName).Skip((p - 1) * ps).Take(ps).AsNoTracking().ToListAsync(ct);
         return Ok(new { ok = true, items, total, page = p, pageSize = ps });
     }
 
@@ -755,7 +755,7 @@ public class TvanExtendedController(AppDbContext db, ITvanExtendedService extSvc
         var ps = Math.Clamp(pageSize, 1, 200);
         var p = Math.Max(1, page);
         var total = await query.CountAsync(ct);
-        var items = await query.OrderByDescending(x => x.Id).Skip((p - 1) * ps).Take(ps).ToListAsync(ct);
+        var items = await query.OrderByDescending(x => x.Id).Skip((p - 1) * ps).Take(ps).AsNoTracking().ToListAsync(ct);
         return Ok(new { ok = true, items, total, page = p, pageSize = ps });
     }
 
@@ -847,7 +847,7 @@ public class TvanExtendedController(AppDbContext db, ITvanExtendedService extSvc
         var ps = Math.Clamp(pageSize, 1, 200);
         var p = Math.Max(1, page);
         var total = await query.CountAsync(ct);
-        var items = await query.OrderByDescending(x => x.Id).Skip((p - 1) * ps).Take(ps).ToListAsync(ct);
+        var items = await query.OrderByDescending(x => x.Id).Skip((p - 1) * ps).Take(ps).AsNoTracking().ToListAsync(ct);
         return Ok(new { ok = true, items, total, page = p, pageSize = ps });
     }
 

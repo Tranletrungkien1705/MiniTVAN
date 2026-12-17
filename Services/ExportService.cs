@@ -393,7 +393,7 @@ public sealed class ExportService(AppDbContext db, ITvanService tvanSvc) : IExpo
             nntQuery = nntQuery.Where(n => n.Mst == filterMst);
         }
 
-        var invoices = await invQuery.OrderByDescending(i => i.Id).ToListAsync(ct);
+        var invoices = await invQuery.OrderByDescending(i => i.Id).AsNoTracking().ToListAsync(ct);
         var nnts = await nntQuery.OrderBy(n => n.Id).ToListAsync(ct);
 
         var msgQuery = db.Messages.AsNoTracking().AsQueryable();

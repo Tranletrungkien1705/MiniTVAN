@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using MiniTVAN.Data;
+using MiniTVAN.Endpoints;
 using MiniTVAN.Models;
 using MiniTVAN.Services;
 using Serilog;
@@ -267,6 +268,7 @@ app.MapPost("/api/import/invoices", async (List<ImportInvDto> rows, AppDbContext
 });
 
 app.UseVinaCorePlatform();
+app.MapWebhookDlqEndpoints();
 app.MapControllers();
 app.MapVinaSsoAuthEndpoints(o =>
 {

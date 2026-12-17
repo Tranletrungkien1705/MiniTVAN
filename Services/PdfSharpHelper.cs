@@ -108,9 +108,10 @@ public sealed class PdfSharpWriter : IDisposable
             {
                 GlobalFontSettings.FontResolver = new TvanTrueTypeFontResolver();
             }
-            catch (InvalidOperationException)
+            catch (InvalidOperationException ex)
             {
                 // Keep existing locked font resolver.
+                Console.Error.WriteLine($"[MiniTVAN] FontResolver already initialized ({ex.GetType().Name})");
             }
             _fontResolverInitialized = true;
         }

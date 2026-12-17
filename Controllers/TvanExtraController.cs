@@ -79,7 +79,7 @@ public class TvanExtraController(
         var ps = Math.Clamp(pageSize, 1, 200);
         var p = Math.Max(1, page);
         var total = await query.CountAsync(ct);
-        var list = await query.OrderByDescending(x => x.Id).Skip((p - 1) * ps).Take(ps).ToListAsync(ct);
+        var list = await query.OrderByDescending(x => x.Id).Skip((p - 1) * ps).Take(ps).AsNoTracking().ToListAsync(ct);
         var items = list.Select(c => new
         {
             c.Id,
@@ -218,7 +218,7 @@ public class TvanExtraController(
         var ps = Math.Clamp(pageSize, 1, 200);
         var p = Math.Max(1, page);
         var total = await query.CountAsync(ct);
-        var items = await query.OrderByDescending(x => x.Id).Skip((p - 1) * ps).Take(ps).ToListAsync(ct);
+        var items = await query.OrderByDescending(x => x.Id).Skip((p - 1) * ps).Take(ps).AsNoTracking().ToListAsync(ct);
         return Ok(new { ok = true, items, total, page = p, pageSize = ps });
     }
 
@@ -303,7 +303,7 @@ public class TvanExtraController(
         var ps = Math.Clamp(pageSize, 1, 200);
         var p = Math.Max(1, page);
         var total = await query.CountAsync(ct);
-        var items = await query.OrderByDescending(x => x.Id).Skip((p - 1) * ps).Take(ps).ToListAsync(ct);
+        var items = await query.OrderByDescending(x => x.Id).Skip((p - 1) * ps).Take(ps).AsNoTracking().ToListAsync(ct);
         return Ok(new { ok = true, items, total, page = p, pageSize = ps });
     }
 
@@ -409,7 +409,7 @@ public class TvanExtraController(
         var ps = Math.Clamp(pageSize, 1, 200);
         var p = Math.Max(1, page);
         var total = await query.CountAsync(ct);
-        var items = await query.OrderByDescending(x => x.Id).Skip((p - 1) * ps).Take(ps).ToListAsync(ct);
+        var items = await query.OrderByDescending(x => x.Id).Skip((p - 1) * ps).Take(ps).AsNoTracking().ToListAsync(ct);
         return Ok(new { ok = true, items, total, page = p, pageSize = ps });
     }
 
@@ -490,7 +490,7 @@ public class TvanExtraController(
         var ps = Math.Clamp(pageSize, 1, 200);
         var p = Math.Max(1, page);
         var total = await query.CountAsync(ct);
-        var networks = await query.OrderByDescending(x => x.Id).Skip((p - 1) * ps).Take(ps).ToListAsync(ct);
+        var networks = await query.OrderByDescending(x => x.Id).Skip((p - 1) * ps).Take(ps).AsNoTracking().ToListAsync(ct);
         var jobs = await db.NetworkProvisionJobs.AsNoTracking().OrderByDescending(j => j.Id).Take(50).ToListAsync(ct);
 
         var items = networks.Select(n =>

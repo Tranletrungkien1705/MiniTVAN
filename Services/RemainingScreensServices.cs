@@ -115,7 +115,7 @@ public class MediaAssetService(AppDbContext db) : IMediaAssetService
                 (x.Description != null && EF.Functions.Like(x.Description, pat)));
         }
         var total = await query.CountAsync();
-        var items = await query.OrderByDescending(x => x.Id).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
+        var items = await query.OrderByDescending(x => x.Id).Skip((page - 1) * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         return (items, total);
     }
 
@@ -266,7 +266,7 @@ public class EmailTemplateDesignService(AppDbContext db) : IEmailTemplateDesignS
                 EF.Functions.Like(x.TemplateName, pat) ||
                 EF.Functions.Like(x.Subject, pat));
         }
-        return await query.OrderBy(x => x.Id).ToListAsync();
+        return await query.OrderBy(x => x.Id).AsNoTracking().ToListAsync();
     }
 
     /// <inheritdoc />
@@ -598,7 +598,7 @@ public class InvoiceCellTemplateService(AppDbContext db) : IInvoiceCellTemplateS
                 EF.Functions.Like(x.DisplayName, pat) ||
                 EF.Functions.Like(x.FieldBinding, pat));
         }
-        return await query.OrderBy(x => x.DisplayOrder).ThenBy(x => x.Id).ToListAsync();
+        return await query.OrderBy(x => x.DisplayOrder).ThenBy(x => x.Id).AsNoTracking().ToListAsync();
     }
 
     /// <inheritdoc />

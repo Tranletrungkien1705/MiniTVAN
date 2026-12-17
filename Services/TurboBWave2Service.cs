@@ -203,7 +203,7 @@ public class TurboBWave2Service(AppDbContext db) : ITurboBWave2Service
             query = query.Where(n => EF.Functions.Like(n.ContactPhone ?? "", p) || EF.Functions.Like(n.NntMobile ?? "", p));
         }
 
-        var nnts = await query.OrderBy(n => n.Mst).ToListAsync();
+        var nnts = await query.OrderBy(n => n.Mst).AsNoTracking().ToListAsync();
         var districtMap = await db.MstDistricts
             .GroupBy(d => d.DistrictCode)
             .Select(g => new { Code = g.Key, Name = g.First().DistrictName })
@@ -234,7 +234,7 @@ public class TurboBWave2Service(AppDbContext db) : ITurboBWave2Service
             n.RegisterStatus ?? ""
         )).ToList();
 
-        var dealers = await db.MstDealers.Where(d => d.FlagActive == "1").OrderBy(d => d.DLCode).ToListAsync();
+        var dealers = await db.MstDealers.AsNoTracking().Where(d => d.FlagActive == "1").OrderBy(d => d.DLCode).ToListAsync();
         return (rows, dealers);
     }
 
@@ -270,7 +270,7 @@ public class TurboBWave2Service(AppDbContext db) : ITurboBWave2Service
             var m = mst.Trim();
             q = q.Where(x => x.MST == m);
         }
-        return await q.OrderByDescending(x => x.Id).ToListAsync();
+        return await q.OrderByDescending(x => x.Id).AsNoTracking().ToListAsync();
     }
 
     public Task<NntServiceStopRequest?> GetStopRequestByIdAsync(int id)
@@ -441,7 +441,7 @@ public class TurboBWave2Service(AppDbContext db) : ITurboBWave2Service
             var o = orgId.Trim();
             q = q.Where(x => x.NntOrgID == o);
         }
-        return await q.OrderByDescending(x => x.Id).ToListAsync();
+        return await q.OrderByDescending(x => x.Id).AsNoTracking().ToListAsync();
     }
 
     public Task<MstGuiTongHopInfo?> GetGuiTongHopInfoByIdAsync(int id)
@@ -498,7 +498,7 @@ public class TurboBWave2Service(AppDbContext db) : ITurboBWave2Service
         var menus = await db.SysObjects
             .Where(o => o.ObjectType == "MENU" && o.FlagActive == "1")
             .OrderBy(o => o.ObjectCode)
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
 
         var selected = string.IsNullOrWhiteSpace(objectCode)
             ? (menus.FirstOrDefault()?.ObjectCode ?? "")
@@ -509,7 +509,7 @@ public class TurboBWave2Service(AppDbContext db) : ITurboBWave2Service
             : await db.SysAccesses
                 .Where(a => a.ObjectCode == selected)
                 .OrderBy(a => a.GroupCode)
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
 
         return (menus, selected, accesses);
     }
@@ -572,7 +572,7 @@ public class TurboBWave2Service(AppDbContext db) : ITurboBWave2Service
             var nt = notifyType.Trim();
             ntQuery = ntQuery.Where(x => x.NotifyType == nt);
         }
-        var notifyTypes = await ntQuery.OrderBy(x => x.Id).ToListAsync();
+        var notifyTypes = await ntQuery.OrderBy(x => x.Id).AsNoTracking().ToListAsync();
 
         var userQuery = db.MstManageNotifies.AsQueryable();
         if (!string.IsNullOrWhiteSpace(qUser))
@@ -580,7 +580,7 @@ public class TurboBWave2Service(AppDbContext db) : ITurboBWave2Service
             var p = $"%{qUser.Trim()}%";
             userQuery = userQuery.Where(u => EF.Functions.Like(u.UserCode, p) || EF.Functions.Like(u.UserName, p));
         }
-        var users = await userQuery.OrderBy(u => u.UserCode).ToListAsync();
+        var users = await userQuery.OrderBy(u => u.UserCode).AsNoTracking().ToListAsync();
 
         var userCodes = users.Select(u => u.UserCode).ToList();
         var mappings = await db.MapUserInNotifyTypes
@@ -681,7 +681,7 @@ public class TurboBWave2Service(AppDbContext db) : ITurboBWave2Service
             var p = $"%{q.Trim()}%";
             query = query.Where(x => EF.Functions.Like(x.NotifyNo, p) || EF.Functions.Like(x.NnNotifyDesc, p));
         }
-        return await query.OrderByDescending(x => x.Id).ToListAsync();
+        return await query.OrderByDescending(x => x.Id).AsNoTracking().ToListAsync();
     }
 
     public Task<NotifyNotifyDtl?> GetNotifyDtlByIdAsync(int id)
@@ -841,7 +841,7 @@ public class TurboBWave2Service(AppDbContext db) : ITurboBWave2Service
     // ===== 12. Dashboard/DashboardSummary =====
     public async Task<(List<RptInvoiceForDashboard> rows, RptInvoiceForDashboard? licenseRow, List<Nnt> nnts)> GetDashboardSummaryAsync(string? mst = null)
     {
-        var nnts = await db.Nnts.OrderBy(n => n.Mst).ToListAsync();
+        var nnts = await db.Nnts.AsNoTracking().OrderBy(n => n.Mst).ToListAsync();
         var targetMst = string.IsNullOrWhiteSpace(mst)
             ? (nnts.FirstOrDefault()?.Mst ?? "0101243150")
             : mst.Trim();
@@ -849,7 +849,7 @@ public class TurboBWave2Service(AppDbContext db) : ITurboBWave2Service
         var rows = await db.RptInvoiceForDashboards
             .Where(r => r.MST == targetMst)
             .OrderBy(r => r.Id)
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
 
         // Nếu MST chưa có dòng trong RptInvoiceForDashboards thì tổng hợp trực tiếp từ bảng Invoices
         if (rows.Count == 0)
@@ -857,7 +857,7 @@ public class TurboBWave2Service(AppDbContext db) : ITurboBWave2Service
             var nnt = nnts.FirstOrDefault(n => n.Mst == targetMst);
             var nntId = nnt?.Id ?? 0;
             var invs = nntId > 0
-                ? await db.Invoices.Where(i => i.NntId == nntId).ToListAsync()
+                ? await db.Invoices.AsNoTracking().Where(i => i.NntId == nntId).ToListAsync()
                 : new List<Invoice>();
 
             var today = DateTime.Today;

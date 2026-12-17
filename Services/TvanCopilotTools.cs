@@ -106,7 +106,7 @@ public sealed class TvanCheckCqtTransmissionStatusTool(IServiceScopeFactory scop
             q = q.Where(x => x.Mst.Contains(mst));
         }
 
-        var items = await q.Take(10).ToListAsync(ct);
+        var items = await q.Take(10).AsNoTracking().ToListAsync(ct);
         var accepted = await db.TvanTransmissionQueue.AsNoTracking().CountAsync(x => x.Status == "ACCEPTED", ct);
         var pendingRetry = await db.TvanTransmissionQueue.AsNoTracking().CountAsync(x => x.Status == "RETRY_SCHEDULED" || x.Status == "FAILED" || x.ResponseCode == "204", ct);
         var totalInvoices = await db.Invoices.AsNoTracking().CountAsync(ct);

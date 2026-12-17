@@ -90,7 +90,7 @@ public class ApiV1RemainingController(
                 m.Text,
                 m.CreatedAt
             })
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
 
         return Ok(new { ok = true, monthly, byNnt, statusCounts, recentMessages = recentMsgs });
     }

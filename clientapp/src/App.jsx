@@ -47,6 +47,7 @@ import ScreensDirectoryPage from './pages/ScreensDirectoryPage'
 import HiloInspectorPage from './pages/HiloInspectorPage'
 import LegalDocsPage from './pages/LegalDocsPage'
 import NetworkProvisioningPage from './pages/NetworkProvisioningPage'
+import WebhookDlqPage from './pages/WebhookDlqPage'
 import { TVAN_SCREENS_MANIFEST } from './data/screensManifest'
 
 const TOTAL_MANIFEST_SCREENS = TVAN_SCREENS_MANIFEST.length
@@ -92,6 +93,7 @@ const OVERVIEW_PROCESS_TIERS = [
       { to: '/catalog/log-truyen-nhan', label: 'Nhật ký truyền nhận', icon: 'chart' },
       { to: '/catalog/td400', label: 'Thông điệp gửi đi', icon: 'shield' },
       { to: '/hilo-inspector?code=204', label: 'Phản hồi lỗi & gửi lại', icon: 'shield' },
+      { to: '/webhook-dlq', label: 'Sổ Webhook & DLQ', icon: 'shield' },
       { to: '/legal-docs', label: 'Biên bản & Văn bản pháp lý', icon: 'order', count: 4 },
     ],
   },
@@ -280,12 +282,14 @@ const MODULE_DEFS = [
         title: '4. Phản hồi lỗi & Nhật ký Cơ quan thuế',
         items: [
           { to: '/hilo-inspector?code=204', label: 'Xử lý lỗi phản hồi & gửi lại', icon: 'shield' },
+          { to: '/webhook-dlq', label: 'Sổ Webhook & DLQ', icon: 'shield' },
           catItem('log-truyen-nhan', 'chart'),
         ].filter(Boolean),
       },
     ],
     items: [
       { to: '/hilo-inspector', label: 'Hàng đợi gửi/nhận Cơ quan thuế', icon: 'shield' },
+      { to: '/webhook-dlq', label: 'Sổ Webhook & DLQ', icon: 'shield' },
       { to: '/network-provisioning', label: 'Cấp phát mạng lưới & Đối tác', icon: 'layers' },
       catItem('input-invoices', 'order'),
       catItem('dms-invoices', 'warehouse'),
@@ -847,6 +851,7 @@ export default function App() {
             <Route path="/screens-directory" element={<ScreensDirectoryPage />} />
             <Route path="/legal-docs" element={<LegalDocsPage />} />
             <Route path="/network-provisioning" element={<NetworkProvisioningPage />} />
+            <Route path="/webhook-dlq" element={<WebhookDlqPage />} />
             <Route path="/catalog/:moduleId" element={<GenericModulePage />} />
             <Route path="*" element={<DashboardPage />} />
           </Route>
