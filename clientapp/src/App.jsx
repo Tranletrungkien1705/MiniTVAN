@@ -389,11 +389,11 @@ const MODULE_DEFS = [
 
 /** Chỉ các màn hình dạng bảng/báo cáo/chứng từ mới được hiển thị thanh Xuất Excel / PDF. */
 const EXPORT_ROUTE_PREFIXES = [
-  '/invoices', '/nnts', '/temp-invoices', '/reports', '/master-catalog', '/catalog', '/legal-docs',
-  '/recurring-billing', '/webhook-dlq', '/dlq-inspector',
+  '/', '/invoices', '/nnts', '/temp-invoices', '/reports', '/master-catalog', '/catalog', '/legal-docs',
+  '/recurring-billing', '/webhook-dlq', '/dlq-inspector', '/hilo-inspector', '/email-templates', '/file-manager',
 ]
 function isExportRoute(pathname) {
-  return EXPORT_ROUTE_PREFIXES.some(p => pathname === p || pathname.startsWith(`${p}/`))
+  return EXPORT_ROUTE_PREFIXES.some(p => p === '/' ? pathname === '/' : (pathname === p || pathname.startsWith(`${p}/`)))
 }
 
 function matchItem(item, pathname) {

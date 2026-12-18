@@ -2222,18 +2222,20 @@ public class ApiV1Controller(ITvanService svc, ICache cache, ITenantContext tena
     [HttpGet("tvan/hilo-queue")]
     public async Task<IActionResult> GetHiloQueue([FromQuery] string? status = null, [FromQuery] string? responseCode = null)
     {
+        var hasFilter = !string.IsNullOrWhiteSpace(status) || !string.IsNullOrWhiteSpace(responseCode);
         var items = await svc.GetHiloQueueAsync(status, responseCode);
+        var allItems = hasFilter ? await svc.GetHiloQueueAsync(null, null) : items;
         return Ok(new
         {
             ok = true,
             total = items.Count,
             summary = new
             {
-                accepted202 = items.Count(x => x.ResponseCode == "202" && x.Status == "ACCEPTED"),
-                accepted203 = items.Count(x => x.ResponseCode == "203" && x.Status == "ACCEPTED"),
-                rejected204 = items.Count(x => x.ResponseCode == "204"),
-                notice301 = items.Count(x => x.ResponseCode == "301"),
-                retryPending = items.Count(x => x.Status is "QUEUED" or "RETRY_SCHEDULED")
+                accepted202 = allItems.Count(x => x.ResponseCode == "202" && x.Status == "ACCEPTED"),
+                accepted203 = allItems.Count(x => x.ResponseCode == "203" && x.Status == "ACCEPTED"),
+                rejected204 = allItems.Count(x => x.ResponseCode == "204"),
+                notice301 = allItems.Count(x => x.ResponseCode == "301"),
+                retryPending = allItems.Count(x => x.Status is "QUEUED" or "RETRY_SCHEDULED")
             },
             items
         });

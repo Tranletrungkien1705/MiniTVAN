@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { api, buildTableExportPayload, downloadCsvRows } from '../api'
 import { CATALOG_REGISTRY } from '../data/catalogRegistry'
@@ -67,22 +67,45 @@ export default function GenericModulePage() {
 
   const flash = (ok, text) => { setMsg({ ok, text }); if (ok) setTimeout(() => setMsg(null), 4000) }
 
-  useEffect(() => {
-    setPage(1); setFilters({}); setMsg(null); setEditModal(null); setDetailRow(null)
-  }, [mod?.id])
+  const prevModIdRef = useRef(null)
+  const reqSeqRef = useRef(0)
 
   const load = async (p = page, f = filters) => {
     if (!mod) return
+    const seq = ++reqSeqRef.current
     setLoading(true)
     try {
       const lp = mod.listPath || mod.path
       const r = await api.list(lp, { ...f, page: p, pageSize: 15 })
+      if (seq !== reqSeqRef.current) return
       setRows(r.items); setTotal(r.total)
-    } catch (e) { flash(false, e.message); setRows([]); setTotal(0) }
-    finally { setLoading(false) }
+    } catch (e) {
+      if (seq !== reqSeqRef.current) return
+      flash(false, e.message); setRows([]); setTotal(0)
+    }
+    finally {
+      if (seq === reqSeqRef.current) setLoading(false)
+    }
   }
 
-  useEffect(() => { load(page, filters) }, [mod?.id, page])
+  useEffect(() => {
+    if (prevModIdRef.current !== mod?.id) {
+      prevModIdRef.current = mod?.id
+      setFilters({})
+      setRows([])
+      setTotal(0)
+      setMsg(null)
+      setEditModal(null)
+      setDetailRow(null)
+      if (page !== 1) {
+        setPage(1)
+      } else {
+        load(1, {})
+      }
+      return
+    }
+    load(page, filters)
+  }, [mod?.id, page])
 
   const displayRows = useMemo(() => {
     if (rows.length <= 15) return rows
