@@ -1,10 +1,11 @@
-using System.Data.Common;
+using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
 using MiniTVAN.Data;
-using Npgsql;
+using MiniTVAN.Models;
+using VinaCore.Core.Security;
 
 namespace MiniTVAN.Endpoints;
 
@@ -12,30 +13,62 @@ public static class WebhookDlqEndpoints
 {
     private const string AppCode = "MiniTVAN";
     private const string DefaultSecretFallback = "whsec_vinatvan_cqt_hmac_2026";
-    private const string SecretHint = "whsec_tvan_••••2026";
     private static readonly JsonSerializerOptions JsonOpts = new(JsonSerializerDefaults.Web);
     private static readonly SemaphoreSlim InitGate = new(1, 1);
     private static readonly HashSet<string> InitializedDbs = new(StringComparer.Ordinal);
 
     public static IEndpointRouteBuilder MapWebhookDlqEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        var group = endpoints.MapGroup("/api/v1/webhook-dlq").WithTags("Webhook DLQ & HMAC");
+        var dlqGroup = endpoints.MapGroup("/api/v1/webhook-dlq").WithTags("Webhook DLQ & HMAC");
+        dlqGroup.MapGet("", ListDeliveriesHandler);
+        dlqGroup.MapPost("/verify-hmac", VerifyHmacHandler);
+        dlqGroup.MapPost("/{id}/replay", ReplaySingleHandler);
+        dlqGroup.MapPost("/batch-replay", ReplayBatchHandler);
 
-        group.MapGet("", async (
-            IConfiguration cfg,
-            string? q,
-            string? status,
-            string? eventType,
-            CancellationToken ct) =>
+        var webhooksGroup = endpoints.MapGroup("/api/v1/webhooks").WithTags("Webhooks & DLQ Inspector");
+        webhooksGroup.MapGet("/deliveries", ListDeliveriesHandler);
+        webhooksGroup.MapGet("/deliveries/{id}", GetDeliveryDetailHandler);
+        webhooksGroup.MapPost("/deliveries/{id}/replay", ReplaySingleHandler);
+        webhooksGroup.MapPost("/dlq/replay-batch", ReplayBatchHandler);
+        webhooksGroup.MapPost("/verify-hmac", VerifyHmacHandler);
+        webhooksGroup.MapGet("/endpoints", ListEndpointsHandler);
+        webhooksGroup.MapPost("/endpoints", CreateEndpointHandler);
+        webhooksGroup.MapPost("/endpoints/{id}/test-ping", TestPingEndpointHandler);
+
+        return endpoints;
+    }
+
+    private static async Task<IResult> ListDeliveriesHandler(
+        HttpContext http,
+        IConfiguration cfg,
+        string? q,
+        string? status,
+        string? eventType,
+        string? endpointId,
+        bool? dlqOnly,
+        CancellationToken ct)
+    {
+        var (db, ownsDb) = await ResolveDbAsync(http, cfg, ct);
+        try
         {
-            var (connStr, isPg) = ResolveConnection(cfg);
-            await EnsureTableAndSeedAsync(connStr, isPg, ct);
+            var all = await db.WebhookDeliveries
+                .AsNoTracking()
+                .Where(x => x.AppCode == AppCode)
+                .OrderByDescending(x => x.LastAttemptAtUtc)
+                .ToListAsync(ct);
 
-            await using var conn = OpenConnection(connStr, isPg);
-            await conn.OpenAsync(ct);
+            var endpointsList = await db.WebhookEndpoints
+                .AsNoTracking()
+                .Where(x => x.AppCode == AppCode)
+                .OrderBy(x => x.EndpointCode)
+                .ToListAsync(ct);
 
-            var all = await QueryAllAsync(conn, ct);
-            var filtered = FilterDeliveries(all, q, status, eventType);
+            var deadLetters = await db.WebhookDeadLetters
+                .AsNoTracking()
+                .OrderByDescending(x => x.MovedToDlqAtUtc)
+                .ToListAsync(ct);
+
+            var filtered = FilterDeliveries(all, q, status, eventType, endpointId, dlqOnly ?? false);
 
             var delivered = all.Count(x => x.Status == "Delivered");
             var retrying = all.Count(x => x.Status == "Retrying");
@@ -47,6 +80,8 @@ public static class WebhookDlqEndpoints
             {
                 appCode = AppCode,
                 items = filtered,
+                endpoints = endpointsList,
+                deadLetters,
                 total = filtered.Count,
                 summary = new
                 {
@@ -54,56 +89,128 @@ public static class WebhookDlqEndpoints
                     delivered,
                     retrying,
                     dlqFailed,
+                    openDeadLetters = deadLetters.Count(d => d.Status == "OPEN"),
                     avgLatencyMs = avgLatency,
-                    successRatePct = successRate
+                    successRatePct = successRate,
+                    activeEndpoints = endpointsList.Count(e => e.Status == "ACTIVE"),
+                    degradedEndpoints = endpointsList.Count(e => e.Status != "ACTIVE")
                 },
                 eventTypes = all.Select(x => x.EventType).Distinct().OrderBy(x => x).ToArray(),
                 defaultSecret = ResolveSigningSecret()
             });
-        });
-
-        group.MapPost("/verify-hmac", (VerifyHmacRequest req) =>
+        }
+        finally
         {
-            var payload = req.Payload ?? string.Empty;
-            var secret = string.IsNullOrWhiteSpace(req.Secret) ? ResolveSigningSecret() : req.Secret.Trim();
-            var provided = (req.Signature ?? string.Empty).Trim();
+            if (ownsDb) await db.DisposeAsync();
+        }
+    }
 
-            var computedHex = ComputeHmacSha256Hex(payload, secret);
-            var computedHeader = $"sha256={computedHex}";
-            var normalizedProvided = provided.StartsWith("sha256=", StringComparison.OrdinalIgnoreCase)
-                ? provided["sha256=".Length..].Trim()
-                : provided;
+    private static async Task<IResult> GetDeliveryDetailHandler(
+        string id,
+        HttpContext http,
+        IConfiguration cfg,
+        CancellationToken ct)
+    {
+        var (db, ownsDb) = await ResolveDbAsync(http, cfg, ct);
+        try
+        {
+            var item = await db.WebhookDeliveries
+                .AsNoTracking()
+                .FirstOrDefaultAsync(x => x.Id == id && x.AppCode == AppCode, ct);
+            if (item is null)
+                return Results.NotFound(new { error = $"Không tìm thấy bản ghi webhook '{id}'." });
 
-            var valid = ConstantTimeHexEquals(computedHex, normalizedProvided);
+            var attempts = await db.WebhookDeliveryAttempts
+                .AsNoTracking()
+                .Where(a => a.DeliveryId == id)
+                .OrderByDescending(a => a.AttemptNo)
+                .ThenByDescending(a => a.Id)
+                .ToListAsync(ct);
+
+            var deadLetter = await db.WebhookDeadLetters
+                .AsNoTracking()
+                .FirstOrDefaultAsync(d => d.DeliveryId == id, ct);
+
+            WebhookEndpoint? endpoint = null;
+            if (!string.IsNullOrWhiteSpace(item.EndpointId))
+            {
+                endpoint = await db.WebhookEndpoints
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(e => e.Id == item.EndpointId, ct);
+            }
+
+            var secret = !string.IsNullOrWhiteSpace(endpoint?.SigningSecret)
+                ? endpoint.SigningSecret
+                : ResolveSigningSecret();
+            var expectedHeader = $"sha256={ComputeHmacSha256Hex(item.RequestPayloadJson, secret)}";
+            var providedClean = item.SignatureHeader.StartsWith("sha256=", StringComparison.OrdinalIgnoreCase)
+                ? item.SignatureHeader["sha256=".Length..].Trim()
+                : item.SignatureHeader.Trim();
+            var expectedClean = expectedHeader["sha256=".Length..];
+            var hmacValid = ConstantTimeHexEquals(expectedClean, providedClean);
+
             return Results.Ok(new
             {
-                valid,
-                algorithm = "HMAC-SHA256",
-                headerName = "X-VinaCore-Signature",
-                computedSignature = computedHeader,
-                providedSignature = provided,
-                payloadBytes = Encoding.UTF8.GetByteCount(payload),
-                verifiedAtUtc = DateTime.UtcNow.ToString("O"),
-                message = valid
-                    ? "Chữ ký HMAC-SHA256 hợp lệ — toàn vẹn dữ liệu được xác thực."
-                    : "Chữ ký HMAC-SHA256 không khớp — payload đã bị sửa đổi hoặc sai khóa bí mật."
+                item,
+                attempts,
+                deadLetter,
+                endpoint,
+                hmac = new
+                {
+                    valid = hmacValid,
+                    algorithm = "HMAC-SHA256",
+                    headerName = "X-VinaCore-Signature",
+                    providedSignature = item.SignatureHeader,
+                    expectedSignature = expectedHeader
+                }
             });
-        });
-
-        group.MapPost("/{id}/replay", async (
-            string id,
-            ReplayWebhookRequest? req,
-            IConfiguration cfg,
-            HttpContext http,
-            CancellationToken ct) =>
+        }
+        finally
         {
-            var (connStr, isPg) = ResolveConnection(cfg);
-            await EnsureTableAndSeedAsync(connStr, isPg, ct);
+            if (ownsDb) await db.DisposeAsync();
+        }
+    }
 
-            await using var conn = OpenConnection(connStr, isPg);
-            await conn.OpenAsync(ct);
+    private static IResult VerifyHmacHandler(VerifyHmacRequest req)
+    {
+        var payload = req.Payload ?? string.Empty;
+        var secret = string.IsNullOrWhiteSpace(req.Secret) ? ResolveSigningSecret() : req.Secret.Trim();
+        var provided = (req.Signature ?? string.Empty).Trim();
 
-            var existing = await GetByIdAsync(conn, id, ct);
+        var computedHex = ComputeHmacSha256Hex(payload, secret);
+        var computedHeader = $"sha256={computedHex}";
+        var normalizedProvided = provided.StartsWith("sha256=", StringComparison.OrdinalIgnoreCase)
+            ? provided["sha256=".Length..].Trim()
+            : provided;
+
+        var valid = ConstantTimeHexEquals(computedHex, normalizedProvided);
+        return Results.Ok(new
+        {
+            valid,
+            algorithm = "HMAC-SHA256",
+            headerName = "X-VinaCore-Signature",
+            computedSignature = computedHeader,
+            providedSignature = provided,
+            payloadBytes = Encoding.UTF8.GetByteCount(payload),
+            verifiedAtUtc = DateTime.UtcNow.ToString("O"),
+            message = valid
+                ? "Chữ ký HMAC-SHA256 hợp lệ — toàn vẹn dữ liệu được xác thực."
+                : "Chữ ký HMAC-SHA256 không khớp — payload đã bị sửa đổi hoặc sai khóa bí mật."
+        });
+    }
+
+    private static async Task<IResult> ReplaySingleHandler(
+        string id,
+        ReplayWebhookRequest? req,
+        IConfiguration cfg,
+        HttpContext http,
+        CancellationToken ct)
+    {
+        var (db, ownsDb) = await ResolveDbAsync(http, cfg, ct);
+        try
+        {
+            var existing = await db.WebhookDeliveries
+                .FirstOrDefaultAsync(x => x.Id == id && x.AppCode == AppCode, ct);
             if (existing is null)
                 return Results.NotFound(new { error = $"Không tìm thấy bản ghi webhook '{id}'." });
 
@@ -111,56 +218,112 @@ public static class WebhookDlqEndpoints
             var secret = string.IsNullOrWhiteSpace(req?.Secret) ? ResolveSigningSecret() : req!.Secret!.Trim();
             var note = string.IsNullOrWhiteSpace(req?.Note) ? "Phát lại thủ công từ Sổ Webhook & DLQ" : req!.Note!.Trim();
 
-            var (updated, beforeSnap, afterSnap) = ApplyReplayState(existing, secret, actor, note);
-            await UpdateDeliveryAsync(conn, null, updated, ct);
+            var (beforeSnap, afterSnap, attempt) = ApplyReplayStateInPlace(existing, secret, actor, note);
+            db.WebhookDeliveryAttempts.Add(attempt);
+
+            var deadLetter = await db.WebhookDeadLetters.FirstOrDefaultAsync(d => d.DeliveryId == id, ct);
+            if (deadLetter != null)
+            {
+                deadLetter.Status = "REPLAYED";
+                deadLetter.RetryCount = existing.RetryCount;
+                deadLetter.ReplayedAtUtc = existing.ReplayedAtUtc;
+                deadLetter.ReplayedBy = actor;
+                deadLetter.ResolutionNote = note;
+            }
+
+            if (!string.IsNullOrWhiteSpace(existing.EndpointId))
+            {
+                var ep = await db.WebhookEndpoints.FirstOrDefaultAsync(e => e.Id == existing.EndpointId, ct);
+                if (ep != null)
+                {
+                    ep.Status = "ACTIVE";
+                    ep.LastPingStatus = 200;
+                    ep.LastPingLatencyMs = existing.LatencyMs;
+                    ep.LastPingAtUtc = existing.ReplayedAtUtc;
+                    ep.LastPingMessage = $"Phát lại thành công {existing.DeliveryCode} (HTTP 200)";
+                }
+            }
+
+            await db.SaveChangesAsync(ct);
 
             return Results.Ok(new
             {
                 ok = true,
-                item = updated,
+                item = existing,
+                attempt,
+                deadLetter,
                 diff = new { before = beforeSnap, after = afterSnap },
-                message = $"Đã phát lại thành công {updated.DeliveryCode} ({existing.Status} → {updated.Status}, HTTP 200)."
+                message = $"Đã phát lại thành công {existing.DeliveryCode} ({beforeSnap["status"]} → {existing.Status}, HTTP 200)."
             });
-        });
+        }
+        finally
+        {
+            if (ownsDb) await db.DisposeAsync();
+        }
+    }
 
-        group.MapPost("/batch-replay", async (
-            BatchReplayWebhookRequest req,
-            IConfiguration cfg,
-            HttpContext http,
-            CancellationToken ct) =>
+    private static async Task<IResult> ReplayBatchHandler(
+        BatchReplayWebhookRequest req,
+        IConfiguration cfg,
+        HttpContext http,
+        CancellationToken ct)
+    {
+        var (db, ownsDb) = await ResolveDbAsync(http, cfg, ct);
+        try
         {
             var ids = (req.Ids ?? []).Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x.Trim()).Distinct().ToList();
+            if (ids.Count == 0 && req.ReplayAllDlq == true)
+            {
+                ids = await db.WebhookDeliveries
+                    .AsNoTracking()
+                    .Where(x => x.AppCode == AppCode && x.Status == "DLQ_Failed")
+                    .Select(x => x.Id)
+                    .ToListAsync(ct);
+            }
+
             if (ids.Count == 0)
                 return Results.BadRequest(new { error = "Cần chọn ít nhất 1 bản ghi webhook để phát lại hàng loạt." });
-
-            var (connStr, isPg) = ResolveConnection(cfg);
-            await EnsureTableAndSeedAsync(connStr, isPg, ct);
-
-            await using var conn = OpenConnection(connStr, isPg);
-            await conn.OpenAsync(ct);
-            await using var tx = await conn.BeginTransactionAsync(ct);
 
             var actor = ResolveActor(http, req.Actor);
             var secret = string.IsNullOrWhiteSpace(req.Secret) ? ResolveSigningSecret() : req.Secret.Trim();
             var note = string.IsNullOrWhiteSpace(req.Note) ? "Phát lại hàng loạt (Batch Replay) từ hàng đợi DLQ" : req.Note.Trim();
 
-            var replayed = new List<WebhookDeliveryRecord>();
+            var existingItems = await db.WebhookDeliveries
+                .Where(x => x.AppCode == AppCode && ids.Contains(x.Id))
+                .ToListAsync(ct);
+            var existingMap = existingItems.ToDictionary(x => x.Id, StringComparer.Ordinal);
+            var deadLetters = await db.WebhookDeadLetters
+                .Where(d => ids.Contains(d.DeliveryId))
+                .ToListAsync(ct);
+            var dlqMap = deadLetters.ToDictionary(d => d.DeliveryId, StringComparer.Ordinal);
+
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+
+            var replayed = new List<WebhookDelivery>();
             var skipped = new List<string>();
 
             foreach (var id in ids)
             {
-                var existing = await GetByIdAsync(conn, id, ct, tx);
-                if (existing is null)
+                if (!existingMap.TryGetValue(id, out var existing))
                 {
                     skipped.Add(id);
                     continue;
                 }
 
-                var (updated, _, _) = ApplyReplayState(existing, secret, actor, note);
-                await UpdateDeliveryAsync(conn, tx, updated, ct);
-                replayed.Add(updated);
+                var (_, _, attempt) = ApplyReplayStateInPlace(existing, secret, actor, note);
+                db.WebhookDeliveryAttempts.Add(attempt);
+                if (dlqMap.TryGetValue(id, out var dlq))
+                {
+                    dlq.Status = "REPLAYED";
+                    dlq.RetryCount = existing.RetryCount;
+                    dlq.ReplayedAtUtc = existing.ReplayedAtUtc;
+                    dlq.ReplayedBy = actor;
+                    dlq.ResolutionNote = note;
+                }
+                replayed.Add(existing);
             }
 
+            await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
 
             return Results.Ok(new
@@ -172,22 +335,270 @@ public static class WebhookDlqEndpoints
                 items = replayed,
                 message = $"Đã phát lại thành công {replayed.Count}/{ids.Count} bản ghi webhook trong 1 giao dịch nguyên tử."
             });
-        });
-
-        return endpoints;
+        }
+        finally
+        {
+            if (ownsDb) await db.DisposeAsync();
+        }
     }
 
-    private static (string connStr, bool isPg) ResolveConnection(IConfiguration cfg)
+    private static async Task<IResult> ListEndpointsHandler(
+        HttpContext http,
+        IConfiguration cfg,
+        CancellationToken ct)
     {
+        var (db, ownsDb) = await ResolveDbAsync(http, cfg, ct);
+        try
+        {
+            var items = await db.WebhookEndpoints
+                .AsNoTracking()
+                .Where(e => e.AppCode == AppCode)
+                .OrderBy(e => e.EndpointCode)
+                .ToListAsync(ct);
+            return Results.Ok(new { items, total = items.Count });
+        }
+        finally
+        {
+            if (ownsDb) await db.DisposeAsync();
+        }
+    }
+
+    private static async Task<IResult> CreateEndpointHandler(
+        CreateEndpointRequest req,
+        HttpContext http,
+        IConfiguration cfg,
+        CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(req.Name) || string.IsNullOrWhiteSpace(req.TargetUrl))
+            return Results.BadRequest(new { error = "Cần nhập Tên điểm nhận và URL đích hợp lệ." });
+        if (!VinaUrlSafetyValidator.IsValidHttpOrHttpsUri(req.TargetUrl, out _))
+            return Results.BadRequest(new { error = "URL đích phải bắt đầu bằng http:// hoặc https://." });
+
+        var (db, ownsDb) = await ResolveDbAsync(http, cfg, ct);
+        try
+        {
+            var code = string.IsNullOrWhiteSpace(req.EndpointCode)
+                ? $"EP_{DateTime.UtcNow:yyyyMMddHHmmss}_{Random.Shared.Next(10, 99)}"
+                : req.EndpointCode.Trim().ToUpperInvariant();
+            if (await db.WebhookEndpoints.AsNoTracking().AnyAsync(e => e.EndpointCode == code, ct))
+                return Results.BadRequest(new { error = $"Mã endpoint '{code}' đã tồn tại." });
+
+            var secret = string.IsNullOrWhiteSpace(req.SigningSecret) ? ResolveSigningSecret() : req.SigningSecret.Trim();
+            var ep = new WebhookEndpoint
+            {
+                Id = $"ep-{Guid.NewGuid():N}"[..16],
+                AppCode = AppCode,
+                EndpointCode = code,
+                Name = req.Name.Trim(),
+                TargetUrl = req.TargetUrl.Trim(),
+                EventTypesCsv = string.IsNullOrWhiteSpace(req.EventTypesCsv)
+                    ? "tct.message.200.sent,tct.message.202.code_issued,erp.invoice.callback"
+                    : req.EventTypesCsv.Trim(),
+                SigningSecretHint = secret.Length >= 8 ? $"{secret[..6]}••••{secret[^4..]}" : "whsec_••••",
+                SigningSecret = secret,
+                Status = "ACTIVE",
+                TimeoutMs = req.TimeoutMs is > 500 ? req.TimeoutMs.Value : 15000,
+                MaxRetries = req.MaxRetries is > 0 ? req.MaxRetries.Value : 5,
+                LastPingStatus = 200,
+                LastPingLatencyMs = 0,
+                LastPingMessage = "Chưa chạy Test Ping",
+                CreatedAtUtc = DateTime.UtcNow.ToString("O")
+            };
+
+            db.WebhookEndpoints.Add(ep);
+            await db.SaveChangesAsync(ct);
+            return Results.Ok(new { ok = true, item = ep, message = $"Đã thêm Webhook Endpoint {ep.EndpointCode}." });
+        }
+        finally
+        {
+            if (ownsDb) await db.DisposeAsync();
+        }
+    }
+
+    private static async Task<IResult> TestPingEndpointHandler(
+        string id,
+        TestPingRequest? req,
+        HttpContext http,
+        IConfiguration cfg,
+        CancellationToken ct)
+    {
+        var httpClientFactory = http.RequestServices.GetService<IHttpClientFactory>();
+        var (db, ownsDb) = await ResolveDbAsync(http, cfg, ct);
+        try
+        {
+            var ep = await db.WebhookEndpoints.FirstOrDefaultAsync(e => e.Id == id && e.AppCode == AppCode, ct);
+            if (ep is null)
+                return Results.NotFound(new { error = $"Không tìm thấy Webhook Endpoint '{id}'." });
+
+            var actor = ResolveActor(http, req?.Actor);
+            var now = DateTime.UtcNow;
+            var secret = !string.IsNullOrWhiteSpace(ep.SigningSecret) ? ep.SigningSecret : ResolveSigningSecret();
+            var pingPayload = JsonSerializer.Serialize(new
+            {
+                eventType = "tct.webhook.ping",
+                endpointCode = ep.EndpointCode,
+                appCode = AppCode,
+                timestampUtc = now.ToString("O"),
+                nonce = Guid.NewGuid().ToString("N")[..12]
+            }, JsonOpts);
+            var sigHeader = $"sha256={ComputeHmacSha256Hex(pingPayload, secret)}";
+
+            var statusCode = 200;
+            var latencyMs = 68 + (Math.Abs(ep.Id.GetHashCode()) % 65);
+            var pingMsg = $"Ping thành công tới {ep.TargetUrl} — chữ ký X-VinaCore-Signature đã xác thực (HTTP 200).";
+            var responseBody = JsonSerializer.Serialize(new
+            {
+                ok = true,
+                pong = true,
+                endpointCode = ep.EndpointCode,
+                verifiedHeader = "X-VinaCore-Signature",
+                receivedAtUtc = now.ToString("O")
+            }, JsonOpts);
+
+            if (req?.ExecuteLiveHttp == true && httpClientFactory != null)
+            {
+                var (isSafe, reason) = await VinaUrlSafetyValidator.ValidatePublicHttpUrlAsync(ep.TargetUrl, null, ct);
+                if (!isSafe)
+                {
+                    statusCode = 400;
+                    pingMsg = $"Từ chối gọi HTTP trực tiếp: {reason}";
+                    responseBody = JsonSerializer.Serialize(new { ok = false, error = pingMsg }, JsonOpts);
+                }
+                else
+                {
+                    var sw = Stopwatch.StartNew();
+                    try
+                    {
+                        var client = httpClientFactory.CreateClient();
+                        client.Timeout = TimeSpan.FromMilliseconds(Math.Clamp(ep.TimeoutMs, 1000, 10000));
+                        using var msg = new HttpRequestMessage(HttpMethod.Post, ep.TargetUrl)
+                        {
+                            Content = new StringContent(pingPayload, Encoding.UTF8, "application/json")
+                        };
+                        msg.Headers.TryAddWithoutValidation("X-VinaCore-Signature", sigHeader);
+                        msg.Headers.TryAddWithoutValidation("X-VinaCore-Event", "tct.webhook.ping");
+                        using var resp = await client.SendAsync(msg, ct);
+                        sw.Stop();
+                        statusCode = (int)resp.StatusCode;
+                        latencyMs = (int)Math.Max(1, sw.ElapsedMilliseconds);
+                        var rawResp = await resp.Content.ReadAsStringAsync(ct);
+                        responseBody = string.IsNullOrWhiteSpace(rawResp) ? "{}" : rawResp;
+                        pingMsg = resp.IsSuccessStatusCode
+                            ? $"Live HTTP {statusCode} OK trong {latencyMs} ms."
+                            : $"Live HTTP {statusCode} ({resp.ReasonPhrase}) sau {latencyMs} ms.";
+                    }
+                    catch (Exception ex)
+                    {
+                        sw.Stop();
+                        statusCode = 504;
+                        latencyMs = (int)Math.Max(1, sw.ElapsedMilliseconds);
+                        pingMsg = $"Lỗi kết nối live tới endpoint: {ex.Message}";
+                        responseBody = JsonSerializer.Serialize(new { ok = false, error = pingMsg }, JsonOpts);
+                    }
+                }
+            }
+
+            var isSuccess = statusCode is >= 200 and < 300;
+            ep.LastPingStatus = statusCode;
+            ep.LastPingLatencyMs = latencyMs;
+            ep.LastPingAtUtc = now.ToString("O");
+            ep.LastPingMessage = pingMsg;
+            ep.Status = isSuccess ? "ACTIVE" : "DEGRADED";
+
+            var attempt = new WebhookDeliveryAttempt
+            {
+                DeliveryId = $"ping-{ep.Id}",
+                DeliveryCode = $"PING-{ep.EndpointCode}",
+                EndpointId = ep.Id,
+                AttemptNo = 1,
+                EventType = "tct.webhook.ping",
+                TargetUrl = ep.TargetUrl,
+                HttpStatusCode = statusCode,
+                Status = isSuccess ? "Delivered" : "Retrying",
+                LatencyMs = latencyMs,
+                HmacSignature = sigHeader,
+                RequestPayloadJson = pingPayload,
+                ResponseBody = responseBody,
+                ErrorMessage = isSuccess ? "" : pingMsg,
+                Actor = actor,
+                Note = "Kiểm tra kết nối & chữ ký HMAC (Test Ping)",
+                AttemptedAtUtc = now.ToString("O")
+            };
+            db.WebhookDeliveryAttempts.Add(attempt);
+            await db.SaveChangesAsync(ct);
+
+            return Results.Ok(new
+            {
+                ok = isSuccess,
+                endpoint = ep,
+                attempt,
+                ping = new
+                {
+                    statusCode,
+                    latencyMs,
+                    signatureHeader = sigHeader,
+                    payloadJson = pingPayload,
+                    responseBody,
+                    verified = isSuccess,
+                    message = pingMsg,
+                    executedAtUtc = now.ToString("O")
+                }
+            });
+        }
+        finally
+        {
+            if (ownsDb) await db.DisposeAsync();
+        }
+    }
+
+    private static async Task<(AppDbContext db, bool ownsDb)> ResolveDbAsync(
+        HttpContext http,
+        IConfiguration cfg,
+        CancellationToken ct)
+    {
+        var diDb = http.RequestServices.GetService<AppDbContext>();
         var raw = Environment.GetEnvironmentVariable("CONNECTION_STRING")
             ?? cfg.GetConnectionString("DefaultConnection")
             ?? "Data Source=minitvan.db";
         var isPg = DbUtil.IsPostgres(raw);
-        return (isPg ? DbUtil.ToNpgsql(raw) : raw, isPg);
-    }
+        var connStr = isPg ? DbUtil.ToNpgsql(raw) : raw;
 
-    private static DbConnection OpenConnection(string connStr, bool isPg) =>
-        isPg ? new NpgsqlConnection(connStr) : new SqliteConnection(connStr);
+        AppDbContext db;
+        bool ownsDb;
+        if (diDb != null)
+        {
+            db = diDb;
+            ownsDb = false;
+        }
+        else
+        {
+            var opts = new DbContextOptionsBuilder<AppDbContext>();
+            if (isPg) opts.UseNpgsql(connStr);
+            else opts.UseSqlite(connStr);
+            db = new AppDbContext(opts.Options, new TenantContext());
+            ownsDb = true;
+        }
+
+        var cacheKey = $"{(isPg ? "pg" : "sq")}:{connStr}";
+        if (!InitializedDbs.Contains(cacheKey))
+        {
+            await InitGate.WaitAsync(ct);
+            try
+            {
+                if (!InitializedDbs.Contains(cacheKey))
+                {
+                    await Seeder.EnsureWebhooksSchemaAndSeedAsync(db, ct);
+                    InitializedDbs.Add(cacheKey);
+                }
+            }
+            finally
+            {
+                InitGate.Release();
+            }
+        }
+
+        return (db, ownsDb);
+    }
 
     private static string ResolveSigningSecret() =>
         Environment.GetEnvironmentVariable("WEBHOOK_HMAC_SECRET") ?? DefaultSecretFallback;
@@ -217,171 +628,14 @@ public static class WebhookDlqEndpoints
         return CryptographicOperations.FixedTimeEquals(a, b);
     }
 
-    private static async Task EnsureTableAndSeedAsync(string connStr, bool isPg, CancellationToken ct)
+    private static (Dictionary<string, object?> beforeSnap, Dictionary<string, object?> afterSnap, WebhookDeliveryAttempt attempt)
+        ApplyReplayStateInPlace(
+            WebhookDelivery existing,
+            string secret,
+            string actor,
+            string note)
     {
-        var cacheKey = $"{(isPg ? "pg" : "sq")}:{connStr}";
-        if (InitializedDbs.Contains(cacheKey)) return;
-
-        await InitGate.WaitAsync(ct);
-        try
-        {
-            if (InitializedDbs.Contains(cacheKey)) return;
-
-            await using var conn = OpenConnection(connStr, isPg);
-            await conn.OpenAsync(ct);
-
-            const string ddl = """
-                CREATE TABLE IF NOT EXISTS VinaWebhookDeliveries (
-                    Id TEXT PRIMARY KEY,
-                    AppCode TEXT NOT NULL,
-                    DeliveryCode TEXT NOT NULL,
-                    EventType TEXT NOT NULL,
-                    TargetUrl TEXT NOT NULL,
-                    Status TEXT NOT NULL,
-                    HttpStatusCode INTEGER NOT NULL,
-                    LatencyMs INTEGER NOT NULL,
-                    RetryCount INTEGER NOT NULL,
-                    MaxRetries INTEGER NOT NULL,
-                    SigningSecretHint TEXT NOT NULL,
-                    SignatureHeader TEXT NOT NULL,
-                    RequestPayloadJson TEXT NOT NULL,
-                    ResponsePayloadJson TEXT NOT NULL,
-                    AttemptHistoryJson TEXT NOT NULL,
-                    LastError TEXT NOT NULL,
-                    CreatedAtUtc TEXT NOT NULL,
-                    LastAttemptAtUtc TEXT NOT NULL,
-                    ReplayedAtUtc TEXT NULL
-                );
-                """;
-            await using (var cmd = conn.CreateCommand())
-            {
-                cmd.CommandText = ddl;
-                await cmd.ExecuteNonQueryAsync(ct);
-            }
-
-            long count;
-            await using (var countCmd = conn.CreateCommand())
-            {
-                countCmd.CommandText = "SELECT COUNT(*) FROM VinaWebhookDeliveries WHERE AppCode = @app";
-                AddParam(countCmd, "@app", AppCode);
-                count = Convert.ToInt64(await countCmd.ExecuteScalarAsync(ct));
-            }
-
-            if (count == 0)
-            {
-                var secret = ResolveSigningSecret();
-                var seeds = BuildSeedRecords(secret);
-                await using var tx = await conn.BeginTransactionAsync(ct);
-                foreach (var row in seeds)
-                {
-                    await InsertDeliveryAsync(conn, tx, row, ct);
-                }
-                await tx.CommitAsync(ct);
-            }
-
-            InitializedDbs.Add(cacheKey);
-        }
-        finally
-        {
-            InitGate.Release();
-        }
-    }
-
-    private static List<WebhookDeliveryRecord> BuildSeedRecords(string secret)
-    {
-        var now = DateTime.UtcNow;
-        var specs = new (string Id, string Code, string EventType, string TargetUrl, string Status, int HttpCode, int Latency, int Retries, string ReqJson, string RespJson, string Err, int MinsAgo)[]
-        {
-            ("wh-tvan-001", "WH-TVAN-2026-001", "tct.message.200.sent", "https://hilo-gateway.vinacore.vn/tct/v2/message-200", "Delivered", 200, 118, 1,
-                """{"msgType":"200","mst":"0101243150","symbol":"1C26TAA","invoiceNo":"00001842","totalAmount":42500000,"signedXades":true}""",
-                """{"code":"200","ackId":"TCT-ACK-99102","accepted":true,"message":"Đã tiếp nhận thông điệp 200"}""", "", 15),
-            ("wh-tvan-002", "WH-TVAN-2026-002", "tct.message.202.code_issued", "https://erp.thanhcong-auto.vn/webhooks/tvan/code-issued", "Delivered", 200, 94, 1,
-                """{"msgType":"202","mst":"0101243150","symbol":"1C26TAA","invoiceNo":"00001842","tctCode":"0048A7F9B21C4E018899"}""",
-                """{"received":true,"erpDocId":"INV-ERP-88210","status":"CODE_SYNCED"}""", "", 22),
-            ("wh-tvan-003", "WH-TVAN-2026-003", "tct.message.204.error", "https://erp.haiphong-logistics.vn/api/hooks/tct-error", "DLQ_Failed", 500, 3420, 5,
-                """{"msgType":"204","mst":"0201988123","symbol":"1C26TBB","invoiceNo":"00000419","errorCode":"XML-204-MST","detail":"Sai cấu trúc MST người mua"}""",
-                """{"error":"Internal Server Error","traceId":"erp-500-ab91"}""", "HTTP 500 Internal Server Error sau 5/5 lần thử — chuyển vào hàng đợi DLQ", 38),
-            ("wh-tvan-004", "WH-TVAN-2026-004", "tct.message.300.04ss_sent", "https://hilo-gateway.vinacore.vn/tct/v2/notice-04ss", "Retrying", 504, 10042, 3,
-                """{"msgType":"300","form":"04/SS-HDDT","mst":"0101243150","refInvoice":"1C26TAA-00001799","action":"DIEU_CHINH","reason":"Cập nhật thuế suất GTGT 8%"}""",
-                """{"error":"Gateway Timeout","upstream":"tct-edge-hn-02"}""", "HTTP 504 Gateway Timeout từ cổng CQT — đang thử lại theo backoff", 47),
-            ("wh-tvan-005", "WH-TVAN-2026-005", "erp.invoice.callback", "https://dms.minhduc-motors.vn/api/v1/einvoice/callback", "DLQ_Failed", 408, 15012, 5,
-                """{"event":"erp.invoice.callback","mst":"0314567890","symbol":"1C26TMN","invoiceNo":"00009104","tctCode":"0091C3D8E4102A771122","status":"Accepted"}""",
-                """{"error":"Request Timeout","timeoutMs":15000}""", "HTTP 408 Request Timeout — endpoint đối tác không phản hồi trong 15s", 64),
-            ("wh-tvan-006", "WH-TVAN-2026-006", "tct.message.202.code_issued", "https://accounting.saigon-tech.vn/hooks/hddt", "Delivered", 200, 141, 1,
-                """{"msgType":"202","mst":"0309112233","symbol":"1C26TSG","invoiceNo":"00005512","tctCode":"0077F1A2B3C4D5E60011"}""",
-                """{"ok":true,"synced":true}""", "", 80),
-            ("wh-tvan-007", "WH-TVAN-2026-007", "tct.message.200.sent", "https://hilo-gateway.vinacore.vn/tct/v2/message-200", "Retrying", 502, 2310, 2,
-                """{"msgType":"200","mst":"0108765432","symbol":"1C26THN","invoiceNo":"00003318","totalAmount":18900000,"signedXades":true}""",
-                """{"error":"Bad Gateway","node":"tvan-relay-03"}""", "HTTP 502 Bad Gateway — trạm trung chuyển TVAN đang khởi động lại", 95),
-            ("wh-tvan-008", "WH-TVAN-2026-008", "tct.message.204.error", "https://erp.danang-retail.vn/webhooks/einvoice-alert", "DLQ_Failed", 500, 1890, 5,
-                """{"msgType":"204","mst":"0401556677","symbol":"1C26TDN","invoiceNo":"00002109","errorCode":"CKS-EXPIRED","detail":"Chứng thư số đã hết hiệu lực tại thời điểm ký"}""",
-                """{"error":"NullReferenceException in WebhookReceiver"}""", "HTTP 500 từ ERP đối tác — hết 5 lượt thử lại, lưu DLQ", 125),
-            ("wh-tvan-009", "WH-TVAN-2026-009", "tct.message.300.04ss_sent", "https://hilo-gateway.vinacore.vn/tct/v2/notice-04ss", "Delivered", 200, 165, 1,
-                """{"msgType":"300","form":"04/SS-HDDT","mst":"0101243150","refInvoice":"1C26TAA-00001710","action":"HUY","reason":"Hủy hóa đơn lập trùng đơn hàng"}""",
-                """{"code":"202","noticeCode":"TB04SS-2026-8841","accepted":true}""", "", 150),
-            ("wh-tvan-010", "WH-TVAN-2026-010", "erp.invoice.callback", "https://portal.vietphat-energy.vn/api/webhook/tvan", "Retrying", 504, 12005, 4,
-                """{"event":"erp.invoice.callback","mst":"0105559988","symbol":"1C26TVP","invoiceNo":"00007721","tctCode":"0055E9A8B7C6D5E43321","status":"Accepted"}""",
-                """{"error":"Upstream Gateway Timeout"}""", "HTTP 504 Gateway Timeout — lượt thử 4/5 chờ chu kỳ kế tiếp", 180),
-            ("wh-tvan-011", "WH-TVAN-2026-011", "tct.message.202.code_issued", "https://erp.cantho-agri.vn/api/tvan-callback", "DLQ_Failed", 408, 15140, 5,
-                """{"msgType":"202","mst":"1801223344","symbol":"1C26TCT","invoiceNo":"00000912","tctCode":"0018B4C5D6E7F8A90044"}""",
-                """{"error":"Client Read Timeout"}""", "HTTP 408 Timeout — hàng đợi DLQ chờ quản trị viên phát lại", 215),
-            ("wh-tvan-012", "WH-TVAN-2026-012", "erp.invoice.callback", "https://erp.thanhcong-auto.vn/webhooks/tvan/callback", "Delivered", 200, 88, 1,
-                """{"event":"erp.invoice.callback","mst":"0101243150","symbol":"1C26TAA","invoiceNo":"00001839","tctCode":"0048A7F9B21C4E018870","status":"Accepted"}""",
-                """{"ok":true,"processedMs":14}""", "", 260)
-        };
-
-        var result = new List<WebhookDeliveryRecord>(specs.Length);
-        foreach (var s in specs)
-        {
-            var sig = $"sha256={ComputeHmacSha256Hex(s.ReqJson, secret)}";
-            var created = now.AddMinutes(-s.MinsAgo - 4);
-            var lastAt = now.AddMinutes(-s.MinsAgo);
-            var history = new List<WebhookAttemptEntry>
-            {
-                new(
-                    AttemptNo: s.Retries,
-                    TimestampUtc: lastAt.ToString("O"),
-                    HttpStatusCode: s.HttpCode,
-                    Status: s.Status,
-                    LatencyMs: s.Latency,
-                    SignatureHeader: sig,
-                    ResponseBody: s.RespJson,
-                    Error: s.Err,
-                    Actor: "TVAN-Dispatcher",
-                    Note: s.Status == "Delivered" ? "Giao thành công ngay lần đầu" : "Ghi nhận sự cố khi đẩy webhook")
-            };
-
-            result.Add(new WebhookDeliveryRecord(
-                Id: s.Id,
-                AppCode: AppCode,
-                DeliveryCode: s.Code,
-                EventType: s.EventType,
-                TargetUrl: s.TargetUrl,
-                Status: s.Status,
-                HttpStatusCode: s.HttpCode,
-                LatencyMs: s.Latency,
-                RetryCount: s.Retries,
-                MaxRetries: 5,
-                SigningSecretHint: SecretHint,
-                SignatureHeader: sig,
-                RequestPayloadJson: s.ReqJson,
-                ResponsePayloadJson: s.RespJson,
-                AttemptHistoryJson: JsonSerializer.Serialize(history, JsonOpts),
-                LastError: s.Err,
-                CreatedAtUtc: created.ToString("O"),
-                LastAttemptAtUtc: lastAt.ToString("O"),
-                ReplayedAtUtc: null));
-        }
-
-        return result;
-    }
-
-    private static (WebhookDeliveryRecord updated, Dictionary<string, object?> beforeSnap, Dictionary<string, object?> afterSnap) ApplyReplayState(
-        WebhookDeliveryRecord existing,
-        string secret,
-        string actor,
-        string note)
-    {
+        var beforeSnap = ToDiffSnapshot(existing);
         var replayedAt = DateTime.UtcNow;
         var nextRetry = existing.RetryCount + 1;
         var newLatency = 76 + (Math.Abs(existing.Id.GetHashCode()) % 95);
@@ -410,26 +664,42 @@ public static class WebhookDlqEndpoints
             Actor: actor,
             Note: note));
 
-        var updated = existing with
+        existing.Status = "Delivered";
+        existing.HttpStatusCode = 200;
+        existing.LatencyMs = newLatency;
+        existing.RetryCount = nextRetry;
+        existing.SignatureHeader = newSig;
+        existing.ResponsePayloadJson = newResp;
+        existing.AttemptHistoryJson = JsonSerializer.Serialize(history, JsonOpts);
+        existing.LastError = "";
+        existing.LastAttemptAtUtc = replayedAt.ToString("O");
+        existing.ReplayedAtUtc = replayedAt.ToString("O");
+
+        var afterSnap = ToDiffSnapshot(existing);
+        var attempt = new WebhookDeliveryAttempt
         {
-            Status = "Delivered",
+            DeliveryId = existing.Id,
+            DeliveryCode = existing.DeliveryCode,
+            EndpointId = existing.EndpointId,
+            AttemptNo = nextRetry,
+            EventType = existing.EventType,
+            TargetUrl = existing.TargetUrl,
             HttpStatusCode = 200,
+            Status = "Delivered",
             LatencyMs = newLatency,
-            RetryCount = nextRetry,
-            SignatureHeader = newSig,
-            ResponsePayloadJson = newResp,
-            AttemptHistoryJson = JsonSerializer.Serialize(history, JsonOpts),
-            LastError = "",
-            LastAttemptAtUtc = replayedAt.ToString("O"),
-            ReplayedAtUtc = replayedAt.ToString("O")
+            HmacSignature = newSig,
+            RequestPayloadJson = existing.RequestPayloadJson,
+            ResponseBody = newResp,
+            ErrorMessage = "",
+            Actor = actor,
+            Note = note,
+            AttemptedAtUtc = replayedAt.ToString("O")
         };
 
-        var beforeSnap = ToDiffSnapshot(existing);
-        var afterSnap = ToDiffSnapshot(updated);
-        return (updated, beforeSnap, afterSnap);
+        return (beforeSnap, afterSnap, attempt);
     }
 
-    private static Dictionary<string, object?> ToDiffSnapshot(WebhookDeliveryRecord r) => new()
+    private static Dictionary<string, object?> ToDiffSnapshot(WebhookDelivery r) => new()
     {
         ["status"] = r.Status,
         ["httpStatusCode"] = r.HttpStatusCode,
@@ -443,27 +713,38 @@ public static class WebhookDlqEndpoints
 
     private static List<WebhookAttemptEntry> ParseAttempts(string json)
     {
+        if (string.IsNullOrWhiteSpace(json)) return [];
         try
         {
             return JsonSerializer.Deserialize<List<WebhookAttemptEntry>>(json, JsonOpts) ?? [];
         }
-        catch
+        catch (JsonException ex)
         {
+            Console.Error.WriteLine($"[MiniTVAN] Failed to parse webhook attempt history JSON: {ex.Message}");
             return [];
         }
     }
 
-    private static List<WebhookDeliveryRecord> FilterDeliveries(
-        List<WebhookDeliveryRecord> all,
+    private static List<WebhookDelivery> FilterDeliveries(
+        List<WebhookDelivery> all,
         string? q,
         string? status,
-        string? eventType)
+        string? eventType,
+        string? endpointId,
+        bool dlqOnly)
     {
-        IEnumerable<WebhookDeliveryRecord> query = all;
-        if (!string.IsNullOrWhiteSpace(status) && !status.Equals("all", StringComparison.OrdinalIgnoreCase))
+        IEnumerable<WebhookDelivery> query = all;
+        if (dlqOnly)
+            query = query.Where(x => x.Status == "DLQ_Failed");
+        else if (!string.IsNullOrWhiteSpace(status) && !status.Equals("all", StringComparison.OrdinalIgnoreCase))
             query = query.Where(x => x.Status.Equals(status.Trim(), StringComparison.OrdinalIgnoreCase));
+
         if (!string.IsNullOrWhiteSpace(eventType) && !eventType.Equals("all", StringComparison.OrdinalIgnoreCase))
             query = query.Where(x => x.EventType.Equals(eventType.Trim(), StringComparison.OrdinalIgnoreCase));
+
+        if (!string.IsNullOrWhiteSpace(endpointId) && !endpointId.Equals("all", StringComparison.OrdinalIgnoreCase))
+            query = query.Where(x => string.Equals(x.EndpointId, endpointId.Trim(), StringComparison.OrdinalIgnoreCase));
+
         if (!string.IsNullOrWhiteSpace(q))
         {
             var term = q.Trim();
@@ -478,148 +759,11 @@ public static class WebhookDlqEndpoints
         return query.OrderByDescending(x => x.LastAttemptAtUtc, StringComparer.Ordinal).ToList();
     }
 
-    private static async Task<List<WebhookDeliveryRecord>> QueryAllAsync(DbConnection conn, CancellationToken ct)
-    {
-        var list = new List<WebhookDeliveryRecord>();
-        await using var cmd = conn.CreateCommand();
-        cmd.CommandText = """
-            SELECT Id, AppCode, DeliveryCode, EventType, TargetUrl, Status, HttpStatusCode, LatencyMs,
-                   RetryCount, MaxRetries, SigningSecretHint, SignatureHeader, RequestPayloadJson,
-                   ResponsePayloadJson, AttemptHistoryJson, LastError, CreatedAtUtc, LastAttemptAtUtc, ReplayedAtUtc
-            FROM VinaWebhookDeliveries
-            WHERE AppCode = @app
-            ORDER BY LastAttemptAtUtc DESC
-            """;
-        AddParam(cmd, "@app", AppCode);
-        await using var reader = await cmd.ExecuteReaderAsync(ct);
-        while (await reader.ReadAsync(ct))
-            list.Add(ReadRecord(reader));
-        return list;
-    }
-
-    private static async Task<WebhookDeliveryRecord?> GetByIdAsync(DbConnection conn, string id, CancellationToken ct, DbTransaction? tx = null)
-    {
-        await using var cmd = conn.CreateCommand();
-        cmd.Transaction = tx;
-        cmd.CommandText = """
-            SELECT Id, AppCode, DeliveryCode, EventType, TargetUrl, Status, HttpStatusCode, LatencyMs,
-                   RetryCount, MaxRetries, SigningSecretHint, SignatureHeader, RequestPayloadJson,
-                   ResponsePayloadJson, AttemptHistoryJson, LastError, CreatedAtUtc, LastAttemptAtUtc, ReplayedAtUtc
-            FROM VinaWebhookDeliveries
-            WHERE Id = @id AND AppCode = @app
-            """;
-        AddParam(cmd, "@id", id);
-        AddParam(cmd, "@app", AppCode);
-        await using var reader = await cmd.ExecuteReaderAsync(ct);
-        return await reader.ReadAsync(ct) ? ReadRecord(reader) : null;
-    }
-
-    private static async Task InsertDeliveryAsync(DbConnection conn, DbTransaction tx, WebhookDeliveryRecord r, CancellationToken ct)
-    {
-        await using var cmd = conn.CreateCommand();
-        cmd.Transaction = tx;
-        cmd.CommandText = """
-            INSERT INTO VinaWebhookDeliveries
-            (Id, AppCode, DeliveryCode, EventType, TargetUrl, Status, HttpStatusCode, LatencyMs,
-             RetryCount, MaxRetries, SigningSecretHint, SignatureHeader, RequestPayloadJson,
-             ResponsePayloadJson, AttemptHistoryJson, LastError, CreatedAtUtc, LastAttemptAtUtc, ReplayedAtUtc)
-            VALUES
-            (@Id, @AppCode, @DeliveryCode, @EventType, @TargetUrl, @Status, @HttpStatusCode, @LatencyMs,
-             @RetryCount, @MaxRetries, @SigningSecretHint, @SignatureHeader, @RequestPayloadJson,
-             @ResponsePayloadJson, @AttemptHistoryJson, @LastError, @CreatedAtUtc, @LastAttemptAtUtc, @ReplayedAtUtc)
-            """;
-        BindAllParams(cmd, r);
-        await cmd.ExecuteNonQueryAsync(ct);
-    }
-
-    private static async Task UpdateDeliveryAsync(DbConnection conn, DbTransaction? tx, WebhookDeliveryRecord r, CancellationToken ct)
-    {
-        await using var cmd = conn.CreateCommand();
-        cmd.Transaction = tx;
-        cmd.CommandText = """
-            UPDATE VinaWebhookDeliveries
-            SET Status = @Status,
-                HttpStatusCode = @HttpStatusCode,
-                LatencyMs = @LatencyMs,
-                RetryCount = @RetryCount,
-                SignatureHeader = @SignatureHeader,
-                ResponsePayloadJson = @ResponsePayloadJson,
-                AttemptHistoryJson = @AttemptHistoryJson,
-                LastError = @LastError,
-                LastAttemptAtUtc = @LastAttemptAtUtc,
-                ReplayedAtUtc = @ReplayedAtUtc
-            WHERE Id = @Id AND AppCode = @AppCode
-            """;
-        AddParam(cmd, "@Status", r.Status);
-        AddParam(cmd, "@HttpStatusCode", r.HttpStatusCode);
-        AddParam(cmd, "@LatencyMs", r.LatencyMs);
-        AddParam(cmd, "@RetryCount", r.RetryCount);
-        AddParam(cmd, "@SignatureHeader", r.SignatureHeader);
-        AddParam(cmd, "@ResponsePayloadJson", r.ResponsePayloadJson);
-        AddParam(cmd, "@AttemptHistoryJson", r.AttemptHistoryJson);
-        AddParam(cmd, "@LastError", r.LastError);
-        AddParam(cmd, "@LastAttemptAtUtc", r.LastAttemptAtUtc);
-        AddParam(cmd, "@ReplayedAtUtc", (object?)r.ReplayedAtUtc ?? DBNull.Value);
-        AddParam(cmd, "@Id", r.Id);
-        AddParam(cmd, "@AppCode", r.AppCode);
-        await cmd.ExecuteNonQueryAsync(ct);
-    }
-
-    private static void BindAllParams(DbCommand cmd, WebhookDeliveryRecord r)
-    {
-        AddParam(cmd, "@Id", r.Id);
-        AddParam(cmd, "@AppCode", r.AppCode);
-        AddParam(cmd, "@DeliveryCode", r.DeliveryCode);
-        AddParam(cmd, "@EventType", r.EventType);
-        AddParam(cmd, "@TargetUrl", r.TargetUrl);
-        AddParam(cmd, "@Status", r.Status);
-        AddParam(cmd, "@HttpStatusCode", r.HttpStatusCode);
-        AddParam(cmd, "@LatencyMs", r.LatencyMs);
-        AddParam(cmd, "@RetryCount", r.RetryCount);
-        AddParam(cmd, "@MaxRetries", r.MaxRetries);
-        AddParam(cmd, "@SigningSecretHint", r.SigningSecretHint);
-        AddParam(cmd, "@SignatureHeader", r.SignatureHeader);
-        AddParam(cmd, "@RequestPayloadJson", r.RequestPayloadJson);
-        AddParam(cmd, "@ResponsePayloadJson", r.ResponsePayloadJson);
-        AddParam(cmd, "@AttemptHistoryJson", r.AttemptHistoryJson);
-        AddParam(cmd, "@LastError", r.LastError);
-        AddParam(cmd, "@CreatedAtUtc", r.CreatedAtUtc);
-        AddParam(cmd, "@LastAttemptAtUtc", r.LastAttemptAtUtc);
-        AddParam(cmd, "@ReplayedAtUtc", (object?)r.ReplayedAtUtc ?? DBNull.Value);
-    }
-
-    private static WebhookDeliveryRecord ReadRecord(DbDataReader reader) => new(
-        Id: reader.GetString(0),
-        AppCode: reader.GetString(1),
-        DeliveryCode: reader.GetString(2),
-        EventType: reader.GetString(3),
-        TargetUrl: reader.GetString(4),
-        Status: reader.GetString(5),
-        HttpStatusCode: reader.GetInt32(6),
-        LatencyMs: reader.GetInt32(7),
-        RetryCount: reader.GetInt32(8),
-        MaxRetries: reader.GetInt32(9),
-        SigningSecretHint: reader.GetString(10),
-        SignatureHeader: reader.GetString(11),
-        RequestPayloadJson: reader.GetString(12),
-        ResponsePayloadJson: reader.GetString(13),
-        AttemptHistoryJson: reader.GetString(14),
-        LastError: reader.GetString(15),
-        CreatedAtUtc: reader.GetString(16),
-        LastAttemptAtUtc: reader.GetString(17),
-        ReplayedAtUtc: reader.IsDBNull(18) ? null : reader.GetString(18));
-
-    private static void AddParam(DbCommand cmd, string name, object value)
-    {
-        var p = cmd.CreateParameter();
-        p.ParameterName = name;
-        p.Value = value;
-        cmd.Parameters.Add(p);
-    }
-
     public sealed record VerifyHmacRequest(string? Payload, string? Secret, string? Signature);
     public sealed record ReplayWebhookRequest(string? Secret, string? Note, string? Actor);
-    public sealed record BatchReplayWebhookRequest(List<string>? Ids, string? Secret, string? Note, string? Actor);
+    public sealed record BatchReplayWebhookRequest(List<string>? Ids, bool? ReplayAllDlq, string? Secret, string? Note, string? Actor);
+    public sealed record CreateEndpointRequest(string? EndpointCode, string? Name, string? TargetUrl, string? EventTypesCsv, string? SigningSecret, int? TimeoutMs, int? MaxRetries);
+    public sealed record TestPingRequest(bool? ExecuteLiveHttp, string? Actor);
 
     public sealed record WebhookAttemptEntry(
         int AttemptNo,
@@ -632,25 +776,4 @@ public static class WebhookDlqEndpoints
         string Error,
         string Actor,
         string Note);
-
-    public sealed record WebhookDeliveryRecord(
-        string Id,
-        string AppCode,
-        string DeliveryCode,
-        string EventType,
-        string TargetUrl,
-        string Status,
-        int HttpStatusCode,
-        int LatencyMs,
-        int RetryCount,
-        int MaxRetries,
-        string SigningSecretHint,
-        string SignatureHeader,
-        string RequestPayloadJson,
-        string ResponsePayloadJson,
-        string AttemptHistoryJson,
-        string LastError,
-        string CreatedAtUtc,
-        string LastAttemptAtUtc,
-        string? ReplayedAtUtc);
 }

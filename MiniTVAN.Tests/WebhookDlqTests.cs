@@ -116,4 +116,57 @@ public sealed class WebhookDlqTests
             await CleanupAsync(app, client, dbPath);
         }
     }
+
+    [Fact]
+    public async Task WebhooksV1_DeliveriesDetailEndpointPing_AndDlqBatchReplay_WorkEndToEnd()
+    {
+        var (app, client, dbPath) = await StartAsync();
+        try
+        {
+            // 1. /api/v1/webhooks/deliveries returns items, endpoints, deadLetters, summary
+            var listResp = await client.GetAsync("/api/v1/webhooks/deliveries");
+            Assert.Equal(HttpStatusCode.OK, listResp.StatusCode);
+            var listJson = await listResp.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.True(listJson.GetProperty("items").GetArrayLength() >= 12);
+            Assert.True(listJson.GetProperty("endpoints").GetArrayLength() >= 4);
+            Assert.True(listJson.GetProperty("deadLetters").GetArrayLength() >= 4);
+
+            // 2. /api/v1/webhooks/deliveries/{id} returns attempts & hmac verification
+            var firstDlq = listJson.GetProperty("items").EnumerateArray()
+                .First(x => x.GetProperty("status").GetString() == "DLQ_Failed");
+            var firstId = firstDlq.GetProperty("id").GetString()!;
+
+            var detailResp = await client.GetAsync($"/api/v1/webhooks/deliveries/{firstId}");
+            Assert.Equal(HttpStatusCode.OK, detailResp.StatusCode);
+            var detailJson = await detailResp.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.True(detailJson.GetProperty("attempts").GetArrayLength() >= 1);
+            Assert.True(detailJson.GetProperty("hmac").GetProperty("valid").GetBoolean());
+
+            // 3. /api/v1/webhooks/deliveries/{id}/replay transitions to Delivered & logs new attempt
+            var replayResp = await client.PostAsJsonAsync($"/api/v1/webhooks/deliveries/{firstId}/replay", new { note = "V1 replay" });
+            Assert.Equal(HttpStatusCode.OK, replayResp.StatusCode);
+            var replayJson = await replayResp.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.Equal("Delivered", replayJson.GetProperty("item").GetProperty("status").GetString());
+            Assert.Equal("REPLAYED", replayJson.GetProperty("deadLetter").GetProperty("status").GetString());
+
+            // 4. /api/v1/webhooks/endpoints/{id}/test-ping checks HMAC & updates endpoint latency
+            var epId = listJson.GetProperty("endpoints")[0].GetProperty("id").GetString()!;
+            var pingResp = await client.PostAsJsonAsync($"/api/v1/webhooks/endpoints/{epId}/test-ping", new { executeLiveHttp = false });
+            Assert.Equal(HttpStatusCode.OK, pingResp.StatusCode);
+            var pingJson = await pingResp.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.True(pingJson.GetProperty("ok").GetBoolean());
+            Assert.Equal(200, pingJson.GetProperty("ping").GetProperty("statusCode").GetInt32());
+            Assert.StartsWith("sha256=", pingJson.GetProperty("ping").GetProperty("signatureHeader").GetString());
+
+            // 5. /api/v1/webhooks/dlq/replay-batch with replayAllDlq=true drains remaining DLQ items
+            var batchResp = await client.PostAsJsonAsync("/api/v1/webhooks/dlq/replay-batch", new { replayAllDlq = true, note = "Drain all DLQ" });
+            Assert.Equal(HttpStatusCode.OK, batchResp.StatusCode);
+            var batchJson = await batchResp.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.True(batchJson.GetProperty("replayedCount").GetInt32() >= 3);
+        }
+        finally
+        {
+            await CleanupAsync(app, client, dbPath);
+        }
+    }
 }

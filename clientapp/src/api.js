@@ -470,6 +470,27 @@ export const api = {
   extHubEvents: () => apiFetch('/tvan-extended/invoice-hub/events'),
   extHubBroadcast: (b = {}) => apiFetch('/tvan-extended/invoice-hub/broadcast', { method: 'POST', body: b }),
 
+  // Gói cước Định kỳ & Tự gia hạn (/api/v1/recurring-schedules)
+  recurringSchedules: (p = {}) => apiFetch('/recurring-schedules' + qs(p)),
+  recurringSchedulePlans: (activeOnly = true) => apiFetch('/recurring-schedules/plans' + qs({ activeOnly })),
+  recurringScheduleDetail: (id) => apiFetch(`/recurring-schedules/${id}`),
+  recurringScheduleCreate: (b) => apiFetch('/recurring-schedules', { method: 'POST', body: b }),
+  recurringScheduleUpdate: (id, b) => apiFetch(`/recurring-schedules/${id}`, { method: 'PUT', body: b }),
+  recurringSchedulePause: (id, reason = '') => apiFetch(`/recurring-schedules/${id}/pause`, { method: 'POST', body: { reason } }),
+  recurringScheduleResume: (id, nextBillingDate = null) => apiFetch(`/recurring-schedules/${id}/resume`, { method: 'POST', body: nextBillingDate ? { nextBillingDate } : {} }),
+  recurringScheduleRunNow: (id) => apiFetch(`/recurring-schedules/${id}/run-now`, { method: 'POST', body: {} }),
+  recurringScheduleForecast: (months = 12) => apiFetch('/recurring-schedules/forecast' + qs({ months })),
+
+  // Sổ Webhook, Endpoint Health & Hàng đợi DLQ (/api/v1/webhooks)
+  webhookDeliveries: (p = {}) => apiFetch('/webhooks/deliveries' + qs(p)),
+  webhookDeliveryDetail: (id) => apiFetch(`/webhooks/deliveries/${encodeURIComponent(id)}`),
+  webhookDeliveryReplay: (id, body = {}) => apiFetch(`/webhooks/deliveries/${encodeURIComponent(id)}/replay`, { method: 'POST', body }),
+  webhookDlqReplayBatch: (body = {}) => apiFetch('/webhooks/dlq/replay-batch', { method: 'POST', body }),
+  webhookVerifyHmac: (body = {}) => apiFetch('/webhooks/verify-hmac', { method: 'POST', body }),
+  webhookEndpoints: () => apiFetch('/webhooks/endpoints'),
+  webhookEndpointCreate: (body = {}) => apiFetch('/webhooks/endpoints', { method: 'POST', body }),
+  webhookEndpointTestPing: (id, body = {}) => apiFetch(`/webhooks/endpoints/${encodeURIComponent(id)}/test-ping`, { method: 'POST', body }),
+
   // Generic CRUD
   list: (path, params) => apiFetch(path + qs(params)).then(extractList),
   create: (path, body) => apiFetch(path, { method: 'POST', body }),

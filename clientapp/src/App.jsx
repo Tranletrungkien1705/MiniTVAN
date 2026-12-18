@@ -47,7 +47,8 @@ import ScreensDirectoryPage from './pages/ScreensDirectoryPage'
 import HiloInspectorPage from './pages/HiloInspectorPage'
 import LegalDocsPage from './pages/LegalDocsPage'
 import NetworkProvisioningPage from './pages/NetworkProvisioningPage'
-import WebhookDlqPage from './pages/WebhookDlqPage'
+import DlqInspectorPage from './pages/DlqInspectorPage'
+import RecurringInvoicesPage from './pages/RecurringInvoicesPage'
 import { TVAN_SCREENS_MANIFEST } from './data/screensManifest'
 
 const TOTAL_MANIFEST_SCREENS = TVAN_SCREENS_MANIFEST.length
@@ -73,6 +74,7 @@ const OVERVIEW_PROCESS_TIERS = [
       { to: '/', label: 'Tổng quan Điều hành', icon: 'dashboard', end: true },
       { to: '/nnts', label: 'Khai báo người nộp thuế & Chữ ký số', icon: 'key' },
       { to: '/register-service', label: 'Gói cước & Thanh toán VNPay', icon: 'finance' },
+      { to: '/recurring-billing', label: 'Gói cước Định kỳ & Tự gia hạn', icon: 'finance' },
       { to: '/network-provisioning', label: 'Cấp phát mạng lưới & Tích hợp', icon: 'layers', count: 14 },
     ],
   },
@@ -124,6 +126,7 @@ const MODULE_DEFS = [
       { to: '/network-provisioning', label: 'Cấp phát mạng lưới & Tích hợp', icon: 'layers', count: 14 },
       { to: '/lookup', label: 'Tra cứu hóa đơn', icon: 'qr' },
       { to: '/register-service', label: 'Gói bản quyền, KM & VNPay', icon: 'finance' },
+      { to: '/recurring-billing', label: 'Gói cước Định kỳ & Tự gia hạn', icon: 'finance' },
       catItem('promotions', 'layers'),
     ].filter(Boolean),
   },
@@ -387,6 +390,7 @@ const MODULE_DEFS = [
 /** Chỉ các màn hình dạng bảng/báo cáo/chứng từ mới được hiển thị thanh Xuất Excel / PDF. */
 const EXPORT_ROUTE_PREFIXES = [
   '/invoices', '/nnts', '/temp-invoices', '/reports', '/master-catalog', '/catalog', '/legal-docs',
+  '/recurring-billing', '/webhook-dlq', '/dlq-inspector',
 ]
 function isExportRoute(pathname) {
   return EXPORT_ROUTE_PREFIXES.some(p => pathname === p || pathname.startsWith(`${p}/`))
@@ -851,7 +855,9 @@ export default function App() {
             <Route path="/screens-directory" element={<ScreensDirectoryPage />} />
             <Route path="/legal-docs" element={<LegalDocsPage />} />
             <Route path="/network-provisioning" element={<NetworkProvisioningPage />} />
-            <Route path="/webhook-dlq" element={<WebhookDlqPage />} />
+            <Route path="/recurring-billing" element={<RecurringInvoicesPage />} />
+            <Route path="/webhook-dlq" element={<DlqInspectorPage />} />
+            <Route path="/dlq-inspector" element={<DlqInspectorPage />} />
             <Route path="/catalog/:moduleId" element={<GenericModulePage />} />
             <Route path="*" element={<DashboardPage />} />
           </Route>

@@ -45,6 +45,8 @@ builder.Services.AddScoped<IExportService, ExportService>();
 builder.Services.AddScoped<ILegalDocsService, LegalDocsService>();
 builder.Services.AddScoped<INetworkProvisioningService, NetworkProvisioningService>();
 builder.Services.AddScoped<ITvanExtendedService, TvanExtendedService>();
+builder.Services.AddScoped<IRecurringBillingService, RecurringBillingService>();
+builder.Services.AddHostedService<AutoRenewalWorker>();
 builder.Services.AddMiniTvanVinaPlatform(conn);
 builder.Services.AddFleetObs();   // Redis cache + Swagger + endpoints explorer
 builder.Services.Configure<ForwardedHeadersOptions>(options =>

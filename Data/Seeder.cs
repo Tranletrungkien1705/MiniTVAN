@@ -914,6 +914,8 @@ public static partial class Seeder
         await SeedWave9Async(db);
         await SeedMasterCatalogAsync(db);
         await SeedExtendedAsync(db);
+        await EnsureRecurringBillingSchemaAndSeedAsync(db);
+        await EnsureWebhooksSchemaAndSeedAsync(db);
 
         if (!await db.TvanTransmissionQueue.AnyAsync())
         {
