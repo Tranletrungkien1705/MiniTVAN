@@ -4215,7 +4215,7 @@ public class TvanService(AppDbContext db) : ITvanService
         }
 
         var temps = await tempQuery.AsNoTracking().ToListAsync();
-        var invs = await invQuery.ToListAsync();
+        var invs = await invQuery.AsNoTracking().ToListAsync();
 
         var groups = new Dictionary<string, (TempInvoice? tpl, List<Invoice> list)>(StringComparer.OrdinalIgnoreCase);
         foreach (var t in temps)
@@ -6689,7 +6689,7 @@ public class TvanService(AppDbContext db) : ITvanService
         }
 
         var list = await query.OrderBy(t => t.TInvoiceCode).AsNoTracking().ToListAsync();
-        var groups = await db.InvoiceTempGroups.ToListAsync();
+        var groups = await db.InvoiceTempGroups.AsNoTracking().ToListAsync();
         var groupMap = groups.ToDictionary(g => g.InvoiceTGroupCode, StringComparer.OrdinalIgnoreCase);
 
         return list.Select(t =>

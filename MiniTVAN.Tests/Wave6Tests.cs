@@ -310,7 +310,7 @@ public class Wave6Tests
             var (okGroupCount, failGroupCount, _, _) = await svc.SaveImportedInvoicesAsync(impRows.Select(r => r.Id).ToList(), allocateNoAndIssue: false);
             Assert.Equal(2, okGroupCount);
             Assert.Equal(0, failGroupCount);
-            var groupedInvoices = await db.Invoices.Include(i => i.Details).Where(i => i.BuyerName == "Cty Mua Gom").ToListAsync();
+            var groupedInvoices = await db.Invoices.AsNoTracking().Include(i => i.Details).Where(i => i.BuyerName == "Cty Mua Gom").ToListAsync();
             Assert.Single(groupedInvoices);
             Assert.Equal(2, groupedInvoices[0].Details.Count);
 

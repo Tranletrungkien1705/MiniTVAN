@@ -584,6 +584,7 @@ public class TurboBWave2Service(AppDbContext db) : ITurboBWave2Service
 
         var userCodes = users.Select(u => u.UserCode).ToList();
         var mappings = await db.MapUserInNotifyTypes
+            .AsNoTracking()
             .Where(m => userCodes.Contains(m.UserCode))
             .ToListAsync();
 
