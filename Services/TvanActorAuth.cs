@@ -112,6 +112,10 @@ public static class TvanActorAuth
         });
     }
 
+    public static bool IsAdmin(ClaimsPrincipal? user) =>
+        user?.Identity?.IsAuthenticated == true
+        && user.Claims.Any(c => (c.Type == "role" || c.Type == ClaimTypes.Role) && string.Equals(c.Value, "Admin", StringComparison.OrdinalIgnoreCase));
+
     public static void ClearCookie(HttpResponse response)
     {
         response.Cookies.Delete(CookieName, new CookieOptions { Path = "/" });

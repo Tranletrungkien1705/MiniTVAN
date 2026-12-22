@@ -164,7 +164,14 @@ app.Use(async (ctx, next) =>
         using var lookup = app.Services.CreateScope();
         var ldb = lookup.ServiceProvider.GetRequiredService<AppDbContext>();
         var org = await ldb.Orgs.FirstOrDefaultAsync(o => o.ApiKey == key);
-        if (org != null) ctx.RequestServices.GetRequiredService<ITenantContext>().OrgId = org.Id;
+        if (org != null)
+        {
+            ctx.RequestServices.GetRequiredService<ITenantContext>().OrgId = org.Id;
+            // Khóa mặc định nằm công khai trong mã nguồn nên không được coi là xác thực ở Production.
+            if (ctx.Request.Headers.ContainsKey("X-Api-Key")
+                && !(app.Environment.IsProduction() && org.ApiKey == TenantContext.DefaultApiKey))
+                ctx.Items["api_key_ok"] = true;
+        }
     }
     await next();
 });
@@ -181,6 +188,13 @@ app.Use(async (ctx, next) =>
 app.UseDefaultFiles();
 app.UseStaticFiles();
 app.MapGet("/healthz", () => "ok");
+
+// API cho hệ thống ngoài: phải đăng nhập hoặc gửi X-Api-Key hợp lệ.
+static async ValueTask<object?> RequireCaller(EndpointFilterInvocationContext c, EndpointFilterDelegate next) =>
+    c.HttpContext.User.Identity?.IsAuthenticated == true || c.HttpContext.Items.ContainsKey("api_key_ok")
+        ? await next(c)
+        : Results.Json(new { error = "Cần đăng nhập hoặc X-Api-Key hợp lệ." }, statusCode: 401);
+
 app.MapGet("/api/summary", async (ITvanService svc) =>
 {
     var d = await svc.DashboardAsync();
@@ -203,7 +217,7 @@ app.MapPost("/api/tct/callback", async (TctCallback cb, AppDbContext db) =>
     db.Messages.Add(new TranMessage { InvoiceId = inv.Id, NntId = inv.NntId, Type = MsgType.SendInvoice, Dir = MsgDir.In, Code = cb.Code, Text = cb.Text });
     await db.SaveChangesAsync();
     return Results.Ok(new { received = true });
-});
+}).AddEndpointFilter(RequireCaller);
 
 // Há»‡ ngoĂ i (MiniService, DMS...) Ä‘áº©y hĂ³a Ä‘Æ¡n Ä‘á»ƒ phĂ¡t hĂ nh + truyá»n TCT (cáº§n X-Api-Key).
 app.MapPost("/api/invoices", async (ExtInvoiceDto dto, ITvanService svc) =>
@@ -212,7 +226,7 @@ app.MapPost("/api/invoices", async (ExtInvoiceDto dto, ITvanService svc) =>
     return r.ok
         ? Results.Ok(new { id = r.id, tctCode = r.tctCode, status = r.status })
         : Results.BadRequest(new { id = r.id, status = r.status, error = r.msg, tctCode = r.tctCode });
-});
+}).AddEndpointFilter(RequireCaller);
 
 app.MapPost("/api/orgs/register", async (RegisterOrgDto dto, AppDbContext db) =>
 {
@@ -220,7 +234,7 @@ app.MapPost("/api/orgs/register", async (RegisterOrgDto dto, AppDbContext db) =>
     var org = new Org { Name = dto.Name.Trim(), ApiKey = "tvan_" + Guid.NewGuid().ToString("N") };
     db.Orgs.Add(org); await db.SaveChangesAsync();
     return Results.Ok(new { orgId = org.Id, apiKey = org.ApiKey });
-});
+}).RequireAuthorization(p => p.RequireAssertion(c => TvanActorAuth.IsAdmin(c.User)));
 
 // Import NNT (ngÆ°á»i ná»™p thuáº¿) tháº­t tá»« danh sĂ¡ch Ä‘áº¡i lĂ½ HTC (dedupe theo Mst)
 app.MapPost("/api/import/nnts", async (List<ImportNntDto> rows, AppDbContext db, ITenantContext tc) =>
@@ -237,7 +251,7 @@ app.MapPost("/api/import/nnts", async (List<ImportNntDto> rows, AppDbContext db,
     }
     await db.SaveChangesAsync();
     return Results.Ok(new { added, skipped, total = added + skipped });
-});
+}).AddEndpointFilter(RequireCaller);
 
 // Import hĂ³a Ä‘Æ¡n tháº­t tá»« HTC (dedupe theo NntId+Symbol+No)
 app.MapPost("/api/import/invoices", async (List<ImportInvDto> rows, AppDbContext db, ITenantContext tc) =>
@@ -267,10 +281,10 @@ app.MapPost("/api/import/invoices", async (List<ImportInvDto> rows, AppDbContext
     }
     await db.SaveChangesAsync();
     return Results.Ok(new { added, skipped, total = added + skipped });
-});
+}).AddEndpointFilter(RequireCaller);
 
 app.UseVinaCorePlatform();
-app.MapWebhookDlqEndpoints();
+app.MapGroup("").RequireAuthorization().MapWebhookDlqEndpoints();
 app.MapControllers();
 app.MapVinaSsoAuthEndpoints(o =>
 {

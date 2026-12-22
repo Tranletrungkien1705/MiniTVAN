@@ -233,7 +233,7 @@ public class TurboBWave4Service(AppDbContext db) : ITurboBWave4Service
         };
         db.AccountPasswordResets.Add(reset);
         await db.SaveChangesAsync();
-        return (true, $"Đã tạo yêu cầu khôi phục mật khẩu (mã: {code}).", reset);
+        return (true, "Đã ghi nhận yêu cầu khôi phục mật khẩu. Vui lòng liên hệ quản trị viên để nhận mã xác nhận.", reset);
     }
 
     public Task<List<AccountPasswordReset>> GetPasswordResetsAsync(string? email = null)

@@ -4379,7 +4379,7 @@ public class TvanService(AppDbContext db) : ITvanService
         };
         db.PasswordResetRequests.Add(req);
         await db.SaveChangesAsync();
-        return (true, $"Kiểm tra email để thay đổi mật khẩu! (Mã xác nhận: {code})", req);
+        return (true, "Đã ghi nhận yêu cầu đặt lại mật khẩu. Vui lòng liên hệ quản trị viên để nhận mã xác nhận.", req);
     }
 
     public Task<List<PasswordResetRequest>> PasswordResetRequestsAsync(string? email = null)

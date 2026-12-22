@@ -226,4 +226,48 @@ public sealed class DomainWorkflowE2ETests
             if (File.Exists(dbPath)) File.Delete(dbPath);
         }
     }
+
+    [Fact]
+    public async Task ForgetPassword_NeverReturnsResetCode_And_OnlyAdminCanListCodes()
+    {
+        var (app, guestClient, adminClient, efConn, dbPath) = await StartTestHostAsync();
+        try
+        {
+            using (var scope = app.Services.CreateScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+                foreach (var u in await db.SysUserAccounts.Where(x => x.UserCode == "sales@dongdo.vn").ToListAsync())
+                    u.UserPasswordHash = TurboBService.HashPassword("E2eTvan#2026");
+                await db.SaveChangesAsync();
+            }
+
+            var forget = await guestClient.PostAsJsonAsync("/api/v1/account/forget", new { email = "admin@dongdo.vn" });
+            Assert.Equal(HttpStatusCode.OK, forget.StatusCode);
+            Assert.DoesNotContain("RST-", await forget.Content.ReadAsStringAsync());
+
+            var legacy = await guestClient.PostAsJsonAsync("/api/v1/register/forget-password", new { email = "admin@dongdo.vn" });
+            var legacyBody = await legacy.Content.ReadAsStringAsync();
+            Assert.Equal(HttpStatusCode.OK, legacy.StatusCode);
+            Assert.DoesNotContain("resetCode", legacyBody, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("tokenHash", legacyBody, StringComparison.OrdinalIgnoreCase);
+
+            Assert.Equal(HttpStatusCode.Unauthorized, (await guestClient.GetAsync("/api/v1/account/resets")).StatusCode);
+
+            (await adminClient.PostAsJsonAsync("/api/v1/account/login", new { userCodeLogin = "sales@dongdo.vn", passwordLogin = "E2eTvan#2026" })).EnsureSuccessStatusCode();
+            Assert.Equal(HttpStatusCode.Forbidden, (await adminClient.GetAsync("/api/v1/account/resets")).StatusCode);
+
+            (await adminClient.PostAsJsonAsync("/api/v1/account/login", new { userCodeLogin = "admin@dongdo.vn", passwordLogin = "E2eTvan#2026" })).EnsureSuccessStatusCode();
+            Assert.Contains("RST-", await adminClient.GetStringAsync("/api/v1/account/resets"));
+        }
+        finally
+        {
+            guestClient.Dispose();
+            adminClient.Dispose();
+            await app.StopAsync();
+            await app.DisposeAsync();
+            await efConn.DisposeAsync();
+            SqliteConnection.ClearAllPools();
+            if (File.Exists(dbPath)) File.Delete(dbPath);
+        }
+    }
 }

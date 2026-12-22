@@ -2065,7 +2065,7 @@ public class ApiV1Controller(ITvanService svc, ICache cache, ITenantContext tena
 
     private static object ToPasswordResetDto(PasswordResetRequest r) => new
     {
-        r.Id, r.Email, r.ResetCode, r.TokenHash, r.RequestedByIp, r.Status, r.ExpiresAt, r.UsedAt, r.CreatedAt
+        r.Id, r.Email, r.RequestedByIp, r.Status, r.ExpiresAt, r.UsedAt, r.CreatedAt
     };
 
     private static object ToActivationLogDto(UserActivationLog l) => new

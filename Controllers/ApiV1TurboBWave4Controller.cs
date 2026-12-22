@@ -52,12 +52,14 @@ public class ApiV1TurboBWave4Controller(ITurboBWave4Service w4) : ControllerBase
     public async Task<IActionResult> AccountForget([FromBody] AccountForgetReq req)
     {
         var (ok, msg, reset) = await w4.RequestForgetPasswordAsync(req);
-        return ok ? Ok(new { ok = true, msg, resetCode = reset!.ResetCode, email = reset.Email, status = reset.Status }) : BadRequest(new { ok = false, error = msg });
+        return ok ? Ok(new { ok = true, msg, status = reset!.Status }) : BadRequest(new { ok = false, error = msg });
     }
 
     [HttpGet("account/resets")]
     public async Task<IActionResult> GetAccountResets([FromQuery] string? email = null)
     {
+        // Danh sách này chứa mã đặt lại mật khẩu: chỉ quản trị viên được xem để cấp cho đúng người.
+        if (!TvanActorAuth.IsAdmin(User)) return StatusCode(403, new { ok = false, error = "Chỉ quản trị viên được xem yêu cầu đặt lại mật khẩu." });
         var items = await w4.GetPasswordResetsAsync(email);
         return Ok(new { ok = true, total = items.Count, items });
     }
