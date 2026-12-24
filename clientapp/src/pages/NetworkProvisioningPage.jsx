@@ -44,7 +44,7 @@ export default function NetworkProvisioningPage() {
     licenseQty: 1000,
     networkId: ''
   })
-  const [licForm, setLicForm] = useState({ mst: '0101243150', qty: 500, userCode: '' })
+  const [licForm, setLicForm] = useState({ mst: '', qty: 500, userCode: '' })
   const [detailRec, setDetailRec] = useState(null)
   const [netModal, setNetModal] = useState(null)
 
@@ -64,7 +64,7 @@ export default function NetworkProvisioningPage() {
   const [extLogs, setExtLogs] = useState([])
   const [orgs, setOrgs] = useState([])
   const [integModal, setIntegModal] = useState(null)
-  const [gwForm, setGwForm] = useState({ mst: '0101243150', invoiceNo: '00000001', networkId: 'NET0001' })
+  const [gwForm, setGwForm] = useState({ mst: '', invoiceNo: '00000001', networkId: 'NET0001' })
 
   // Tab 5: Config subtabs
   const [cfgSub, setCfgSub] = useState('message-templates')
@@ -205,7 +205,7 @@ export default function NetworkProvisioningPage() {
     try {
       const r = await api.tvanExtraGenNetworkProvision({
         ...genForm,
-        licenseQty: Number(genForm.licenseQty) || 1000
+        licenseQty: Number(genForm.licenseQty)
       })
       flash(true, r.msg)
       try {
@@ -222,7 +222,7 @@ export default function NetworkProvisioningPage() {
   const handleAllocateLicense = async (e) => {
     e.preventDefault()
     try {
-      const r = await api.npAllocateLicense({ ...licForm, qty: Number(licForm.qty) || 500 })
+      const r = await api.npAllocateLicense({ ...licForm, qty: Number(licForm.qty) })
       flash(true, r.msg)
       loadOverview()
       loadTab('gen', page, pageSize, q, cfgSub)
@@ -495,7 +495,7 @@ export default function NetworkProvisioningPage() {
         {tab === 'cks' && (
           <div>
             <div className="toolbar">
-              <button type="button" className="btn sm" onClick={() => setCksModal({ mode: 'create', row: { mst: '0101243150', caNumber: '', caOrg: 'VNPT-CA', subject: '', flagActive: '1' } })}>
+              <button type="button" className="btn sm" onClick={() => setCksModal({ mode: 'create', row: { mst: '', caNumber: '', caOrg: 'VNPT-CA', subject: '', flagActive: '1' } })}>
                 + Thêm Chứng thư số
               </button>
             </div>
@@ -546,7 +546,7 @@ export default function NetworkProvisioningPage() {
                 type="button"
                 className="btn sm"
                 onClick={() => runGatewayAction(() => api.extHubBroadcast({
-                  mstSeller: logFilters.mstSeller || '0101243150',
+                  mstSeller: logFilters.mstSeller,
                   messageStatus: 'ACCEPTED',
                   messageResult: '202 - Đồng bộ trạng thái invoiceHub thành công'
                 }), 'Phát sự kiện invoiceHub')}
@@ -918,7 +918,7 @@ export default function NetworkProvisioningPage() {
               const payload = {
                 ...osEfyModal.row,
                 timeoutSeconds: Number(osEfyModal.row.timeoutSeconds) || 30,
-                retryCount: Number(osEfyModal.row.retryCount) || 3,
+                retryCount: Number(osEfyModal.row.retryCount ?? 3),
               }
               const r = osEfyModal.mode === 'create'
                 ? await api.tvanExtraOsEfyCreate(payload)
@@ -985,7 +985,7 @@ export default function NetworkProvisioningPage() {
               else if (cfgModal.sub === 'sort-columns') r = await api.extSortColumnCreate({ columnCode: row.code, columnName: row.name, idx: Number(row.num || 1) })
               else if (cfgModal.sub === 'payment-methods') r = await api.npCreatePaymentMethod({ paymentMethodCode: row.code, paymentMethodName: row.name })
               else if (cfgModal.sub === 'solutions') r = await api.npCreateSolution({ solutionCode: row.code, solutionName: row.name, version: row.extra || 'V22.TT78' })
-              else if (cfgModal.sub === 'orders') r = await api.extOrderCreate({ orderNo: row.code, mst: '0101243150', customerName: row.extra || 'Doanh nghiệp', productName: row.name, amount: Number(row.num || 1000000) })
+              else if (cfgModal.sub === 'orders') r = await api.extOrderCreate({ orderNo: row.code, mst: '', customerName: row.extra || 'Doanh nghiệp', productName: row.name, amount: Number(row.num || 1000000) })
               else r = await api.extMsgTemplateCreate({ messageTplCode: row.code, messageTplName: row.name, messageTypeCode: row.extra || '200', messageTplContent: '<TDiep/>' })
               flash(true, r.msg)
               setCfgModal(null)

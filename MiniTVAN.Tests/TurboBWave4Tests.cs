@@ -452,19 +452,19 @@ public class TurboBWave4Tests
                 Assert.True(await db.SysUserInGroups.AnyAsync(g => g.GroupCode == "GRP_ADMIN" && g.UserCode == email));
             }
 
-            // Simulate pre-existing row inactive & non-admin -> re-seeding promotes & restores without duplicates
-            var target = await db.SysUserAccounts.FirstAsync(x => x.UserCode == "kientlt59@mmail.com");
+            // Tài khoản đã bị khóa, hạ quyền: khởi động lại không được mở lại
+            var target = await db.SysUserAccounts.FirstAsync(x => x.UserCode == expectedAdmins[0]);
             target.FlagSysAdmin = "0";
             target.FlagActive = "0";
-            target.UserPasswordHash = "";
+            target.UserPasswordHash = "da-doi";
+            await db.SysUserInGroups.Where(g => g.UserCode == target.UserCode).ExecuteDeleteAsync();
             await db.SaveChangesAsync();
 
             await Seeder.SeedAsync(db);
 
-            var restored = await db.SysUserAccounts.AsNoTracking().FirstAsync(x => x.UserCode == "kientlt59@mmail.com");
-            Assert.Equal("1", restored.FlagSysAdmin);
-            Assert.Equal("1", restored.FlagActive);
-            Assert.Contains(":", restored.UserPasswordHash);
+            var kept = await db.SysUserAccounts.AsNoTracking().FirstAsync(x => x.UserCode == target.UserCode);
+            Assert.Equal(("0", "0", "da-doi"), (kept.FlagSysAdmin, kept.FlagActive, kept.UserPasswordHash));
+            Assert.False(await db.SysUserInGroups.AnyAsync(g => g.UserCode == target.UserCode));
             Assert.Equal(1, await db.SysUserAccounts.CountAsync(x => x.UserCode == "kientlt59@mmail.com"));
         }
     }

@@ -45,6 +45,23 @@ public sealed class RecurringBillingTests
     }
 
     [Fact]
+    public async Task RunNow_on_a_schedule_already_billed_elsewhere_creates_nothing()
+    {
+        var (db, svc, conn) = await NewCtxAsync();
+        using var _conn = conn;
+        var id = await db.BillingSchedules.Where(s => s.Status == ScheduleStatusCodes.Active).Select(s => s.Id).FirstAsync();
+        await using var late = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(conn).Options, new TenantContext { OrgId = TenantContext.DefaultOrgId });
+        await late.BillingSchedules.FirstAsync(s => s.Id == id); // đọc trước khi nơi khác phát hành
+        Assert.True((await svc.GenerateRecurringRunAsync(id, "MANUAL_RUN_NOW", "a")).ok);
+        var before = (await db.PackageOrders.CountAsync(), await db.Invoices.CountAsync());
+
+        var (ok, msg, _) = await new RecurringBillingService(late, NullLogger<RecurringBillingService>.Instance).GenerateRecurringRunAsync(id, "MANUAL_RUN_NOW", "b");
+        Assert.False(ok);
+        Assert.Equal("Lịch này vừa được phát hành, hãy tải lại.", msg);
+        Assert.Equal(before, (await db.PackageOrders.CountAsync(), await db.Invoices.CountAsync()));
+    }
+
+    [Fact]
     public async Task RecurringBilling_CreateUpdatePauseResumeAndRunNow_UpdatesInvoiceLicenseAndForecast()
     {
         var (db, svc, conn) = await NewCtxAsync();

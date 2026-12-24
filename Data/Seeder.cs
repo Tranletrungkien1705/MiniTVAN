@@ -4,7 +4,7 @@ namespace MiniTVAN.Data;
 
 public static partial class Seeder
 {
-    public static async Task SeedAsync(AppDbContext db)
+    public static async Task SeedAsync(AppDbContext db, bool production = false)
     {
         await db.Database.EnsureCreatedAsync();
         await VinaCore.Data.VinaEfSchemaHealer.EnsureSchemaAsync(db);
@@ -906,7 +906,7 @@ public static partial class Seeder
             await db.SaveChangesAsync();
         }
 
-        await SeedTurboBAsync(db);
+        await SeedTurboBAsync(db, production);
         await SeedTurboBWave2Async(db);
         await SeedTurboBWave3Async(db);
         await SeedTurboBWave4Async(db);
@@ -1719,6 +1719,7 @@ public static partial class Seeder
             ("SourceInvoiceCode", "TEXT NOT NULL DEFAULT 'INVOICEROOT'"),
             ("InvoiceAdjType", "TEXT NOT NULL DEFAULT 'NORMAL'"),
             ("RefNo", "TEXT NULL"),
+            ("ExternalRef", "TEXT NULL"),
             ("InvoiceNoRoot", "TEXT NULL"),
             ("DeleteReason", "TEXT NULL"),
             ("FlagReplaced", "TEXT NOT NULL DEFAULT '0'"),
@@ -1936,8 +1937,9 @@ public static partial class Seeder
         sql.Add("ALTER TABLE minitvan.\"Nnts\" ADD COLUMN IF NOT EXISTS \"FlagActive\" text NOT NULL DEFAULT '1'");
         sql.Add("ALTER TABLE minitvan.\"Nnts\" ADD COLUMN IF NOT EXISTS \"LogLuDTimeUtc\" timestamp NULL");
 
-        var invTextCols = new[] { "InvoiceCode", "InvoiceType", "InvoiceType2", "TInvoiceCode", "InvoiceTGroupCode", "FormNo", "RefNo", "InvoiceNoRoot", "DeleteReason", "DeclareNo", "DeclareDate", "CustomerNntCode", "CustomerNntBuyerName", "CustomerNntPhone", "CustomerNntEmail", "EmailSend", "CustomerNntAccNo", "CustomerNntBankName", "GovIdType", "GovId", "AmountInWords", "InvoiceCf1", "InvoiceCf2", "InvoiceCf3", "InvoiceCf4", "InvoiceCf5", "InvoiceCf6", "InvoiceCf7", "InvoiceCf8", "InvoiceCf9", "InvoiceCf10", "AttachedFileName", "AttachedFilePath", "Remark", "SerialNumberCa", "CreateBy", "LogLuBy" };
+        var invTextCols = new[] { "InvoiceCode", "InvoiceType", "InvoiceType2", "TInvoiceCode", "InvoiceTGroupCode", "FormNo", "RefNo", "ExternalRef", "InvoiceNoRoot", "DeleteReason", "DeclareNo", "DeclareDate", "CustomerNntCode", "CustomerNntBuyerName", "CustomerNntPhone", "CustomerNntEmail", "EmailSend", "CustomerNntAccNo", "CustomerNntBankName", "GovIdType", "GovId", "AmountInWords", "InvoiceCf1", "InvoiceCf2", "InvoiceCf3", "InvoiceCf4", "InvoiceCf5", "InvoiceCf6", "InvoiceCf7", "InvoiceCf8", "InvoiceCf9", "InvoiceCf10", "AttachedFileName", "AttachedFilePath", "Remark", "SerialNumberCa", "CreateBy", "LogLuBy" };
         foreach (var c in invTextCols) sql.Add($"ALTER TABLE minitvan.\"Invoices\" ADD COLUMN IF NOT EXISTS \"{c}\" text NULL");
+        sql.Add("CREATE UNIQUE INDEX IF NOT EXISTS \"IX_Invoices_NntId_ExternalRef\" ON minitvan.\"Invoices\" (\"NntId\", \"ExternalRef\")");
         sql.Add("ALTER TABLE minitvan.\"Invoices\" ADD COLUMN IF NOT EXISTS \"SourceInvoiceCode\" text NOT NULL DEFAULT 'INVOICEROOT'");
         sql.Add("ALTER TABLE minitvan.\"Invoices\" ADD COLUMN IF NOT EXISTS \"InvoiceAdjType\" text NOT NULL DEFAULT 'NORMAL'");
         sql.Add("ALTER TABLE minitvan.\"Invoices\" ADD COLUMN IF NOT EXISTS \"FlagReplaced\" text NOT NULL DEFAULT '0'");
@@ -2015,8 +2017,8 @@ public static partial class Seeder
         sql.Add("ALTER TABLE minitvan.\"PrmPromotions\" ADD COLUMN IF NOT EXISTS \"CreateBy\" text NULL");
         sql.Add("ALTER TABLE minitvan.\"PrmPromotions\" ADD COLUMN IF NOT EXISTS \"LogLuDTimeUtc\" timestamp NULL");
         sql.Add("ALTER TABLE minitvan.\"PrmPromotions\" ADD COLUMN IF NOT EXISTS \"LogLuBy\" text NULL");
-        sql.Add("CREATE TABLE IF NOT EXISTS minitvan.\"PrmPromotionPrms\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"PrmPromotionId\" int NOT NULL, \"PrmCodeSys\" text NOT NULL DEFAULT '', \"Idx\" int NOT NULL DEFAULT 1, \"MapIdx\" int NOT NULL DEFAULT 1, \"Qty\" numeric(18,4) NOT NULL DEFAULT 1, \"UpDc\" numeric(18,2) NULL, \"UpRateDc\" numeric(9,2) NULL, \"UpDcMax\" numeric(18,2) NULL, \"ValOrdDc\" numeric(18,2) NULL, \"ValOrdRateDc\" numeric(9,2) NULL, \"ValOrdDcMax\" numeric(18,2) NULL, \"CurrencyCode\" text NOT NULL DEFAULT 'VND', \"ExchangeRate\" numeric(18,4) NOT NULL DEFAULT 1, \"FlagOverwriteUpSell\" text NOT NULL DEFAULT '0', \"SetCountOrd\" numeric(18,2) NOT NULL DEFAULT 1, \"FlagActive\" text NOT NULL DEFAULT '1\")");
-        sql.Add("CREATE TABLE IF NOT EXISTS minitvan.\"PrmPromotionPrmSpecs\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"PrmPromotionId\" int NOT NULL, \"PrmCodeSys\" text NOT NULL DEFAULT '', \"Idx\" int NOT NULL DEFAULT 1, \"MapIdx\" int NOT NULL DEFAULT 1, \"RefCode\" text NOT NULL DEFAULT '', \"RefType\" text NOT NULL DEFAULT 'PRODUCT', \"URefCode\" text NULL, \"URefName\" text NULL, \"UUnitCode\" text NULL, \"UVatRateCode\" text NULL, \"UVatRate\" numeric(9,2) NULL, \"ProductImagePath\" text NULL, \"FlagActive\" text NOT NULL DEFAULT '1\")");
+        sql.Add("CREATE TABLE IF NOT EXISTS minitvan.\"PrmPromotionPrms\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"PrmPromotionId\" int NOT NULL, \"PrmCodeSys\" text NOT NULL DEFAULT '', \"Idx\" int NOT NULL DEFAULT 1, \"MapIdx\" int NOT NULL DEFAULT 1, \"Qty\" numeric(18,4) NOT NULL DEFAULT 1, \"UpDc\" numeric(18,2) NULL, \"UpRateDc\" numeric(9,2) NULL, \"UpDcMax\" numeric(18,2) NULL, \"ValOrdDc\" numeric(18,2) NULL, \"ValOrdRateDc\" numeric(9,2) NULL, \"ValOrdDcMax\" numeric(18,2) NULL, \"CurrencyCode\" text NOT NULL DEFAULT 'VND', \"ExchangeRate\" numeric(18,4) NOT NULL DEFAULT 1, \"FlagOverwriteUpSell\" text NOT NULL DEFAULT '0', \"SetCountOrd\" numeric(18,2) NOT NULL DEFAULT 1, \"FlagActive\" text NOT NULL DEFAULT '1')");
+        sql.Add("CREATE TABLE IF NOT EXISTS minitvan.\"PrmPromotionPrmSpecs\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"PrmPromotionId\" int NOT NULL, \"PrmCodeSys\" text NOT NULL DEFAULT '', \"Idx\" int NOT NULL DEFAULT 1, \"MapIdx\" int NOT NULL DEFAULT 1, \"RefCode\" text NOT NULL DEFAULT '', \"RefType\" text NOT NULL DEFAULT 'PRODUCT', \"URefCode\" text NULL, \"URefName\" text NULL, \"UUnitCode\" text NULL, \"UVatRateCode\" text NULL, \"UVatRate\" numeric(9,2) NULL, \"ProductImagePath\" text NULL, \"FlagActive\" text NOT NULL DEFAULT '1')");
         sql.Add("CREATE TABLE IF NOT EXISTS minitvan.\"TvanTransmissionQueue\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"InvoiceId\" int NULL, \"NntId\" int NULL, \"Mst\" text NOT NULL DEFAULT '', \"InvoiceCode\" text NOT NULL DEFAULT '', \"Symbol\" text NOT NULL DEFAULT '', \"InvoiceNo\" text NOT NULL DEFAULT '', \"MessageType\" text NOT NULL DEFAULT '200', \"ResponseCode\" text NOT NULL DEFAULT '202', \"MTDiep\" text NOT NULL DEFAULT '', \"HiloEndpoint\" text NOT NULL DEFAULT '', \"Status\" text NOT NULL DEFAULT 'QUEUED', \"AttemptCount\" int NOT NULL DEFAULT 0, \"MaxAttempts\" int NOT NULL DEFAULT 3, \"LastHttpStatus\" int NOT NULL DEFAULT 200, \"DigestSha256\" text NULL, \"SignatureValid\" boolean NOT NULL DEFAULT true, \"LastError\" text NULL, \"ResponseDetail\" text NULL, \"NextRetryAt\" timestamp NULL, \"LastAttemptAt\" timestamp NULL, \"CreatedAt\" timestamp NOT NULL DEFAULT now())");
 
         foreach (var s in sql) try { await db.Database.ExecuteSqlRawAsync(s); } catch (Exception ex) { Console.Error.WriteLine($"[MiniTVAN] Seeder DDL skipped ({ex.GetType().Name})"); }

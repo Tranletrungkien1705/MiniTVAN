@@ -667,6 +667,8 @@ public class PromotionApplyResult
     public string? VoucherApplied { get; set; }
 }
 
+public record ExtInvoiceLine(string? Name, decimal? Quantity, decimal? UnitPrice, decimal? VatRate, decimal? Amount = null, decimal? VatAmount = null, decimal? Factor = null, string? UnitName = null);
+
 public interface ITvanService
 {
     Task<List<Nnt>> NntsAsync(string? q = null);
@@ -706,7 +708,7 @@ public interface ITvanService
     Task<(bool ok, string msg)> DeleteDraftInvoiceAsync(int id, string? actor = null);
     Task<(bool ok, string msg, Invoice? inv)> SetInvoiceLockAsync(int id, bool isLocked, string? actor = null);
     Task<(bool ok, string msg, Invoice? inv)> CopyAndCreateInvoiceAsync(int sourceId, Invoice? overrides, List<InvoiceDtl>? overrideDetails, bool isCktm, string? actor = null);
-    Task<(bool ok, string msg, string? tctCode, string status, int id)> ExternalIssueAsync(string sellerMst, string? sellerName, string buyerName, string? buyerMst, string? buyerAddress, decimal amount, decimal vatRate, string? docRef);
+    Task<(bool ok, string msg, string? tctCode, string status, int id)> ExternalIssueAsync(string sellerMst, string? sellerName, string buyerName, string? buyerMst, string? buyerAddress, decimal amount, decimal? vatRate, string? docRef, List<ExtInvoiceLine>? lines = null);
     Task<(bool ok, string msg)> TransmitAsync(int invoiceId);
     Task<(bool ok, string msg)> CancelAsync(int invoiceId);
     Task<List<TranMessage>> MessagesAsync(int invoiceId);
@@ -2045,11 +2047,15 @@ public class TvanService(AppDbContext db) : ITvanService
 
     // API cho hệ ngoài (MiniService, DMS...) đẩy hóa đơn: tự tạo/đăng ký NNT bên bán → tạo HĐ → truyền TCT.
     public async Task<(bool ok, string msg, string? tctCode, string status, int id)> ExternalIssueAsync(
-        string sellerMst, string? sellerName, string buyerName, string? buyerMst, string? buyerAddress, decimal amount, decimal vatRate, string? docRef)
+        string sellerMst, string? sellerName, string buyerName, string? buyerMst, string? buyerAddress, decimal amount, decimal? vatRate, string? docRef, List<ExtInvoiceLine>? lines = null)
     {
         sellerMst = (sellerMst ?? "").Trim();
         if (sellerMst.Length == 0) return (false, "Thiếu MST người bán.", null, "", 0);
         if (amount <= 0) return (false, "Tiền hàng phải > 0.", null, "", 0);
+        if (vatRate < 0) return (false, "Thuế suất VAT không được âm.", null, "", 0);
+        var (lok, lerr, details) = ExternalLines(lines, amount);
+        if (!lok) return (false, lerr, null, "", 0);
+        docRef = NullIfBlank(docRef);
         var nnt = await db.Nnts.FirstOrDefaultAsync(n => n.Mst == sellerMst);
         if (nnt == null)
         {
@@ -2061,17 +2067,65 @@ public class TvanService(AppDbContext db) : ITvanService
             var (rok, rmsg) = await RegisterNntAsync(nnt.Id);
             if (!rok) return (false, "Đăng ký NNT thất bại: " + rmsg, null, "", 0);
         }
-        var no = (await db.Invoices.CountAsync(i => i.NntId == nnt.Id) + 1).ToString("D8");
-        var inv = new Invoice
+        var draft = new Invoice { Amount = amount, VatRate = vatRate ?? 10 };
+        var (dok, derr, clean) = ApplyDetailsAndTotals(draft, details, isCktm: false);
+        if (!dok) return (false, derr, null, "", 0);
+
+        var inv = docRef == null ? null : await db.Invoices.Include(i => i.Details).FirstOrDefaultAsync(i => i.NntId == nnt.Id && i.ExternalRef == docRef);
+        if (inv is { Status: InvoiceStatus.Cancelled })
         {
-            NntId = nnt.Id, Symbol = "1C" + DateTime.Today.ToString("yy") + "TAA", No = no,
-            BuyerName = buyerName ?? "", BuyerMst = buyerMst, BuyerAddress = buyerAddress,
-            Amount = amount, VatRate = vatRate <= 0 ? 10 : vatRate, IssuedDate = DateTime.Today, Status = InvoiceStatus.Draft
-        };
-        db.Invoices.Add(inv); await db.SaveChangesAsync();
+            inv.ExternalRef = $"{docRef}#huy-{inv.Id}";   // hóa đơn cũ đã hủy thì được phát hành lại cho chứng từ này
+            await db.SaveChangesAsync();
+            inv = null;
+        }
+        if (inv is { Status: InvoiceStatus.Accepted or InvoiceStatus.Sent } && (inv.Amount != draft.Amount || inv.VatAmount != draft.VatAmount))
+            return (false, $"Chứng từ {docRef} đã có hóa đơn {inv.Symbol}-{inv.No} với số tiền {inv.Total:N0}đ, khác lần gửi này ({draft.Total:N0}đ). Hãy điều chỉnh hoặc hủy hóa đơn cũ.", inv.TctCode, inv.Status.ToString(), inv.Id);
+        if (inv is { Status: InvoiceStatus.Accepted }) return (true, "Chứng từ này đã có hóa đơn.", inv.TctCode, inv.Status.ToString(), inv.Id);
+        if (inv == null)
+        {
+            inv = new Invoice
+            {
+                NntId = nnt.Id, Symbol = "1C" + DateTime.Today.ToString("yy") + "TAA", ExternalRef = docRef,
+                No = (await db.Invoices.CountAsync(i => i.NntId == nnt.Id) + 1).ToString("D8"), IssuedDate = DateTime.Today, Status = InvoiceStatus.Draft
+            };
+            db.Invoices.Add(inv);
+        }
+        if (inv.Status != InvoiceStatus.Sent)   // nháp mới, hoặc bị từ chối rồi gửi lại với số liệu đã sửa
+        {
+            inv.BuyerName = buyerName ?? ""; inv.BuyerMst = buyerMst; inv.BuyerAddress = buyerAddress;
+            inv.Amount = draft.Amount; inv.VatRate = draft.VatRate; inv.TotalValVatOverride = draft.TotalValVatOverride; inv.TotalValPmt = draft.TotalValPmt;
+            inv.ValGoodsNotChargeTax = draft.ValGoodsNotChargeTax; inv.ValGoodsVat5 = draft.ValGoodsVat5; inv.ValVat5 = draft.ValVat5;
+            inv.ValGoodsVat8 = draft.ValGoodsVat8; inv.ValVat8 = draft.ValVat8; inv.ValGoodsVat10 = draft.ValGoodsVat10; inv.ValVat10 = draft.ValVat10;
+            db.InvoiceDtls.RemoveRange(inv.Details); inv.Details = clean;
+        }
+        try { await db.SaveChangesAsync(); }
+        catch (DbUpdateException) when (docRef != null)
+        {
+            // Hai yêu cầu cùng docRef đến một lúc: chỉ mục duy nhất giữ lại một, bên thua trả hóa đơn của bên thắng.
+            db.ChangeTracker.Clear();
+            var won = await db.Invoices.FirstOrDefaultAsync(i => i.NntId == nnt.Id && i.ExternalRef == docRef);
+            if (won == null) throw;
+            return (won.Status == InvoiceStatus.Accepted, "Chứng từ này đang được phát hành ở yêu cầu khác.", won.TctCode, won.Status.ToString(), won.Id);
+        }
         var (tok, tmsg) = await TransmitAsync(inv.Id);
         var fresh = await db.Invoices.FirstOrDefaultAsync(i => i.Id == inv.Id);
         return (tok, tmsg, fresh?.TctCode, (fresh?.Status ?? InvoiceStatus.Draft).ToString(), inv.Id);
+    }
+
+    /// <summary>Dòng hàng từ hệ ngoài. Nơi gọi cũ gửi dòng không có thành tiền và không cộng khớp hóa đơn: bỏ dòng, giữ cách tính theo tổng.</summary>
+    private static (bool ok, string err, List<InvoiceDtl>? details) ExternalLines(List<ExtInvoiceLine>? lines, decimal amount)
+    {
+        if (lines is not { Count: > 0 }) return (true, "", null);
+        var rows = lines.Select(l => (l, val: l.Amount ?? Math.Round((l.Quantity ?? 1) * (l.UnitPrice ?? 0) * (l.Factor ?? 1), 2))).ToList();
+        if (Math.Abs(rows.Sum(r => r.val) - amount) > 1)
+            return lines.Any(l => l.Amount == null) ? (true, "", null) : (false, $"Tổng các dòng ({rows.Sum(r => r.val):N0}đ) không khớp tiền hàng ({amount:N0}đ).", null);
+        var bad = rows.FirstOrDefault(r => r.l.VatRate is not (0 or 5 or 8 or 10)).l;
+        if (bad != null) return (false, $"Dòng \"{bad.Name}\": thuế suất phải là 0, 5, 8 hoặc 10%.", null);
+        return (true, "", rows.Select(r => new InvoiceDtl
+        {
+            SpecName = r.l.Name ?? "", ProductName = r.l.Name, UnitName = r.l.UnitName, Qty = r.l.Quantity ?? 1, UnitPrice = r.l.UnitPrice ?? r.val,
+            ValInvoice = r.val, VatRateCode = $"VAT{r.l.VatRate:0}", VatRate = r.l.VatRate!.Value, ValTax = r.l.VatRate == 0 ? 0 : r.l.VatAmount ?? 0
+        }).ToList());
     }
 
     // Truyền hóa đơn tới TCT — mô phỏng round-trip: gửi (Out) → TCT kiểm tra → phản hồi (In 202/204).
@@ -3374,7 +3428,8 @@ public class TvanService(AppDbContext db) : ITvanService
             return (false, "ERR_PACKAGE_NOT_FOUND: Không tìm thấy gói cước hợp lệ hoặc gói đã ngừng cung cấp!", null);
 
         var pkg = selectedPkgs[0];
-        var qty = input.Quantity > 0 ? input.Quantity : 1;
+        if (input.Quantity <= 0) return (false, "Số lượng gói phải từ 1 trở lên.", null);
+        var qty = input.Quantity;
         var unitSum = selectedPkgs.Sum(p => p.UnitPrice);
         var invQtySum = selectedPkgs.Sum(p => p.InvoiceQuantity);
         var combinedCode = string.Join(";", selectedPkgs.Select(p => p.PackageCode));
@@ -4581,7 +4636,14 @@ public class TvanService(AppDbContext db) : ITvanService
     }
 
     // ===== Wave 5 Screen 5: Register/VnPayReturn.cshtml =====
-    private const string VnpHashSecret = "MINITVAN_VNP_SECRET";
+    public const string VnpSecretVariable = "VNP_HASHSECRET";
+    private static readonly string DevelopmentVnpKey = Guid.NewGuid().ToString("N");
+    public static bool IsDevelopment => string.Equals(Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT"), "Development", StringComparison.OrdinalIgnoreCase);
+
+    // Mã nguồn công khai nên không có khóa viết sẵn: thiếu biến ngoài Development thì không ký và không nhận kết quả nào.
+    private static string? VnpKey() =>
+        Environment.GetEnvironmentVariable(VnpSecretVariable) is { } v && !string.IsNullOrWhiteSpace(v) ? v.Trim() : IsDevelopment ? DevelopmentVnpKey : null;
+    public static bool VnPayConfigured => VnpKey() is not null;
 
     public string ComputeVnPaySignature(VnPayReturnInput input)
     {
@@ -4598,7 +4660,7 @@ public class TvanService(AppDbContext db) : ITvanService
         Add("vnp_TransactionNo", input.VnpTransactionNo);
         Add("vnp_TxnRef", input.VnpTxnRef);
         var signData = string.Join("&", dict.Select(kv => $"{kv.Key}={kv.Value}"));
-        var raw = VnpHashSecret + signData;
+        var raw = (VnpKey() ?? throw new InvalidOperationException($"Cổng VNPay chưa cấu hình: thiếu biến {VnpSecretVariable}.")) + signData;
         var hash = System.Security.Cryptography.MD5.HashData(System.Text.Encoding.UTF8.GetBytes(raw));
         return Convert.ToHexString(hash).ToLowerInvariant();
     }
@@ -4608,6 +4670,8 @@ public class TvanService(AppDbContext db) : ITvanService
         var txnRef = (input.VnpTxnRef ?? "").Trim();
         if (string.IsNullOrWhiteSpace(txnRef))
             return (false, "ERR_VNPAY_TXNREF_REQUIRED: Thiếu mã tham chiếu giao dịch (vnp_TxnRef)!", null);
+        if (!VnPayConfigured)
+            return (false, $"ERR_VNPAY_NOT_CONFIGURED: Cổng VNPay chưa cấu hình (thiếu biến {VnpSecretVariable}), không nhận kết quả thanh toán.", null);
 
         var pkgOrder = await db.PackageOrders.Include(o => o.Nnt).FirstOrDefaultAsync(o => o.OrderCode == txnRef);
         var reg = await db.NetworkRegistrations.Include(r => r.Nnt).FirstOrDefaultAsync(r => r.PaymentCode == txnRef);

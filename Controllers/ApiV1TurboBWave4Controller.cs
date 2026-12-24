@@ -31,9 +31,11 @@ public class ApiV1TurboBWave4Controller(ITurboBWave4Service w4) : ControllerBase
 
         var db = HttpContext?.RequestServices?.GetService<AppDbContext>();
         var roles = await TvanActorAuth.ResolveRolesForUserAsync(db, user);
-        if (Response is not null)
+        if (Response is not null && !TvanActorAuth.IssueCookie(Response, user.UserCode, user.EMail, user.UserName, roles, req.RememberMe))
         {
-            TvanActorAuth.IssueCookie(Response, user.UserCode, user.EMail, user.UserName, roles, req.RememberMe);
+            HttpContext!.RequestServices.GetRequiredService<ILogger<ApiV1TurboBWave4Controller>>()
+                .LogError("Không cấp được phiên đăng nhập: máy chủ thiếu biến môi trường {Variable}.", TvanActorAuth.SecretVariable);
+            return StatusCode(401, new { ok = false, error = "Máy chủ chưa cấu hình khóa phiên đăng nhập. Vui lòng báo quản trị viên hoặc đăng nhập bằng SSO." });
         }
 
         return Ok(new { ok = true, msg, userCode = user.UserCode, userName = user.UserName, email = user.EMail, mst = user.MST, roles, redirectUrl = log?.RedirectUrl });

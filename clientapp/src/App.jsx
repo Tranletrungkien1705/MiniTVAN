@@ -17,7 +17,7 @@ import { api } from './api'
 import { getCachedSsoAuthority } from './vinacore-ui/security/ssoAuthority'
 import { CATALOG_REGISTRY } from './data/catalogRegistry'
 import { CommandPalette } from './components/EnterprisePrimitives'
-import { Modal } from './components/UiKit'
+import { Modal, syncTvanMedia } from './components/UiKit'
 import {
   VinaNotifBell,
   VinaRowDetailHost,
@@ -587,7 +587,7 @@ function Shell({ user, ssoInfo, onLogout }) {
             )}
             <span className="pill" title="Đơn vị & Tenant đang làm việc">
               <Building2 size={14} strokeWidth={1.85} aria-hidden="true" />
-              <b>[{tenantBadge}] {displayName}</b> · MST {user?.mst || '0101243150'}
+              <b>[{tenantBadge}] {displayName}</b> · MST {user?.mst || 'chưa có'}
             </span>
             <NavLink to="/lookup" className="btn ghost sm">Tra cứu hóa đơn</NavLink>
             <NavLink to="/invoices/new" className="btn sm">+ Lập Hóa đơn</NavLink>
@@ -627,7 +627,7 @@ function Shell({ user, ssoInfo, onLogout }) {
             <div className="dl-item"><span className="k">Tenant</span><span className="v mono">{tenantBadge}</span></div>
             <div className="dl-item"><span className="k">Người dùng</span><span className="v">{displayName}</span></div>
             <div className="dl-item"><span className="k">Tài khoản / Email</span><span className="v">{user?.email || user?.userCode || '—'}</span></div>
-            <div className="dl-item"><span className="k">MST làm việc</span><span className="v mono">{user?.mst || '0101243150'}</span></div>
+            <div className="dl-item"><span className="k">MST làm việc</span><span className="v mono">{user?.mst || 'chưa có'}</span></div>
             <div className="dl-item"><span className="k">Vai trò</span><span className="v">{(user?.roles || ['Vận hành TVAN']).join(', ')}</span></div>
             <div className="dl-item">
               <span className="k">Cơ chế xác thực</span>
@@ -693,6 +693,8 @@ export default function App() {
       })()
   )
 
+  useEffect(() => { if (session.authenticated) syncTvanMedia().catch(err => console.warn('[MiniTVAN] chưa đồng bộ được tệp đính kèm:', err?.message || err)) }, [session.authenticated])
+
   useEffect(() => {
     if (session.authenticated) {
       try { sessionStorage.removeItem('vc_sso_retried') } catch (err) { console.warn('[VinaCore]', err?.message || err); }
@@ -738,7 +740,7 @@ export default function App() {
             userName: sso.fullName || sso.userCode || prev?.userName || 'SSO User',
             email: sso.email || prev?.email || sso.userCode || '',
             tenant: sso.tenant || 'default',
-            mst: prev?.mst || '0101243150',
+            mst: (prev?.mst === '' ? '' : prev?.mst) || '',
             roles: sso.roles?.length ? sso.roles : (prev?.roles || ['Vận hành TVAN']),
             sso: true,
           }
@@ -753,7 +755,7 @@ export default function App() {
             userName: me.fullName || me.userCode,
             email: me.email || prev?.email || me.userCode,
             tenant: prev?.tenant || 'default',
-            mst: prev?.mst || '0101243150',
+            mst: (prev?.mst === '' ? '' : prev?.mst) || '',
             roles: me.roles?.length ? me.roles : (prev?.roles || ['Vận hành TVAN']),
           }
           try { localStorage.setItem('tvan_user', JSON.stringify(next)) } catch (err) { console.warn('[VinaCore]', err?.message || err); }

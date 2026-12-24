@@ -5,6 +5,7 @@ import App from './App.jsx'
 import { VinaI18nProvider } from './vinacore-ui/index.js'
 import './vinacore-ui/styles/vinacore-responsive.css'
 import './styles.css'
+import './dash.css'
 
 if (window.location.pathname.toLowerCase().startsWith('/lookup') && !window.location.hash) {
   const parts = window.location.pathname.split('/').filter(Boolean)

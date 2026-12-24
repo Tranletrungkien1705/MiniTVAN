@@ -1,76 +1,31 @@
-/**
- * DashboardPage.jsx — Bảng điều hành Tổng quan VinaTVAN Enterprise.
- * Hiển thị KPI điều hành, Biểu đồ cột phát hành theo tháng/NNT, Biểu đồ Donut trạng thái CQT,
- * và Luồng nhật ký truyền nhận dữ liệu Tổng cục Thuế theo thời gian thực.
- */
-import React, { useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+/** Trang chủ MiniTVAN: trạm truyền tin tới cơ quan thuế, mỗi chùm sáng là một hàng đợi hóa đơn. */
+import React, { useMemo, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { api, fmtDateTime, fmtMoney, fmtNum } from '../api'
-import { EnterpriseBarChart, EnterpriseDonutChart, Icon } from '../components/EnterprisePrimitives'
-import { Flash, Modal, StatusBadge } from '../components/UiKit'
+import { Modal } from '../components/UiKit'
+import { Part, useSources } from '../components/DashPart'
+import { VinaScene } from '../scene/VinaScene'
 import { VinaWorkflowMap, useVinaPageExport } from '../vinacore-ui/index.js'
 
-/**
- * Trang tổng quan điều hành TVAN.
- */
+const SOURCES = {
+  dash: () => api.dashboard(), lic: () => api.dashboardLicense(), stats: () => api.dashboardAnalytics(),
+  hilo: () => api.hiloQueue({}), invoices: () => api.invoicesSearch({ page: 1, pageSize: 7 })
+}
+const QUEUES = [['draft', 'Nháp', '#f2c14e', 0], ['sent', 'Chờ phản hồi', '#5fd4ff', 1], ['accepted', 'Đã cấp mã', '#4fe0a8', 2], ['rejected', 'Bị từ chối', '#ff6b57', 3], ['cancelled', 'Đã hủy', '#a9b8c6', 4]]
+const TONE = { 0: 'wait', 1: 'move', 2: 'good', 3: 'bad', 4: 'off' }
+
 export default function DashboardPage() {
   const nav = useNavigate()
-  const [dash, setDash] = useState(null)
-  const [summary, setSummary] = useState(null)
-  const [lic, setLic] = useState(null)
-  const [analytics, setAnalytics] = useState(null)
-  const [hiloSummary, setHiloSummary] = useState(null)
-  const [recentInvoices, setRecentInvoices] = useState([])
-  const [barMode, setBarMode] = useState('monthly')
-  const [loading, setLoading] = useState(true)
-  const [err, setErr] = useState('')
+  const [of, part] = useSources(SOURCES)
   const [pickedMsg, setPickedMsg] = useState(null)
-
-  const load = async () => {
-    setLoading(true); setErr('')
-    try {
-      const [d, s, l, a, invs, hilo] = await Promise.all([
-        api.dashboard(),
-        api.dashboardSummary().catch(() => null),
-        api.dashboardLicense().catch(() => null),
-        api.dashboardAnalytics().catch(() => null),
-        api.invoicesSearch({ page: 1, pageSize: 8 }).catch(() => ({ items: [] })),
-        api.hiloQueue({}).catch(() => null),
-      ])
-      setDash(d)
-      setSummary(s)
-      setLic(l)
-      setAnalytics(a)
-      setHiloSummary(hilo?.summary || null)
-      setRecentInvoices(invs.items || [])
-    } catch (e) {
-      setErr(e.message)
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  useEffect(() => { load() }, [])
-
-  const barData = barMode === 'monthly'
-    ? (analytics?.monthly || []).map(m => ({ label: m.label, value: m.count, color: '#00703c' }))
-    : (analytics?.byNnt || []).map(n => ({ label: n.label, value: n.count, color: '#0f766e' }))
-
-  const st = analytics?.statusCounts || {}
-  const donutSlices = [
-    { label: 'CQT đã cấp mã', value: st.accepted ?? dash?.accepted ?? 0, color: '#059669' },
-    { label: 'Đang gửi TCT', value: st.sent ?? dash?.sent ?? 0, color: '#0284c7' },
-    { label: 'Hóa đơn nháp', value: st.draft ?? 0, color: '#d97706' },
-    { label: 'CQT từ chối', value: st.rejected ?? dash?.rejected ?? 0, color: '#dc2626' },
-    { label: 'Đã hủy / Thu hồi', value: st.cancelled ?? 0, color: '#64748b' },
-  ]
-
-  const recentMsgs = analytics?.recentMessages || []
+  const dash = of('dash'); const lic = of('lic'); const stats = of('stats'); const hiloSummary = of('hilo')?.summary
+  const st = stats?.statusCounts || {}
+  const summaryRemain = lic?.totalQtyRemain ?? lic?.license?.qty
 
   useVinaPageExport({
     label: 'Tổng quan Điều hành TVAN',
-    onExcel: () => api.exportTvanExcel().catch(e => setErr(e.message)),
-    onPdf: () => api.exportTvanPdf('', { inline: true }).catch(e => setErr(e.message)),
+    onExcel: () => api.exportTvanExcel().catch(e => window.alert(e.message)),
+    onPdf: () => api.exportTvanPdf('', { inline: true }).catch(e => window.alert(e.message)),
   }, [])
 
   const workflowSteps = useMemo(() => {
@@ -192,217 +147,69 @@ export default function DashboardPage() {
     ]
   }, [dash, lic, st.draft, hiloSummary])
 
+  const scene = useMemo(() => ({ items: stats ? QUEUES.map(([key, label, color]) => ({ label, color, value: stats.statusCounts[key] ?? 0 })) : [] }), [stats])
+  const months = stats?.monthly || []
+  const top = Math.max(1, ...months.map(m => m.count))
+  const jobs = [
+    ['hilo', hiloSummary?.rejected204, 'thông điệp lỗi 204 cần sửa', '/hilo-inspector?code=204'],
+    ['hilo', hiloSummary?.retryPending, 'thông điệp chờ gửi lại', '/webhook-dlq'],
+    ['dash', dash && Math.max(0, dash.nnts - dash.registered), 'người nộp thuế chưa đăng ký', '/nnts'],
+    ['lic', summaryRemain, 'số hóa đơn còn trong quỹ', '/register-service'],
+  ]
+
   return (
-    <div>
-      <div className="card" style={{ padding: '16px 20px' }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-          <div>
-            <h1 className="card-title" style={{ fontSize: 18 }}>Tổng quan Điều hành Truyền nhận &amp; Hóa đơn Điện tử</h1>
-            <div className="muted">Giám sát phát hành hóa đơn theo chuẩn Nghị định 123/2020/NĐ-CP &amp; Thông tư 78/2021/TT-BTC</div>
-          </div>
-          <div className="row">
-            <button type="button" className="btn ghost sm" onClick={load}>Làm mới số liệu</button>
-            <button type="button" className="btn sm" onClick={() => nav('/invoices')}>+ Lập Hóa đơn ĐT</button>
-          </div>
+    <div className="ct" data-dash="chan-troi">
+      <section className="ct-sky">
+        <VinaScene className="ct-scene" label="Trạm truyền tin, mỗi chùm sáng là một hàng đợi hóa đơn" load={() => import('../scene/satellite.js')} data={scene}
+          items={scene.items.map(x => ({ label: x.label, note: `${fmtNum(x.value)} hóa đơn` }))} onPick={i => nav(`/invoices?status=${QUEUES[i][3]}`)} />
+        <div className="ct-hero">
+          <h2>Bản tin chờ phản hồi</h2>
+          <Part {...part('stats')} height={120}><p className="ct-number">{fmtNum(st.sent)}</p></Part>
+          <Part {...part('dash')} height={26}><p className="ct-line">{`${fmtNum(dash?.accepted)} trên ${fmtNum(dash?.invoices)} hóa đơn đã có mã, giá trị ${fmtMoney(dash?.acceptedValue)}`}</p></Part>
+          <p className="ct-go"><Link to="/invoices/new">Lập hóa đơn</Link><Link to="/catalog/log-truyen-nhan">Nhật ký truyền nhận</Link></p>
         </div>
+      </section>
+
+      <div className="ct-land">
+        <ul className="ct-jobs">{jobs.map(([src, n, label, to]) => <li key={label}><Part {...part(src)} height={64}><Link to={to}><strong>{fmtNum(n)}</strong>{label}</Link></Part></li>)}</ul>
+
+        <section>
+          <header className="ct-head"><h3>Truyền nhận với cơ quan thuế</h3><Link to="/catalog/log-truyen-nhan">Xem tất cả</Link></header>
+          <Part {...part('stats')} height={340}>
+            {stats?.recentMessages?.length === 0 && <p>Chưa có thông điệp nào.</p>}
+            <ol className="ct-log">{(stats?.recentMessages || []).slice(0, 6).map(m => (
+              <li key={m.id}><button type="button" onClick={() => setPickedMsg(m)}><time>{fmtDateTime(m.createdAt)}</time><span className={m.dir === 'TCT phản hồi' ? 'in' : 'out'}>{m.dir === 'TCT phản hồi' ? 'Nhận' : 'Gửi'}</span><b>{m.code || '—'}</b><span className="txt">{m.text}</span></button></li>
+            ))}</ol>
+          </Part>
+        </section>
+
+        <section className="ct-two">
+          <div>
+            <header className="ct-head"><h3>Hóa đơn sáu tháng</h3></header>
+            <Part {...part('stats')} height={230}>
+              <div className="ct-bars">{months.map(m => <div key={m.key} title={`${m.label}: ${m.count} hóa đơn, ${fmtMoney(m.value)}`}><b>{fmtNum(m.count)}</b><i style={{ height: `${(m.count / top) * 100}%` }}><u style={{ height: `${m.count ? (m.accepted / m.count) * 100 : 0}%` }} /></i><span>{m.label}</span></div>)}</div>
+              <p className="ct-key"><i className="a" />đã cấp mã <i className="b" />chưa cấp mã</p>
+            </Part>
+          </div>
+          <div>
+            <header className="ct-head"><h3>Hóa đơn mới nhất</h3><Link to="/invoices">Danh sách</Link></header>
+            <Part {...part('invoices')} height={300}>
+              {of('invoices')?.items?.length === 0 && <p>Chưa có hóa đơn nào.</p>}
+              <ul className="ct-inv">{(of('invoices')?.items || []).map(i => <li key={i.id}><Link to={`/invoices/${i.id}`}><span>{i.buyerName || 'Chưa có người mua'}</span><b>{fmtMoney(i.total)}</b><small>{`${i.symbol} ${i.no || 'chưa có số'}`}</small><small className={TONE[i.status] || 'off'}>{i.statusText || (QUEUES[i.status] || [])[1]}</small></Link></li>)}</ul>
+            </Part>
+          </div>
+        </section>
+
+        <VinaWorkflowMap
+          title="Quy trình truyền nhận"
+          steps={workflowSteps}
+          activeStepId="tvan-b3"
+          onSelectStep={(step) => {
+            const target = step?.route || step?.to
+            if (target) nav(target)
+          }}
+        />
       </div>
-
-      <VinaWorkflowMap
-        title="Bản đồ Luồng Nghiệp vụ Cổng Truyền nhận Thuế TVAN (7 Bước)"
-        subtitle="Theo dõi luồng từ khai báo NNT, cấp Quota, kiểm định 12 tiêu chí XML TT78, truyền CQT (100→102→103) đến xử lý 202/204 và BC-26/AC."
-        steps={workflowSteps}
-        activeStepId="tvan-b3"
-        onSelectStep={(step) => {
-          const target = step?.route || step?.to
-          if (target) nav(target)
-        }}
-      />
-
-      {err && <Flash msg={{ ok: false, text: err }} onClose={() => setErr('')} />}
-
-      {loading && !dash ? (
-        <div className="card muted">Đang tổng hợp số liệu điều hành...</div>
-      ) : (
-        <>
-          <div className="kpi-grid">
-            <div className="kpi" onClick={() => nav('/nnts')}>
-              <div className="kpi-top">
-                <span className="kpi-label">Người nộp thuế (NNT)</span>
-                <div className="kpi-icon"><Icon name="building" size={16} /></div>
-              </div>
-              <div className="kpi-val">{fmtNum(dash?.nnts)}</div>
-              <div className="kpi-sub">
-                <span>{fmtNum(dash?.registered)} NNT đã đăng ký TCT</span>
-                <span className="delta-up">Hoạt động</span>
-              </div>
-            </div>
-
-            <div className="kpi" onClick={() => nav('/invoices')}>
-              <div className="kpi-top">
-                <span className="kpi-label">Tổng số Hóa đơn ĐT</span>
-                <div className="kpi-icon"><Icon name="order" size={16} /></div>
-              </div>
-              <div className="kpi-val">{fmtNum(dash?.invoices)}</div>
-              <div className="kpi-sub">
-                <span>{fmtNum(dash?.sent)} hóa đơn chờ CQT</span>
-                <span className="pill">TT78</span>
-              </div>
-            </div>
-
-            <div className="kpi" onClick={() => nav('/invoices')}>
-              <div className="kpi-top">
-                <span className="kpi-label">CQT đã cấp mã</span>
-                <div className="kpi-icon" style={{ background: 'var(--ok-bg)', color: 'var(--ok)' }}><Icon name="shield" size={16} /></div>
-              </div>
-              <div className="kpi-val" style={{ color: 'var(--ok)' }}>{fmtNum(dash?.accepted)}</div>
-              <div className="kpi-sub">
-                <span>Từ chối: {fmtNum(dash?.rejected)}</span>
-                <span className="delta-up">Hợp lệ</span>
-              </div>
-            </div>
-
-            <div className="kpi" onClick={() => nav('/invoices')}>
-              <div className="kpi-top">
-                <span className="kpi-label">Doanh số đã cấp mã</span>
-                <div className="kpi-icon"><Icon name="finance" size={16} /></div>
-              </div>
-              <div className="kpi-val" style={{ color: 'var(--brand)', fontSize: 19 }}>{fmtMoney(dash?.acceptedValue)}</div>
-              <div className="kpi-sub">
-                <span>Tổng giá trị thanh toán</span>
-                <span>→</span>
-              </div>
-            </div>
-
-            <div className="kpi" onClick={() => nav('/register-service')}>
-              <div className="kpi-top">
-                <span className="kpi-label">Quỹ số Hóa đơn còn lại</span>
-                <div className="kpi-icon" style={{ background: 'var(--warn-bg)', color: 'var(--warn)' }}><Icon name="layers" size={16} /></div>
-              </div>
-              <div className="kpi-val" style={{ color: 'var(--warn)' }}>{fmtNum(lic?.totalQtyRemain ?? lic?.license?.qty)}</div>
-              <div className="kpi-sub">
-                <span className="mono">MST: {lic?.mst || '0101243150'}</span>
-                <span>Nạp thêm →</span>
-              </div>
-            </div>
-          </div>
-
-          <div className="charts-grid">
-            <div className="card" style={{ marginBottom: 0 }}>
-              <div className="card-header">
-                <div>
-                  <h3 className="card-title">Sản lượng Hóa đơn Phát hành</h3>
-                  <div className="muted">Thống kê theo {barMode === 'monthly' ? '6 tháng gần nhất' : 'đơn vị Người nộp thuế (NNT)'}</div>
-                </div>
-                <div className="row">
-                  <button type="button" className={`btn xs ${barMode === 'monthly' ? '' : 'ghost'}`} onClick={() => setBarMode('monthly')}>Theo tháng</button>
-                  <button type="button" className={`btn xs ${barMode === 'nnt' ? '' : 'ghost'}`} onClick={() => setBarMode('nnt')}>Theo NNT</button>
-                </div>
-              </div>
-              <EnterpriseBarChart data={barData} height={210} color="#1d4ed8" />
-            </div>
-
-            <div className="card" style={{ marginBottom: 0 }}>
-              <div className="card-header">
-                <div>
-                  <h3 className="card-title">Trạng thái Hóa đơn &amp; Mã CQT</h3>
-                  <div className="muted">Tỷ trọng xử lý toàn hệ thống</div>
-                </div>
-              </div>
-              <EnterpriseDonutChart slices={donutSlices} centerLabel="Hóa đơn" />
-            </div>
-          </div>
-
-          <div className="dash-grid-2">
-            <div className="card">
-              <div className="card-header">
-                <h3 className="card-title">Hóa đơn điện tử mới nhất</h3>
-                <button className="btn ghost xs" onClick={() => nav('/invoices')}>Xem tất cả</button>
-              </div>
-              <div className="table-wrap">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Ký hiệu / Số</th>
-                      <th>Người mua</th>
-                      <th className="right">Tổng tiền</th>
-                      <th>Trạng thái</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {recentInvoices.length === 0 && (
-                      <tr><td colSpan={4} className="center muted" style={{ padding: 16 }}>Chưa có hóa đơn.</td></tr>
-                    )}
-                    {recentInvoices.map(i => (
-                      <tr key={i.id} className="clickable" onClick={() => nav(`/invoices?id=${i.id}`)} onDoubleClick={() => nav(`/invoices?id=${i.id}`)} title="Nhấp đúp để xem chi tiết">
-                        <td className="mono"><b>{i.symbol}</b> · {i.no || '—'}</td>
-                        <td>{i.buyerName}</td>
-                        <td className="right tnum"><b>{fmtMoney(i.total)}</b></td>
-                        <td><StatusBadge value={i.status} textOverride={i.statusText} cssOverride={i.statusCss} /></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            <div className="card">
-              <div className="card-header">
-                <h3 className="card-title">Luồng Truyền nhận Tổng cục Thuế</h3>
-                <button className="btn ghost xs" onClick={() => nav('/catalog/log-truyen-nhan')}>Nhật ký chi tiết</button>
-              </div>
-              <div className="table-wrap" style={{ marginBottom: 14 }}>
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Chiều</th>
-                      <th>Mã TĐ</th>
-                      <th>Nội dung phản hồi</th>
-                      <th>Thời gian</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {recentMsgs.length === 0 && (
-                      <tr><td colSpan={4} className="center muted" style={{ padding: 14 }}>Chưa có thông điệp TCT.</td></tr>
-                    )}
-                    {recentMsgs.map((m, idx) => (
-                      <tr key={idx} className="clickable" onClick={() => setPickedMsg(m)} onDoubleClick={() => setPickedMsg(m)} title="Nhấp đúp để xem chi tiết">
-                        <td><span className={`badge ${m.dir === 'TCT phản hồi' ? 'success' : 'info'}`}>{m.dir}</span></td>
-                        <td className="mono"><b>{m.code || '—'}</b></td>
-                        <td>{m.text}</td>
-                        <td className="muted tnum" style={{ fontSize: 11.5 }}>{fmtDateTime(m.createdAt)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              <div className="section-h">Tổng hợp Bản quyền ({summary?.mst || '0101243150'})</div>
-              <div className="table-wrap">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Loại</th>
-                      <th className="right">Đã cấp</th>
-                      <th className="right">Đã dùng</th>
-                      <th className="right">Còn lại</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(summary?.rows || []).map((r, idx) => (
-                      <tr key={idx} className="clickable" onClick={() => nav('/register-service')} onDoubleClick={() => nav('/register-service')} title="Nhấp đúp để xem chi tiết">
-                        <td className="mono"><b>{r.reportType || 'ALL'}</b></td>
-                        <td className="right tnum">{fmtNum(r.totalQty)}</td>
-                        <td className="right tnum">{fmtNum(r.totalQtyUsed)}</td>
-                        <td className="right tnum"><b>{fmtNum(r.qtyRemain)}</b></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        </>
-      )}
 
       {pickedMsg && (
         <Modal

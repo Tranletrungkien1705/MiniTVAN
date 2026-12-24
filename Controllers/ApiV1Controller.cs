@@ -802,9 +802,15 @@ public class ApiV1Controller(ITvanService svc, ICache cache, ITenantContext tena
     public async Task<IActionResult> ActivationsApi([FromQuery] string? mst = null)
         => Ok((await svc.UserActivationLogsAsync(mst)).Select(ToActivationLogDto));
 
+    [HttpGet("register/vnpay-config")]
+    public IActionResult VnPayConfigApi() => Ok(new { configured = TvanService.VnPayConfigured, canSimulate = TvanService.IsDevelopment });
+
+    // Chỉ để thử trên máy dev: ở bản thật, ai xin được chữ ký là tự báo "đã thanh toán".
     [HttpPost("register/vnpay-sign")]
     public IActionResult ComputeVnPaySignApi([FromBody] VnPayReturnInput r)
-        => Ok(new { vnp_SecureHash = svc.ComputeVnPaySignature(r) });
+        => !TvanService.IsDevelopment
+            ? StatusCode(403, new { ok = false, error = "Kết quả thanh toán chỉ nhận từ cổng VNPay, không tự ký trên máy chủ." })
+            : Ok(new { vnp_SecureHash = svc.ComputeVnPaySignature(r) });
 
     [HttpPost("register/vnpay-return")]
     public async Task<IActionResult> VnPayReturnApi([FromBody] VnPayReturnInput r)
@@ -1917,7 +1923,7 @@ public class ApiV1Controller(ITvanService svc, ICache cache, ITenantContext tena
         BuyerMst = r.BuyerMst,
         BuyerAddress = r.BuyerAddress,
         Amount = r.Amount,
-        VatRate = r.VatRate < 0 ? 0 : (r.VatRate == 0 && r is not InvoiceSsReq ? 10 : r.VatRate),
+        VatRate = Math.Max(0, r.VatRate ?? (r is InvoiceSsReq ? 0 : 10)),
         IssuedDate = r.IssuedDate == default ? DateTime.Today : r.IssuedDate,
         InvoiceCode = r.InvoiceCode,
         InvoiceType = r.InvoiceType,
@@ -2359,7 +2365,7 @@ public class InvoiceReq
     public string? BuyerMst { get; set; }
     public string? BuyerAddress { get; set; }
     public decimal Amount { get; set; }
-    public decimal VatRate { get; set; }
+    public decimal? VatRate { get; set; }   // bỏ trống mới dùng mặc định; 0 là thuế suất 0%
     public DateTime IssuedDate { get; set; }
     public string? InvoiceCode { get; set; }
     public string? InvoiceType { get; set; }

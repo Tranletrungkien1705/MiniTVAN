@@ -96,7 +96,7 @@ function InvoiceCreateWorkspace() {
   const initialMst = searchParams.get('mst') || ''
 
   const [form, setForm] = useState({
-    sellerMst: initialMst || '0101243150',
+    sellerMst: initialMst,
     sellerName: '',
     tInvoiceCode: initialVatMode === '1VAT' ? 'MAU_01GTKT_001' : 'MAU_NVAT_001',
     invoiceType: '01GTKT',
@@ -222,7 +222,7 @@ function InvoiceCreateWorkspace() {
     emailSend: form.emailSend.trim() || null,
     paymentMethodCode: form.paymentMethodCode,
     currencyCode: form.currencyCode,
-    currencyRate: form.currencyCode === 'VND' ? 1 : (Number(form.currencyRate) || 1),
+    currencyRate: form.currencyCode === 'VND' ? 1 : Number(form.currencyRate),
     flagCKTM: form.flagCKTM,
     flagGiamTru20: Boolean(form.flagGiamTru20),
     declareNo: form.declareNo.trim() || null,
@@ -960,7 +960,7 @@ function InvoiceViewWorkspace({ id }) {
   const handleSubmit04Ss = async (e) => {
     e.preventDefault()
     await act(() => api.create('/mst-guitonghop/invoice-gth', {
-      mst: i.nntMst || '0101243150',
+      mst: i.nntMst || '',
       lkdLieu: 'N',
       kdLieu: todayIso(),
       bslThu: '0',
@@ -1040,7 +1040,7 @@ function InvoiceViewWorkspace({ id }) {
       templateCode: 'TPL_ISSUE_INVOICE',
       recipientEmail: mailForm.recipientEmail.trim(),
       companyName: mailForm.companyName.trim(),
-      mst: i.nntMst || '0101243150',
+      mst: i.nntMst || '',
       formNo: i.formNo || '1',
       symbol: i.symbol || '1C26TAA',
       invoiceNo: i.no || '',

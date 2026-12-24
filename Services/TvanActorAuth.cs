@@ -16,14 +16,25 @@ public static class TvanActorAuth
 {
     public const string CookieName = "vc_tvan_actor";
 
-    private static readonly Lazy<byte[]> SecretKey = new(() =>
+    public const string SecretVariable = "VINACORE_ACTOR_SECRET";
+
+    private static readonly byte[] DevelopmentKey = RandomNumberGenerator.GetBytes(32);
+
+    /// <summary>Khóa ký phiên. Mã nguồn công khai nên không có khóa viết sẵn: thiếu biến ngoài Development thì trả null và không nhận phiên nào.</summary>
+    private static byte[]? SecretKey()
     {
-        var raw = Environment.GetEnvironmentVariable("VINACORE_ACTOR_SECRET")
-            ?? Environment.GetEnvironmentVariable("CONNECTION_STRING")
-            ?? Environment.GetEnvironmentVariable("DATABASE_URL")
-            ?? "minitvan-vinacore-session-key-2026";
-        return SHA256.HashData(Encoding.UTF8.GetBytes($"MiniTVAN|{raw}"));
-    });
+        var raw = Env(SecretVariable)
+            ?? WithPassword(Env("CONNECTION_STRING"))
+            ?? WithPassword(Env("DATABASE_URL"));
+        if (raw is not null) return SHA256.HashData(Encoding.UTF8.GetBytes($"MiniTVAN|{raw}"));
+        return string.Equals(Env("ASPNETCORE_ENVIRONMENT"), "Development", StringComparison.OrdinalIgnoreCase) ? DevelopmentKey : null;
+    }
+
+    private static string? Env(string name) => Environment.GetEnvironmentVariable(name) is { } v && !string.IsNullOrWhiteSpace(v) ? v : null;
+
+    // Chuỗi kết nối không có mật khẩu (SQLite) thì ai cũng đoán được, không dùng làm khóa.
+    private static string? WithPassword(string? conn) =>
+        conn is not null && System.Text.RegularExpressions.Regex.IsMatch(conn, @"(password|pwd)\s*=\s*[^;\s]|://[^:/@]+:[^@]+@", System.Text.RegularExpressions.RegexOptions.IgnoreCase) ? conn : null;
 
     private sealed record SignedSessionPayload(
         string UserId,
@@ -89,7 +100,8 @@ public static class TvanActorAuth
         return roles.ToArray();
     }
 
-    public static void IssueCookie(HttpResponse response, string userId, string? email, string? fullName, IEnumerable<string> roles, bool rememberMe = true)
+    /// <returns>false khi máy chủ chưa có khóa ký phiên.</returns>
+    public static bool IssueCookie(HttpResponse response, string userId, string? email, string? fullName, IEnumerable<string> roles, bool rememberMe = true)
     {
         var payload = new SignedSessionPayload(
             UserId: userId,
@@ -100,7 +112,7 @@ public static class TvanActorAuth
 
         var jsonBytes = JsonSerializer.SerializeToUtf8Bytes(payload);
         var b64 = Base64UrlEncode(jsonBytes);
-        var sig = ComputeSignature(b64);
+        if (ComputeSignature(b64) is not { } sig) return false;
 
         response.Cookies.Append(CookieName, $"{b64}.{sig}", new CookieOptions
         {
@@ -110,11 +122,10 @@ public static class TvanActorAuth
             Path = "/",
             Expires = rememberMe ? DateTimeOffset.UtcNow.AddDays(14) : DateTimeOffset.UtcNow.AddHours(8)
         });
+        return true;
     }
 
-    public static bool IsAdmin(ClaimsPrincipal? user) =>
-        user?.Identity?.IsAuthenticated == true
-        && user.Claims.Any(c => (c.Type == "role" || c.Type == ClaimTypes.Role) && string.Equals(c.Value, "Admin", StringComparison.OrdinalIgnoreCase));
+    public static bool IsAdmin(ClaimsPrincipal? user) => user is not null && AccountWriteGuard.IsAdmin(user);
 
     public static void ClearCookie(HttpResponse response)
     {
@@ -178,7 +189,7 @@ public static class TvanActorAuth
         var parts = rawToken.Split('.', 2);
         if (parts.Length != 2) return false;
 
-        var expectedSig = ComputeSignature(parts[0]);
+        if (ComputeSignature(parts[0]) is not { } expectedSig) return false;
         if (!CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(parts[1]), Encoding.ASCII.GetBytes(expectedSig)))
         {
             return false;
@@ -199,9 +210,10 @@ public static class TvanActorAuth
         }
     }
 
-    private static string ComputeSignature(string data)
+    private static string? ComputeSignature(string data)
     {
-        using var hmac = new HMACSHA256(SecretKey.Value);
+        if (SecretKey() is not { } key) return null;
+        using var hmac = new HMACSHA256(key);
         return Base64UrlEncode(hmac.ComputeHash(Encoding.UTF8.GetBytes(data)));
     }
 

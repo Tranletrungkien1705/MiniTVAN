@@ -423,6 +423,16 @@ public sealed class RecurringBillingService(AppDbContext db, ILogger<RecurringBi
             ? (triggerType == "AUTO_WORKER" ? "AutoRenewalWorker" : "billing-operator")
             : actor.Trim();
 
+        // Nhận kỳ trước, chung giao dịch với đơn và hóa đơn: nút bấm tay và tác vụ nền cùng lúc thì chỉ một bên phát hành được.
+        var baseNext = schedule.NextBillingDate > now ? schedule.NextBillingDate : now;
+        var newNext = baseNext.AddMonths(schedule.CycleMonths);
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var claimed = await db.BillingSchedules
+            .Where(s => s.Id == schedule.Id && s.NextBillingDate == schedule.NextBillingDate)
+            .ExecuteUpdateAsync(u => u.SetProperty(s => s.NextBillingDate, newNext), ct);
+        if (claimed == 0)
+            return (false, "Lịch này vừa được phát hành, hãy tải lại.", null);
+
         // Đảm bảo có ServicePackage hợp lệ làm khóa ngoại cho PackageOrder
         var svcPkg = await db.ServicePackages.FirstOrDefaultAsync(p => p.IsActive, ct);
         if (svcPkg == null)
@@ -602,8 +612,7 @@ public sealed class RecurringBillingService(AppDbContext db, ILogger<RecurringBi
         schedule.CyclesCompleted = nextCycle;
         schedule.LastBilledAt = now;
         schedule.TotalBilledAmount += schedule.GrossAmount;
-        var baseNext = schedule.NextBillingDate > now ? schedule.NextBillingDate : now;
-        schedule.NextBillingDate = baseNext.AddMonths(schedule.CycleMonths);
+        schedule.NextBillingDate = newNext;
         if (schedule.MaxCycles.HasValue && nextCycle >= schedule.MaxCycles.Value)
             schedule.Status = ScheduleStatusCodes.Completed;
         else if (schedule.Status == ScheduleStatusCodes.Paused)
@@ -611,6 +620,7 @@ public sealed class RecurringBillingService(AppDbContext db, ILogger<RecurringBi
         schedule.UpdatedAt = now;
 
         await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
 
         return (true,
             $"Đã phát hành kỳ #{nextCycle} ({periodLabel}) cho {schedule.ScheduleCode}: đơn {order.OrderCode}, cộng {schedule.IncludedInvoices:N0} HĐ.",
@@ -764,6 +774,8 @@ public sealed class AutoRenewalWorker(
             try
             {
                 using var scope = scopeFactory.CreateScope();
+                // Hai tiến trình cùng chạy lúc deploy: tiến trình sau đợi rồi mới xét, để không làm trùng.
+                await using var one = await VinaCore.Core.Data.VinaSafeMigrator.LockStartupAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.GetConnectionString()!, "minitvan-recurring", stoppingToken);
                 var svc = scope.ServiceProvider.GetRequiredService<IRecurringBillingService>();
                 var count = await svc.ProcessDueRenewalsAsync(stoppingToken);
                 if (count > 0)

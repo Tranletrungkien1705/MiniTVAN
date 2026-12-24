@@ -95,6 +95,17 @@ public class SysSolution : IOrgOwned
     public string FlagActive { get; set; } = "1";
 }
 
+/// <summary>Ảnh, video, PDF người dùng gắn vào một bản ghi (scope), cả tổ chức cùng thấy.</summary>
+public class TvanMediaBundle : IOrgOwned
+{
+    public int Id { get; set; }
+    public Guid OrgId { get; set; }
+    public string Scope { get; set; } = "";
+    public string Images { get; set; } = "";
+    public string Videos { get; set; } = "";
+    public string Pdfs { get; set; } = "";
+}
+
 /// <summary>
 /// Bộ đếm dãy số tuần tự cấp phát tự động (ToolGenNetWork — SeqController).
 /// </summary>

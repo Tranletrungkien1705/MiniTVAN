@@ -261,8 +261,8 @@ export function SubscriptionScheduleModal({ plans, editing, onClose, onSaved }) 
           notes: editing.notes || '',
         }
       : {
-          taxCode: '0101243150',
-          customerName: 'Công ty CP Ô tô Đông Đô',
+          taxCode: '',
+          customerName: '',
           planId: firstPlan.id || '',
           planCode: firstPlan.planCode || 'TVAN_PRO_MONTHLY',
           planName: firstPlan.planName || 'Gói Truyền nhận TVAN Pro',
@@ -307,6 +307,7 @@ export function SubscriptionScheduleModal({ plans, editing, onClose, onSaved }) 
   const submit = async (e) => {
     e.preventDefault()
     setErr('')
+    if (!(Number(form.quantity) >= 1)) { setErr('Số lượng phải từ 1 trở lên.'); return }
     setSaving(true)
     try {
       const payload = {
@@ -316,7 +317,7 @@ export function SubscriptionScheduleModal({ plans, editing, onClose, onSaved }) 
         planName: form.planName,
         category: form.category,
         billingCycle: form.billingCycle,
-        quantity: Math.max(1, Number(form.quantity) || 1),
+        quantity: Number(form.quantity),
         unitPrice: Number(form.unitPrice) || 0,
         discountPercent: Number(form.discountPercent) || 0,
         vatRate: Number(form.vatRate) || 0,

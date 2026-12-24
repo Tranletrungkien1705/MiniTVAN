@@ -224,6 +224,7 @@ public class Invoice : IOrgOwned
     public string? FormNo { get; set; }              // FormNo — Ký hiệu mẫu số (VD 1, 01GTKT0/001)
     public string SourceInvoiceCode { get; set; } = SourceInvoiceCodes.Root; // INVOICEROOT / INVOICEADJ / INVOICEREPLACE
     public string InvoiceAdjType { get; set; } = InvoiceAdjTypes.Normal;     // Loại điều chỉnh (NORMAL/ADJINCREASE/ADJDESCREASE/ADJ_INCREASE/ADJ_DECREASE/ADJ_INFO)
+    public string? ExternalRef { get; set; }         // Số chứng từ của hệ ngoài (docRef): mỗi người bán chỉ một hóa đơn cho một số
     public string? RefNo { get; set; }               // RefNo — Số tra cứu HĐ gốc
     public string? InvoiceNoRoot { get; set; }       // InvoiceNoRoot — Số hóa đơn gốc
     public string? DeleteReason { get; set; }        // DeleteReason — Diễn giải / Lý do điều chỉnh, thay thế

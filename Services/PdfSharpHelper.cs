@@ -63,15 +63,22 @@ public sealed class PdfSharpWriter : IDisposable
     private readonly XPen _pTeal = new XPen(Teal, 1.0);
     private readonly XPen _pBorder = new XPen(Border, 0.5);
 
+    /// <summary>Khổ giấy theo số cột để chữ còn đọc được.</summary>
+    public static PageSize SizeFor(int columns) => columns > 28 ? PageSize.A2 : columns > 14 ? PageSize.A3 : PageSize.A4;
+
+    private readonly PageSize _size;
+
     public PdfSharpWriter(
         string title,
         string subtitle = "",
         string metaRight = "",
         string footerLeft = "MiniTVAN · Hệ thống Hóa đơn Điện tử TT78",
         bool landscape = false,
-        bool drawReportBanner = true)
+        bool drawReportBanner = true,
+        PageSize size = PageSize.A4)
     {
         EnsureFontResolver();
+        _size = size;
         _doc = new PdfDocument();
         _doc.Info.Title = title;
         _doc.Info.Author = "VinaTVAN Enterprise";
@@ -121,7 +128,7 @@ public sealed class PdfSharpWriter : IDisposable
     {
         _gfx?.Dispose();
         var page = _doc.AddPage();
-        page.Size = PageSize.A4;
+        page.Size = _size;
         page.Orientation = _orientation;
         _pages.Add(page);
 
@@ -296,6 +303,11 @@ public sealed class PdfSharpWriter : IDisposable
             double w = weightHints.Count == colCount ? weightHints[i] : 1.0;
             colWidths[i] = _contentWidth * (w / totalWeight);
         }
+        // Cột ngắn cạnh cột dài vẫn phải đủ chỗ cho lề, nếu không bề rộng chữ thành số âm và không xuất được.
+        double minWidth = Math.Min(30, _contentWidth / colCount);
+        if (colWidths.Any(w => w < minWidth))
+            for (int i = 0; i < colCount; i++)
+                colWidths[i] = minWidth + (_contentWidth - minWidth * colCount) * (weightHints.Count == colCount ? weightHints[i] : 1.0) / totalWeight;
 
         void DrawHeader()
         {

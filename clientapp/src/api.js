@@ -329,6 +329,7 @@ export const api = {
   // License Promotions & VNPay License Return
   loadPromotions: (b) => apiFetch('/license/load-promotion', { method: 'POST', body: b }),
   promotionProducts: (f) => apiFetch('/license/promotion-products' + qs(f)).then(extractList),
+  vnpayConfig: () => apiFetch('/register/vnpay-config'),
   vnpaySign: (b) => apiFetch('/register/vnpay-sign', { method: 'POST', body: b }),
   vnpayReturnLicenseAdd: (b) => apiFetch('/license/vnpay-return', { method: 'POST', body: b }),
   vnpayTransactions: (txnRef) => apiFetch('/register/vnpay-transactions' + qs({ txnRef })).then(extractList),

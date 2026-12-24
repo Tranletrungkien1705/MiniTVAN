@@ -6,7 +6,23 @@ namespace MiniTVAN.Data;
 
 public static partial class Seeder
 {
-    private static async Task SeedTurboBAsync(AppDbContext db)
+    /// <summary>Production chỉ tạo tài khoản khi có mật khẩu trong biến môi trường; nơi khác thiếu thì đặt ngẫu nhiên (đăng nhập qua SSO).</summary>
+    private static string? SeedPasswordHash(bool production)
+    {
+        var password = Environment.GetEnvironmentVariable("TVAN_SEED_PASSWORD");
+        if (string.IsNullOrWhiteSpace(password))
+        {
+            if (production)
+            {
+                Console.Error.WriteLine("[MiniTVAN] Không tạo tài khoản ban đầu: thiếu biến môi trường TVAN_SEED_PASSWORD.");
+                return null;
+            }
+            password = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(24));
+        }
+        return TurboBService.HashPassword(password);
+    }
+
+    private static async Task SeedTurboBAsync(AppDbContext db, bool production)
     {
         await MigrateSqliteTurboBAsync(db);
         await MigratePostgresTurboBAsync(db);
@@ -77,14 +93,8 @@ public static partial class Seeder
             await db.SaveChangesAsync();
         }
 
-        if (!await db.SysUserAccounts.AnyAsync())
+        if (!await db.SysUserAccounts.AnyAsync() && SeedPasswordHash(production) is { } defaultHash)
         {
-            // P0: không hard-code mật khẩu seed. Lấy từ biến môi trường TVAN_SEED_PASSWORD;
-            // nếu thiếu thì sinh ngẫu nhiên (không ai biết) -> tài khoản chỉ đăng nhập qua SSO.
-            var seedPassword = Environment.GetEnvironmentVariable("TVAN_SEED_PASSWORD");
-            if (string.IsNullOrWhiteSpace(seedPassword))
-                seedPassword = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(24));
-            var defaultHash = TurboBService.HashPassword(seedPassword);
             db.SysUserAccounts.AddRange(
                 new SysUserAccount
                 {
@@ -196,7 +206,7 @@ public static partial class Seeder
             await db.SaveChangesAsync();
         }
 
-        await UpsertGlobalAdminsAsync(db);
+        await AddGlobalAdminsAsync(db, production);
 
         var tbDistricts = new[]
         {
@@ -503,17 +513,16 @@ public static partial class Seeder
         }
     }
 
-    private static async Task UpsertGlobalAdminsAsync(AppDbContext db)
+    private static async Task AddGlobalAdminsAsync(AppDbContext db, bool production)
     {
         var orgId = TenantContext.DefaultOrgId;
         var nowUtc = DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss");
-        const string kienAdminHash = "2r3bxcnYqeRhdLJ+yyJLZA==:Wlvbyu962DDKyyWjkPq4HfF/kmjYyYDndlL97sKsYcw=";
-        var admins = new (string Email, string FullName, string PasswordHash)[]
+        var admins = new (string Email, string FullName)[]
         {
-            ("kientlt59@mmail.com", "Kien Admin", kienAdminHash),
-            ("kientlt59@gmail.com", "Kien Admin (Gmail)", kienAdminHash),
-            ("tltkien1705@gmail.com", "Kien TLT Admin", "hQCO3Il0bGtkQ5eVu7j4kQ==:75QmNKM+kZci5+8zjQY8UDqPrwXkmUuG7YDgaxlpcQk="),
-            ("vun75584@gmail.com", "Vu Admin", "rIcGPj+Lh1juNIDisOOXOQ==:8abqZB1fWMRFSKJ9/TaWCF7zL7RxP2IYNetaDd1Sp2U=")
+            ("kientlt59@mmail.com", "Kien Admin"),
+            ("kientlt59@gmail.com", "Kien Admin (Gmail)"),
+            ("tltkien1705@gmail.com", "Kien TLT Admin"),
+            ("vun75584@gmail.com", "Vu Admin")
         };
 
         if (!await db.SysGroups.IgnoreQueryFilters().AnyAsync(g => g.OrgId == orgId && g.GroupCode == "GRP_ADMIN"))
@@ -531,13 +540,13 @@ public static partial class Seeder
             await db.SaveChangesAsync();
         }
 
-        foreach (var (email, fullName, passwordHash) in admins)
+        foreach (var (email, fullName) in admins)
         {
             var emailLow = email.ToLowerInvariant();
             var account = await db.SysUserAccounts.IgnoreQueryFilters()
                 .FirstOrDefaultAsync(u => u.OrgId == orgId &&
                     (u.UserCode.ToLower() == emailLow || (u.EMail != null && u.EMail.ToLower() == emailLow)));
-            if (account is null)
+            if (account is null && SeedPasswordHash(production) is { } passwordHash)
             {
                 account = new SysUserAccount
                 {
@@ -559,26 +568,8 @@ public static partial class Seeder
                     LogLUBy = "seed"
                 };
                 db.SysUserAccounts.Add(account);
-            }
-            else
-            {
-                account.FlagSysAdmin = "1";
-                account.FlagNNTAdmin = "1";
-                account.FlagActive = "1";
-                account.FlagBG = "0";
-                if (string.IsNullOrWhiteSpace(account.UserPasswordHash))
-                    account.UserPasswordHash = passwordHash;
-                if (string.IsNullOrWhiteSpace(account.UserName))
-                    account.UserName = fullName;
-                if (string.IsNullOrWhiteSpace(account.EMail))
-                    account.EMail = email;
-            }
-
-            var userCodeLow = account.UserCode.ToLowerInvariant();
-            if (!await db.SysUserInGroups.IgnoreQueryFilters()
-                .AnyAsync(ug => ug.OrgId == orgId && ug.GroupCode == "GRP_ADMIN" && ug.UserCode.ToLower() == userCodeLow))
-            {
-                db.SysUserInGroups.Add(new SysUserInGroup
+                if (!await db.SysUserInGroups.IgnoreQueryFilters().AnyAsync(ug => ug.OrgId == orgId && ug.GroupCode == "GRP_ADMIN" && ug.UserCode.ToLower() == emailLow))
+                    db.SysUserInGroups.Add(new SysUserInGroup
                 {
                     OrgId = orgId,
                     GroupCode = "GRP_ADMIN",

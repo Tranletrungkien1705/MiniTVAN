@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { lookups } from '../api'
+import { apiFetch, lookups } from '../api'
 import { Icon } from './EnterprisePrimitives'
 
 export function Flash({ msg, onClose }) {
@@ -473,7 +473,7 @@ export function ExportActions({ onExcel, onPdf, disabled = false, size = 'sm', o
 }
 
 
-export const TVAN_MEDIA_SPLIT_RE = /(?:\r?\n|;\s*(?=https?:|data:|\/)|,\s*(?=https?:|data:|\/))/i
+export const TVAN_MEDIA_SPLIT_RE = /(?:\r?\n|;\s*(?=https?:|data:|\/)|(?<!base64),\s*(?=https?:|data:|\/))/i
 
 export function splitTvanMediaUrls(raw) {
   if (!raw) return []
@@ -542,6 +542,22 @@ export function saveTvanMediaBundle(scopeKey, bundle) {
   } catch (err) {
     console.warn('[MiniTVAN] Không thể lưu media bundle vào localStorage:', err)
   }
+  putMediaBundle(scopeKey, bundle).catch(err => window.alert(`Chưa lưu được tệp lên máy chủ: ${err.message}. Máy khác sẽ chưa thấy tệp này.`))
+}
+
+const putMediaBundle = (scope, b) => apiFetch('/media-bundles', { method: 'PUT', body: { scope, images: String(b?.images || ''), videos: String(b?.videos || ''), pdfs: String(b?.pdfs || '') } })
+
+/** Máy chủ giữ bản gốc, trình duyệt chỉ là bản chép để đọc ngay. Bản cũ chỉ có trong máy này thì đưa lên một lần. */
+export async function syncTvanMedia() {
+  const prefix = 'mtvan_media_v1:'
+  const rows = await apiFetch('/media-bundles')
+  const known = new Set(rows.map(r => r.scope))
+  for (const key of Object.keys(window.localStorage)) {
+    if (!key.startsWith(prefix) || known.has(key.slice(prefix.length))) continue
+    const local = loadTvanMediaBundle(key.slice(prefix.length))
+    if (local.images || local.videos || local.pdfs) await putMediaBundle(key.slice(prefix.length), local)
+  }
+  rows.forEach(r => window.localStorage.setItem(prefix + r.scope, JSON.stringify({ images: r.images, videos: r.videos, pdfs: r.pdfs })))
 }
 
 export async function uploadTvanMediaFile(file, title = 'tvan') {

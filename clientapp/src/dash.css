@@ -1,0 +1,66 @@
+@import '@fontsource/ibm-plex-sans/500.css';
+@import '@fontsource/ibm-plex-sans/700.css';
+html:root { --vc-brand: #067398; --vc-brand-dk: #04556f; --vc-brand-soft: #e5f3f8; --brand: #067398; --brand-hover: #04556f; --brand-soft: #e5f3f8; --brand-border: #a5d2e1; --accent: #4a5fa8; }
+html body .content-body:has(> .ct) { padding: 0; }
+.ct { --plex: 'IBM Plex Sans', 'Be Vietnam Pro', sans-serif; --ink: #10242f; --soft: #48606c; --rule: #ccdae1; color: var(--ink); font-size: 15px; line-height: 1.6; background: linear-gradient(#dcebf1, #f3f8fa 340px); }
+.ct :is(h2, h3, p, ul, ol) { margin: 0; padding: 0; list-style: none; }
+.ct a { color: var(--vc-brand); text-underline-offset: 4px; }
+.ct h3 { font: 700 21px/1.3 var(--plex); }
+.ct-sky { position: relative; height: clamp(560px, calc(100vh - 118px), 760px); overflow: hidden; background: linear-gradient(#030d1c 0, #07233f 42%, #0b4a68 74%, #1b7189 100%); }
+.ct .ct-scene { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ct-hero { position: absolute; left: 48px; top: 40px; max-width: 540px; color: #fff; pointer-events: none; }
+.ct-sky::after { content: ''; position: absolute; left: 0; top: 0; width: 620px; height: 420px; max-width: 100%; background: radial-gradient(farthest-side at 26% 38%, rgba(4, 18, 34, 0.82), rgba(4, 18, 34, 0)); pointer-events: none; }
+.ct-hero { z-index: 1; }
+.ct-hero h2 { font: 500 22px/1.3 var(--plex); color: #c4e3f0; }
+.ct .ct-number { font: 700 clamp(88px, 11vw, 148px)/1 var(--plex); letter-spacing: -0.045em; color: #fff; }
+.ct .ct-line { text-wrap: balance; color: #d7ebf4; font-size: 16px; }
+.ct .ct-go { display: flex; gap: 28px; margin-top: 14px; pointer-events: auto; width: max-content; }
+.ct .ct-go a { color: #9fe5ff; font-weight: 500; font-size: 16px; }
+.ct-land { max-width: 1240px; margin: 0 auto; padding: 0 48px 56px; display: grid; gap: 60px; }
+.ct-land > * { min-width: 0; }
+.ct-jobs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 32px; padding-top: 40px !important; }
+.ct-jobs a { display: block; color: var(--soft); text-decoration: none; }
+.ct-jobs a:hover { color: var(--vc-brand); }
+.ct-jobs strong { display: block; font: 700 38px/1.15 var(--plex); color: var(--ink); }
+.ct-head { display: flex; justify-content: space-between; align-items: baseline; gap: 20px; margin-bottom: 14px; }
+.ct-log { position: relative; }
+.ct-log::before { content: ''; position: absolute; left: 186px; top: 14px; bottom: 14px; width: 2px; background: var(--rule); }
+.ct-log button { display: grid; grid-template-columns: 168px 62px 52px minmax(0, 1fr); gap: 16px; width: 100%; padding: 11px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; align-items: baseline; cursor: pointer; }
+.ct-log button:hover .txt { text-decoration: underline; text-underline-offset: 4px; }
+.ct-log time { color: var(--soft); font-variant-numeric: tabular-nums; }
+.ct-log :is(.in, .out) { position: relative; z-index: 1; margin-left: -4px; padding: 0 0 0 20px; }
+.ct-log :is(.in, .out)::before { content: ''; position: absolute; left: 0; top: 7px; width: 10px; height: 10px; border-radius: 50%; background: #5b7886; }
+.ct-log .in::before { background: var(--vc-brand); }
+.ct-log b { font-family: var(--plex); }
+.ct-log .txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ct-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 72px; }
+.ct-bars { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 14px; height: 240px; }
+.ct-bars div { display: grid; grid-template-rows: auto 1fr auto; justify-items: center; }
+.ct-bars i { align-self: end; width: 100%; min-height: 2px; display: flex; align-items: end; background: #b4cfda; }
+.ct-bars u { width: 100%; background: var(--vc-brand); }
+.ct-bars span { color: var(--soft); font-size: 14px; }
+.ct .ct-key { margin-top: 12px; color: var(--soft); font-size: 14px; }
+.ct-key i { display: inline-block; width: 11px; height: 11px; margin: 0 5px 0 0; background: var(--vc-brand); } .ct-key .b { margin-left: 16px; background: #b4cfda; }
+.ct-inv a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 20px; padding: 11px 0; border-bottom: 1px solid var(--rule); color: inherit; text-decoration: none; }
+.ct-inv li:last-child a { border-bottom: 0; }
+.ct-inv a:hover { background: #e3eff4; }
+.ct-inv b { justify-self: end; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ct-inv small { color: var(--soft); font-size: 14px; } .ct-inv b ~ small:last-child { justify-self: end; }
+.ct-inv .good { color: #08704f; } .ct-inv .bad { color: #a5281a; } .ct-inv .wait { color: #7d5600; } .ct-inv .move { color: #04556f; }
+.dash-link { padding: 0; border: 0; background: none; font: inherit; color: inherit; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; pointer-events: auto; }
+.dash-failed { padding: 8px 0; color: #8a3f12; } .ct-hero .dash-failed { color: #ffd2b8; }
+.dash-wait { width: 100%; border-radius: 4px; background: rgba(90, 160, 185, 0.2); animation: dash-wait 1.2s ease-in-out infinite alternate; }
+@keyframes dash-wait { to { opacity: 0.45; } }
+@media (max-width: 900px) {
+  .ct-sky { height: 620px; } .ct .ct-scene { inset: auto 0 0; height: 370px; min-height: 0; } .ct-hero { left: 20px; right: 20px; top: 22px; } .ct .ct-go { width: auto; flex-wrap: wrap; gap: 6px 24px; margin-top: 8px; }
+  .ct-land { padding: 0 20px 80px; gap: 48px; } .ct-jobs { grid-template-columns: 1fr 1fr; gap: 24px; padding-top: 28px !important; } .ct-two { grid-template-columns: minmax(0, 1fr); gap: 48px; }
+  .ct-log::before { display: none; } .ct-log button { grid-template-columns: auto auto 1fr; gap: 0 14px; } .ct-log time { grid-column: 1 / -1; font-size: 14px; } .ct-log :is(.in, .out) { margin: 0; } .ct-log .txt { grid-column: 1 / -1; white-space: normal; }
+}
+html body :is(.vsky-topbar, .vsky-shell) { --vsky-brand: #067398; --vsky-brand-hover: #04556f; }
+html body .vc-copilot-fab { background: #067398 !important; }
+/* Điện thoại: chừa chỗ cho nút mở menu, thanh trên từng đẩy nó ra khỏi màn hình */
+@media (max-width: 560px) {
+  html body .vsky-topbar-left { flex: 0 0 auto; overflow: visible; }
+  html body .vsky-topbar :is(.vefx-trigger-btn, .vrbac-btn, .vsky-brand-name, .vsky-brand-sub) { display: none !important; }
+}
+html body .vtvan-subbar { padding: 10px 20px !important; }

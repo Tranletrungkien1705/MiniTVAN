@@ -6,7 +6,8 @@ namespace MiniTVAN.Data;
 public partial class AppDbContext : DbContext
 {
     private readonly Guid _orgId;
-    public AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext tenant) : base(options) => _orgId = tenant.OrgId;
+    private readonly ITenantContext _tenant;
+    public AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext tenant) : base(options) => (_orgId, _tenant) = (tenant.OrgId, tenant);
 
     public DbSet<Org> Orgs => Set<Org>();
     public DbSet<Nnt> Nnts => Set<Nnt>();
@@ -14,6 +15,7 @@ public partial class AppDbContext : DbContext
     public DbSet<NetworkRegistration> NetworkRegistrations => Set<NetworkRegistration>();
     public DbSet<Invoice> Invoices => Set<Invoice>();
     public DbSet<InvoiceDtl> InvoiceDtls => Set<InvoiceDtl>();
+    public DbSet<TvanMediaBundle> TvanMediaBundles => Set<TvanMediaBundle>();
     public DbSet<TempInvoice> TempInvoices => Set<TempInvoice>();
     public DbSet<ServicePackage> ServicePackages => Set<ServicePackage>();
     public DbSet<PackageOrder> PackageOrders => Set<PackageOrder>();
@@ -90,12 +92,14 @@ public partial class AppDbContext : DbContext
             e.Property(x => x.ValVat10).HasPrecision(18, 2);
             e.Ignore(x => x.VatAmount);
             e.Ignore(x => x.Total);
+            e.HasIndex(x => new { x.NntId, x.ExternalRef }).IsUnique();   // gửi lại cùng docRef không ra hóa đơn thứ hai
             e.HasIndex(x => x.TctCode).IsUnique();          // mã tra cứu GLOBAL (xuyên tenant)
             e.HasIndex(x => new { x.OrgId, x.NntId });
             e.HasOne(x => x.Nnt).WithMany().HasForeignKey(x => x.NntId);
             e.HasMany(x => x.Details).WithOne(d => d.Invoice).HasForeignKey(d => d.InvoiceId).OnDelete(DeleteBehavior.Cascade);
             e.HasQueryFilter(x => x.OrgId == _orgId);
         });
+        b.Entity<TvanMediaBundle>(e => { e.HasIndex(x => new { x.OrgId, x.Scope }).IsUnique(); e.HasQueryFilter(x => x.OrgId == _orgId); });
         b.Entity<InvoiceDtl>(e =>
         {
             e.Property(x => x.Qty).HasPrecision(18, 4);
@@ -312,6 +316,7 @@ public partial class AppDbContext : DbContext
     private void StampOrg()
     {
         foreach (var e in ChangeTracker.Entries<IOrgOwned>())
-            if (e.State == EntityState.Added && e.Entity.OrgId == Guid.Empty) e.Entity.OrgId = _orgId;
+            if (e.State == EntityState.Added) e.Entity.OrgId = _tenant.OrgId;   // không nhận mã tổ chức từ thân yêu cầu
+            else if (e.State == EntityState.Modified && e.Property(x => x.OrgId).IsModified) e.Entity.OrgId = e.Property(x => x.OrgId).OriginalValue;
     }
 }

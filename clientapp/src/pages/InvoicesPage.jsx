@@ -16,7 +16,7 @@ export default function InvoicesPage() {
   const [searchParams] = useSearchParams()
   const [rows, setRows] = useState([])
   const [total, setTotal] = useState(0)
-  const [filter, setFilter] = useState({ q: '', mst: '', customerMst: '', sign: '', status: '', page: 1, pageSize: 12 })
+  const [filter, setFilter] = useState({ q: '', mst: '', customerMst: '', sign: '', status: searchParams.get('status') || '', page: 1, pageSize: 12 })
   const [loading, setLoading] = useState(false)
   const [msg, setMsg] = useState(null)
 

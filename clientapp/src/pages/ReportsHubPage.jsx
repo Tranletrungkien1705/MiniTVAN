@@ -12,7 +12,7 @@ const REPORTS = [
 
 export default function ReportsHubPage() {
   const [selected, setSelected] = useState('summary01')
-  const [filters, setFilters] = useState({ mst: '0101243150', fromdate: '', todate: '', sign: '' })
+  const [filters, setFilters] = useState({ mst: '', fromdate: '', todate: '', sign: '' })
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(false)
   const [err, setErr] = useState('')

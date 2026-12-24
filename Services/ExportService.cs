@@ -335,7 +335,8 @@ public sealed class ExportService(AppDbContext db, ITvanService tvanSvc) : IExpo
             subtitle,
             $"Xuất lúc: {generatedAt}",
             $"MiniTVAN · {title}",
-            landscape: useLandscape);
+            landscape: useLandscape,
+            size: PdfSharpWriter.SizeFor(columns.Count + 1));
 
         var headers = new List<string>(columns.Count + 1) { "STT" };
         headers.AddRange(columns);

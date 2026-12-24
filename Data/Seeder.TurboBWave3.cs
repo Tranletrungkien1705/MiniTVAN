@@ -224,7 +224,7 @@ public static partial class Seeder
             "CREATE TABLE IF NOT EXISTS minitvan.\"SysObjectInModules\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"ModuleCode\" text NOT NULL DEFAULT '', \"ObjectCode\" text NOT NULL DEFAULT '', \"LogLUDTimeUTC\" text NULL, \"LogLUBy\" text NULL)",
             "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_SysObjectInModules_OrgId_ModuleCode_ObjectCode\" ON minitvan.\"SysObjectInModules\" (\"OrgId\", \"ModuleCode\", \"ObjectCode\")",
             "CREATE TABLE IF NOT EXISTS minitvan.\"InvoiceLicenses\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"MST\" text NOT NULL DEFAULT '', \"NetworkID\" text NULL, \"TotalQty\" int NOT NULL DEFAULT 0, \"TotalQtyIssued\" int NOT NULL DEFAULT 0, \"TotalQtyUsed\" int NOT NULL DEFAULT 0, \"TotalQtyCancel\" int NOT NULL DEFAULT 0, \"FlagActive\" text NOT NULL DEFAULT '1', \"LogLUDTimeUTC\" text NULL, \"LogLUBy\" text NULL, \"Qty\" int NOT NULL DEFAULT 0)",
-            "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_InvoiceLicenses_OrgId_MST\" ON minitvan.\"InvoiceLicenses\" (\"OrgId\", \"MST\")"
+            "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_InvoiceLicenses_OrgId_MST\" ON minitvan.\"InvoiceLicenses\" (\"OrgId\", \"Mst\")"
         };
 
         foreach (var s in sql)

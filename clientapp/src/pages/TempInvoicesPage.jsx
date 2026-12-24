@@ -262,7 +262,7 @@ function TempGroupBuilderModal({ mode, initial, onClose, onSaved }) {
   const [f, setF] = useState({
     invoiceTGroupCode: initial?.invoiceTGroupCode || '',
     invoiceTGroupName: initial?.invoiceTGroupName || '',
-    mst: initial?.mst || '0101243150',
+    mst: initial?.mst || '',
     vatType: initial?.vatType || '1VAT',
     specPrdType: initial?.specPrdType || 'SPEC',
     filePathThumbnail: initial?.filePathThumbnail || '/uploads/logos/logo-dongdo-auto.png',
@@ -386,7 +386,7 @@ function TempGroupBuilderModal({ mode, initial, onClose, onSaved }) {
 
 function TempInvoiceCreateModal({ onClose, onSaved }) {
   const [f, setF] = useState({
-    nntId: '', mst: '0101243150', tInvoiceCode: '', tInvoiceName: '',
+    nntId: '', mst: '', tInvoiceCode: '', tInvoiceName: '',
     invoiceType: '01GTKT', formNo: '1', symbol: '1C26TAA',
     invoiceTGroupCode: 'INVOICETEMGROUP_CUSTOMIZE', startInvoiceNo: 1, endInvoiceNo: 1000, flagCqtCode: 'C'
   })

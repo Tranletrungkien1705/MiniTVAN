@@ -29,6 +29,24 @@ public class ApiV1RemainingController(
     // 0. Dashboard Executive Analytics (Monthly BarChart, Status Donut, TCT Feed)
     // =========================================================================
 
+    public record MediaBundleReq(string? Scope, string? Images, string? Videos, string? Pdfs);
+
+    [HttpGet("media-bundles")]
+    public async Task<IActionResult> MediaBundles()
+        => Ok(await db.TvanMediaBundles.AsNoTracking().Select(x => new { x.Scope, x.Images, x.Videos, x.Pdfs }).ToListAsync());
+
+    [HttpPut("media-bundles")]
+    public async Task<IActionResult> SaveMediaBundle([FromBody] MediaBundleReq r)
+    {
+        if (string.IsNullOrWhiteSpace(r.Scope) || r.Scope.Length > 300) return BadRequest(new { error = "Thiếu mã bản ghi cần gắn tệp." });
+        if ((r.Images + r.Videos + r.Pdfs).Contains("javascript:", StringComparison.OrdinalIgnoreCase)) return BadRequest(new { error = "Đường dẫn tệp không hợp lệ." });
+        var row = await db.TvanMediaBundles.FirstOrDefaultAsync(x => x.Scope == r.Scope);
+        if (row == null) db.TvanMediaBundles.Add(row = new TvanMediaBundle { Scope = r.Scope });
+        (row.Images, row.Videos, row.Pdfs) = (r.Images ?? "", r.Videos ?? "", r.Pdfs ?? "");
+        await db.SaveChangesAsync();
+        return Ok(new { ok = true });
+    }
+
     /// <summary>
     /// Lấy số liệu phân tích điều hành TVAN: biểu đồ phát hành theo tháng, phân bổ trạng thái CQT và nhật ký truyền nhận TCT mới nhất.
     /// </summary>

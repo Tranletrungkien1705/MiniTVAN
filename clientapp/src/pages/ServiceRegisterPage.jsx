@@ -19,6 +19,8 @@ export default function ServiceRegisterPage() {
   const [hists, setHists] = useState([])
   const [promoProducts, setPromoProducts] = useState([])
   const [vnpTxs, setVnpTxs] = useState([])
+  const [vnpay, setVnpay] = useState(null)
+  useEffect(() => { api.vnpayConfig().then(setVnpay).catch(() => {}) }, [])
   const [msg, setMsg] = useState(null)
   const [showOrderModal, setShowOrderModal] = useState(false)
   const [showNetModal, setShowNetModal] = useState(false)
@@ -138,6 +140,7 @@ export default function ServiceRegisterPage() {
         </div>
       </div>
 
+      {vnpay?.configured === false && <p role="status"><b>Cổng VNPay chưa cấu hình trên máy chủ (thiếu VNP_HASHSECRET), chưa nhận được kết quả thanh toán. Vẫn thu tiền tay bằng nút Thu tiền.</b></p>}
       <Flash msg={msg} onClose={() => setMsg(null)} />
 
       <div className="tabs">
@@ -189,7 +192,7 @@ export default function ServiceRegisterPage() {
                         <button type="button" className="btn ghost xs" onClick={() => setPickedRecord({ title: `Chi tiết Đơn hàng ${o.orderCode}`, item: o })}>Chi tiết</button>
                         {o.paymentStatus === 0 && (
                           <>
-                            <button className="btn success xs" onClick={() => settleOrderViaVnPay(o)}>VNPay License</button>
+                            {vnpay?.canSimulate && <button className="btn success xs" onClick={() => settleOrderViaVnPay(o)}>VNPay License</button>}
                             <button className="btn ghost xs" onClick={() => actOrder(() => api.payPackageOrder(o.id), 'Thanh toán đơn hàng')}>Thu tiền</button>
                             <button className="btn danger xs" onClick={() => actOrder(() => api.cancelPackageOrder(o.id), 'Hủy đơn hàng')}>Hủy</button>
                           </>
@@ -408,7 +411,7 @@ function PromotionProductPopup({ items, onClose, onSelect }) {
 
 function OrderModal({ packages, onClose, onSaved }) {
   const [f, setF] = useState({
-    taxCode: '0101243150', packageId: packages[0]?.id || '', quantity: 1,
+    taxCode: '', packageId: packages[0]?.id || '', quantity: 1,
     paymentMethod: 'VNPAY', payImmediately: false, invoiceBuyerName: '', discountCode: ''
   })
   const [promos, setPromos] = useState([])
@@ -416,14 +419,14 @@ function OrderModal({ packages, onClose, onSaved }) {
   const [err, setErr] = useState('')
 
   const selectedPkg = packages.find(p => String(p.id) === String(f.packageId)) || packages[0]
-  const rawTotal = (Number(selectedPkg?.unitPrice || 0) * (Number(f.quantity) || 1))
+  const rawTotal = (Number(selectedPkg?.unitPrice || 0) * (Math.max(0, Math.floor(Number(f.quantity) || 0))))
 
   const checkPromotions = async () => {
     try {
       const r = await api.loadPromotions({
         mst: f.taxCode,
         packageCode: selectedPkg?.packageCode,
-        qty: Number(f.quantity) || 1,
+        qty: Math.max(0, Math.floor(Number(f.quantity) || 0)),
         orderAmount: rawTotal,
       })
       setPromos(r.items || [])
@@ -435,7 +438,7 @@ function OrderModal({ packages, onClose, onSaved }) {
   const save = async (e) => {
     e.preventDefault(); setErr(''); setSaving(true)
     try {
-      const r = await api.createPackageOrder({ ...f, packageId: Number(f.packageId), quantity: Number(f.quantity) || 1 })
+      const r = await api.createPackageOrder({ ...f, packageId: Number(f.packageId), quantity: Math.max(0, Math.floor(Number(f.quantity) || 0)) })
       onSaved(r.msg || 'Đã tạo đơn hàng gói cước!')
     } catch (ex) { setErr(ex.message) }
     finally { setSaving(false) }
