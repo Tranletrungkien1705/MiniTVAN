@@ -155,6 +155,7 @@ app.Use(async (ctx, next) =>
     await next();
 });
 app.UseAuthorization();
+app.Use(MiniTVAN.Services.AccountGate.InvokeAsync);
 app.Use(AccountWriteGuard.InvokeAsync);
 
 app.Use(async (ctx, next) =>
@@ -201,7 +202,7 @@ app.MapGet("/api/summary", async (ITvanService svc) =>
 {
     var d = await svc.DashboardAsync();
     return Results.Ok(new { nnts = d.Nnts, registered = d.Registered, invoices = d.Invoices, accepted = d.Accepted, rejected = d.Rejected, acceptedValue = d.AcceptedValue });
-});
+}).AddEndpointFilter(RequireCaller);
 
 // Tra cứu HĐ công khai theo mã CQT (xuyên tenant) — như trang tra cứu của Tổng cục Thuế.
 app.MapGet("/api/lookup/{code}", async (string code, ITvanService svc) =>
