@@ -178,6 +178,7 @@ app.Use(async (ctx, next) =>
     }
     await next();
 });
+app.Use(MiniTVAN.Services.SessionTenant.InvokeAsync);
 
 app.Use(async (ctx, next) =>
 {
